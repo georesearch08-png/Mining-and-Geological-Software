@@ -2,6 +2,7 @@
 //! Desain: versi HTML 0.25 (rujukan/KEPUTUSAN_BERLAKU.md, "Tampilan Drill Hole sejak 0.25").
 #![cfg_attr(windows, windows_subsystem = "windows")]
 mod awal;
+mod blok;
 mod kamera;
 mod pandang;
 mod panel;
@@ -70,6 +71,9 @@ pub struct Kerja {
     pub tersimpan: u64,
     pub muka: Vec<simpanan::Tampilan>,
     pub versi_muka: u64,
+    pub bm: Option<blok::Blok>,
+    /// block model diganti sejak proyek dibuka: berkas sumber lama di `.prj` tidak disalin lagi
+    pub bm_diganti: bool,
     pub bor: Arc<Bor>,
     pub temuan: Vec<Temuan>,
     pub jalur: Jalur,
@@ -105,11 +109,13 @@ pub struct App {
     /// area gambar frame terakhir
     pub layar: egui::Rect,
     pub tinggi_bilah: f32,
+    /// geseran skala dan kompas dari tempat bawaannya
+    pub geser: [egui::Vec2; 2],
 }
 
 impl Default for App {
     fn default() -> Self {
-        App { awal: Default::default(), kerja: None, meja: Default::default(), kotak: Kotak { legenda: true, kompas: true, skala: true, bilah: true }, log_tampil: true, log_buka: false, panel_data: false, log: vec![], tentang: false, layar: egui::Rect::NOTHING, tinggi_bilah: 42.0 }
+        App { awal: Default::default(), kerja: None, meja: Default::default(), kotak: Kotak { legenda: true, kompas: true, skala: true, bilah: true }, log_tampil: true, log_buka: false, panel_data: false, log: vec![], tentang: false, layar: egui::Rect::NOTHING, tinggi_bilah: 42.0, geser: [egui::Vec2::ZERO; 2] }
     }
 }
 
@@ -134,7 +140,7 @@ impl App {
             self.catat(false, format!("Pemeriksaan data: {} temuan, {buang} di antaranya baris yang dibuang. Lihat Validasi data.", h.temuan.len()));
         }
         for g in h.galat {
-            self.catat(false, format!("Wireframe tidak terbaca, tetap disimpan di proyek: {g}"));
+            self.catat(false, g);
         }
         let jalur = if dh_core::simpan::lanjut(&h.proyek) { Jalur::Lanjut } else { Jalur::Nol };
         self.kerja = Some(Kerja {
@@ -144,6 +150,8 @@ impl App {
             tersimpan: h.latihan as u64,
             muka: h.muka,
             versi_muka: 1,
+            bm: h.bm.map(|m| blok::Blok::baru(m, b.unsur.get(b.unsur_awal()).map_or("", |u| u), &kelas, None)),
+            bm_diganti: false,
             unsur: b.unsur_awal(),
             bor: b,
             temuan: h.temuan,
@@ -260,6 +268,9 @@ impl App {
             }
             if j == Jalur::Lanjut && ui.button("Import wireframe geologi…").clicked() {
                 self.pilih_wireframe(&ctx);
+            }
+            if j == Jalur::Lanjut && ui.button("Import block model…").clicked() {
+                self.pilih_blok(&ctx);
             }
             ui.separator();
         }
@@ -406,6 +417,13 @@ struct Jendela {
     potret: Option<potret::Potret>,
 }
 impl eframe::App for Jendela {
+    /// tetikus layar maya tidak ikut terpotret
+    #[cfg(feature = "potret")]
+    fn raw_input_hook(&mut self, _: &egui::Context, raw: &mut egui::RawInput) {
+        if self.potret.is_some() {
+            raw.events.retain(|e| !matches!(e, egui::Event::PointerMoved(_)));
+        }
+    }
     fn ui(&mut self, ui: &mut egui::Ui, _: &mut eframe::Frame) {
         #[cfg(feature = "potret")]
         if let Some(p) = &mut self.potret {

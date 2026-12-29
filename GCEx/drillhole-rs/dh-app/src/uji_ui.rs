@@ -128,12 +128,12 @@ fn berkas_dikenali_dan_ditampilkan() {
 fn kotak_di_atas_gambar_bisa_dikecilkan() {
     let mut m = Meja::latihan();
     m.klik("Level plan");
-    for (n, isi) in [("Legenda", "Data bor, Au"), ("Kompas", "U")] {
+    for (n, isi, dekat) in [("Legenda", "Data bor, Au", "Legenda"), ("Kompas", "U", "U")] {
         assert!(m.ada(isi), "{n} tampil");
         m.lukis(vec![]);
         let h = m.lukis(vec![]);
-        let y = h.iter().rfind(|x| x.0 == n).unwrap().1;
-        let p = h.iter().filter(|x| x.0 == "−" && (x.1.y - y.y).abs() < 6.0).min_by(|a, b| (a.1.x - y.x).abs().total_cmp(&(b.1.x - y.x).abs())).unwrap_or_else(|| panic!("tombol − {n} tidak ada di dekat {y:?}: {h:?}")).1;
+        let y = h.iter().rfind(|x| x.0 == dekat).unwrap().1;
+        let p = h.iter().filter(|x| x.0 == "−" && (x.1.y - y.y).abs() < 40.0).min_by(|a, b| (a.1 - y).length().total_cmp(&(b.1 - y).length())).unwrap_or_else(|| panic!("tombol − {n} tidak ada di dekat {y:?}: {h:?}")).1;
         m.klik_di(p);
         assert!(!m.ada(isi), "{n} mengecil");
         m.klik(&format!("{n} +"));
@@ -294,4 +294,86 @@ fn ditanya_sebelum_proyek_ditutup() {
     let mut m = Meja::latihan();
     m.a.minta(crate::simpanan::Lalu::Baru, &m.ctx.clone());
     assert!(m.a.kerja.is_none());
+}
+
+/// Block model CSV dan MDL: tergambar menurut saringan, ikut tersimpan, dan kembali saat dibuka.
+#[test]
+fn block_model_acuan() {
+    let mut m = Meja::excel("Lanjutkan dari Surpac / Leapfrog");
+    let ctx = m.ctx.clone();
+    m.a.impor_blok(data("mini_bm.csv"), &ctx);
+    m.tunggu_baca();
+    assert!(m.a.meja.galat.is_none(), "{:?}", m.a.meja.galat);
+    assert!(m.ada("Block model acuan"));
+    let k = m.a.kerja.as_mut().unwrap();
+    let b = k.bm.as_ref().unwrap();
+    // bawaan: atribut emas, hanya blok di atas batas kelas pertama
+    assert_eq!((b.atribut.as_str(), b.mulai), ("AU_GC", 1));
+    let au = &b.m.num["AU_GC"];
+    let (atas, model) = (au.iter().filter(|v| **v >= 0.5).count(), b.m.clone());
+    assert!(atas > 0 && atas < 600);
+    assert_eq!(k.blok_tampil().len(), atas);
+    k.bm.as_mut().unwrap().mulai = 0;
+    assert_eq!(k.blok_tampil().len(), 600);
+    let sisi = k.sisi_blok().len() / 6;
+    assert!(sisi > 0 && sisi < 600 * 6, "{sisi}");
+    // denah pada RL pusat satu blok: penampang tiap blok di level itu berupa segi empat
+    k.tab = Tab::Denah;
+    k.elevasi = model.z[0];
+    let level = model.z.iter().filter(|z| (**z - model.z[0]).abs() < 2.5).count();
+    let (isi, tepi) = k.iris_blok();
+    assert_eq!((isi.len(), tepi.len()), (level * 6, level * 4));
+    let o = k.bor.offset;
+    assert_eq!(k.blok_di([model.x[0] - o[0] + 1.0, model.y[0] - o[1] - 1.0, model.z[0]]), Some(0));
+    m.klik("Split");
+    m.klik("     Block model");
+    assert!(m.a.kerja.as_mut().unwrap().sisi_blok().is_empty());
+
+    let f = std::env::temp_dir().join(format!("dhui_{}_bm.prj", std::process::id()));
+    m.a.simpan_ke(f.clone(), &ctx);
+    m.tunggu_baca();
+    let mut n = Meja::baru();
+    n.a.minta(crate::simpanan::Lalu::Buka(f.clone()), &n.ctx.clone());
+    n.tunggu_baca();
+    let b = n.a.kerja.as_ref().unwrap().bm.as_ref().expect("block model kembali");
+    assert_eq!((b.m.n, &b.m.num), (600, &model.num));
+    std::fs::remove_file(f).unwrap();
+
+    n.a.impor_blok(data("mini.mdl"), &n.ctx.clone());
+    n.tunggu_baca();
+    assert!(n.a.meja.galat.is_none(), "{:?}", n.a.meja.galat);
+    let m = &n.a.kerja.as_ref().unwrap().bm.as_ref().unwrap().m;
+    assert!(m.n > 0 && m.src["kind"] == "mdl");
+}
+
+/// Permintaan pemilik: skala dan kompas bisa digeser, tidak keluar dari area gambar, dan 3D di bawahnya tidak ikut berputar.
+#[test]
+fn skala_dan_kompas_bisa_digeser() {
+    let mut m = Meja::latihan();
+    m.lukis(vec![]);
+    let letak = |m: &mut Meja, awal: &str| m.lukis(vec![]).iter().rfind(|x| x.0.starts_with(awal)).unwrap().1;
+    let seret = |m: &mut Meja, dari: Pos2, ke: Pos2| {
+        let b = |pos, pressed| Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Default::default() };
+        m.lukis(vec![Event::PointerMoved(dari)]);
+        m.lukis(vec![b(dari, true)]);
+        for i in 1..=5 {
+            m.lukis(vec![Event::PointerMoved(dari + (ke - dari) * (i as f32 / 5.0))]);
+        }
+        m.lukis(vec![b(ke, false)]);
+        m.lukis(vec![Event::PointerGone]);
+    };
+    let kamera = m.a.kerja.as_ref().unwrap().g.kam.clone();
+    for n in ["Skala ≈", "U"] {
+        let a = letak(&mut m, n);
+        let tuju = m.a.layar.center();
+        seret(&mut m, a, tuju);
+        let b = letak(&mut m, n);
+        assert!((b - tuju).length() < 12.0, "{n}: {a:?} ke {b:?}, dituju {tuju:?}");
+        // diseret jauh ke luar: berhenti di tepi
+        let luar = m.a.layar.left_top() - egui::vec2(300.0, 300.0);
+        seret(&mut m, b, luar);
+        let c = letak(&mut m, n);
+        assert!(m.a.layar.contains(c), "{n}: {c:?}");
+    }
+    assert_eq!(m.a.kerja.as_ref().unwrap().g.kam, kamera);
 }

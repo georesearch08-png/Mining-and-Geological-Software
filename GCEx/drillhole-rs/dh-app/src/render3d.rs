@@ -71,11 +71,14 @@ struct Area {
     segitiga: Option<(wgpu::Buffer, u32)>,
     versi_muka: u64,
     muka: Vec<(wgpu::Buffer, u32)>,
+    versi_padat: u64,
+    padat: Vec<(wgpu::Buffer, u32)>,
 }
 struct Gpu {
     garis: wgpu::RenderPipeline,
     garis_atas: wgpu::RenderPipeline,
     isi: wgpu::RenderPipeline,
+    padat: wgpu::RenderPipeline,
     bgl: wgpu::BindGroupLayout,
     area: HashMap<u8, Area>,
 }
@@ -110,7 +113,7 @@ pub fn pasang(rs: &egui_wgpu::RenderState) {
         })
     };
     use wgpu::CompareFunction as C;
-    let g = Gpu { garis: buat("vs_garis", true, C::LessEqual), garis_atas: buat("vs_garis", false, C::Always), isi: buat("vs_isi", false, C::Less), bgl, area: HashMap::new() };
+    let g = Gpu { garis: buat("vs_garis", true, C::LessEqual), garis_atas: buat("vs_garis", false, C::Always), isi: buat("vs_isi", false, C::Less), padat: buat("vs_isi", true, C::Less), bgl, area: HashMap::new() };
     rs.renderer.write().callback_resources.insert(g);
 }
 
@@ -125,6 +128,8 @@ pub struct Gambar {
     pub segitiga: Vec<Titik>,
     /// topografi dan wireframe; hanya diunggah bila versinya berubah
     pub muka: (u64, Arc<Vec<Titik>>),
+    /// block model; di 3D menutupi yang di belakangnya, di 2D berada paling bawah
+    pub padat: (u64, Arc<Vec<Titik>>),
     /// penampang dan denah: urutan gambar menentukan yang di atas, bukan kedalaman
     pub dua_d: bool,
 }
@@ -144,15 +149,17 @@ impl egui_wgpu::CallbackTrait for Gambar {
         let a = g.area.entry(self.area).or_insert_with(|| {
             let ubuf = dev.create_buffer(&wgpu::BufferDescriptor { label: None, size: 80, usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
             let bg = dev.create_bind_group(&wgpu::BindGroupDescriptor { label: None, layout: bgl, entries: &[wgpu::BindGroupEntry { binding: 0, resource: ubuf.as_entire_binding() }] });
-            Area { ubuf, bg, versi: 0, ruas: vec![], segitiga: None, versi_muka: 0, muka: vec![] }
+            Area { ubuf, bg, versi: 0, ruas: vec![], segitiga: None, versi_muka: 0, muka: vec![], versi_padat: 0, padat: vec![] }
         });
         if a.versi != self.versi {
             a.versi = self.versi;
             a.ruas = self.ruas.chunks(PER_BUFFER).map(|c| (buf(dev, q, bytemuck::cast_slice(c)), c.len() as u32)).collect();
         }
-        if a.versi_muka != self.muka.0 {
-            a.versi_muka = self.muka.0;
-            a.muka = self.muka.1.chunks(PER_BUFFER / 3 * 3).map(|c| (buf(dev, q, bytemuck::cast_slice(c)), c.len() as u32)).collect();
+        for (lama, isi, baru) in [(&mut a.versi_muka, &mut a.muka, &self.muka), (&mut a.versi_padat, &mut a.padat, &self.padat)] {
+            if *lama != baru.0 {
+                *lama = baru.0;
+                *isi = baru.1.chunks(PER_BUFFER / 3 * 3).map(|c| (buf(dev, q, bytemuck::cast_slice(c)), c.len() as u32)).collect();
+            }
         }
         a.segitiga = (!self.segitiga.is_empty()).then(|| (buf(dev, q, bytemuck::cast_slice(&self.segitiga)), self.segitiga.len() as u32));
         let mut u = [0f32; 20];
@@ -170,6 +177,11 @@ impl egui_wgpu::CallbackTrait for Gambar {
         }
         rp.set_viewport(v.left_px as f32, v.top_px as f32, v.width_px as f32, v.height_px as f32, 0.0, 1.0);
         rp.set_bind_group(0, &a.bg, &[]);
+        rp.set_pipeline(if self.dua_d { &g.isi } else { &g.padat });
+        for (b, n) in &a.padat {
+            rp.set_vertex_buffer(0, b.slice(..));
+            rp.draw(0..*n, 0..1);
+        }
         rp.set_pipeline(if self.dua_d { &g.garis_atas } else { &g.garis });
         for (b, n) in &a.ruas {
             rp.set_vertex_buffer(0, b.slice(..));

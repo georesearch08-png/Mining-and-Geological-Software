@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, channel};
 
 type Adegan = (&'static str, fn(&mut App));
-const ADEGAN: [Adegan; 14] = [
+const ADEGAN: [Adegan; 17] = [
     ("1-mulai", |_| {}),
     ("2-3d", |a| a.buka(crate::awal::baca_latihan(Jalur::Nol).unwrap())),
     ("3-penampang", |a| {
@@ -52,7 +52,17 @@ const ADEGAN: [Adegan; 14] = [
         a.ke_tab(Tab::Denah);
         a.kerja.as_mut().unwrap().pilih = "spasial";
     }),
-    ("14-simpan-dulu", |a| {
+    ("14-block-model", |a| {
+        a.ke_tab(Tab::TigaD);
+        a.impor_blok(contoh("SIM_BM_GC_kadar.csv").remove(0), &Default::default());
+        a.arah([-1.0, -1.0, 0.9]);
+    }),
+    ("15-block-model-penampang", |a| {
+        a.ke_tab(Tab::Split);
+        a.kerja.as_mut().unwrap().setel_arah(90.0, 135.0);
+    }),
+    ("16-block-model-denah", |a| a.ke_tab(Tab::Denah)),
+    ("17-simpan-dulu", |a| {
         a.ke_tab(Tab::TigaD);
         a.minta(crate::simpanan::Lalu::Baru, &Default::default());
     }),

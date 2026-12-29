@@ -13,5 +13,7 @@ fn main() {
     for m in mesh::baca(&[isi("mini_wf.obj")], false).unwrap().0 {
         dh_core::rujukan::tambah(Arc::make_mut(&mut p.work), &Muka::baru(m, false, 0));
     }
-    simpan::simpan(&p, None, std::env::args().nth(1).expect("jalur berkas keluaran").as_ref(), 1_800_000_000_000).unwrap();
+    let bm = dh_core::blok::baca(concat!(env!("CARGO_MANIFEST_DIR"), "/../data/mini.mdl").as_ref()).unwrap();
+    dh_core::blok::pasang(Arc::make_mut(&mut p.work), Some(&bm));
+    simpan::simpan(&p, None, None, std::env::args().nth(1).expect("jalur berkas keluaran").as_ref(), 1_800_000_000_000).unwrap();
 }

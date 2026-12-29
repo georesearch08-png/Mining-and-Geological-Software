@@ -3,7 +3,8 @@ use crate::kamera::{Kamera, P3, Pandang2, Proyeksi};
 use crate::render3d::{Gambar, Ruas, Titik};
 use crate::{App, Kerja, Tab, tema};
 use dh_core::bor::Bor;
-use dh_core::sayatan::{Bidang, Slab, kali};
+use dh_core::blok::irisan;
+use dh_core::sayatan::{Bidang, Slab};
 use dh_core::spasial::{iris, terang};
 use dh_core::statistik::{Kelas, Statistik, WARNA};
 use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Sense, Stroke, pos2, vec2};
@@ -12,6 +13,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 type KunciSlab = [u64; 7];
+/// model, atribut, kelas terendah, tampak
+type KunciBlok = (usize, String, usize, bool);
 #[derive(PartialEq, Clone)]
 struct Kunci {
     bor: usize,
@@ -21,6 +24,7 @@ struct Kunci {
     pilih: Option<usize>,
     tampil: bool,
     muka: u64,
+    blok: Option<KunciBlok>,
 }
 #[derive(Default)]
 struct Simpan<T> {
@@ -41,11 +45,14 @@ pub struct Gambaran {
     versi_ruas: [u64; 2],
     /// nomor perubahan yang sudah digambar, nomor unggahan, segitiganya
     muka: (u64, u64, Arc<Vec<Titik>>),
+    pub blok: crate::blok::Gambaran,
+    versi_padat: [u64; 2],
+    padat: [Simpan<Vec<Titik>>; 2],
     stat: [Simpan<Option<Statistik>>; 2],
 }
 impl Default for Gambaran {
     fn default() -> Self {
-        Gambaran { kam: Kamera::default(), p2: Default::default(), paskan: [true; 3], kursor: None, px_per_m: 0.0, ruas: Default::default(), versi_ruas: [0; 2], muka: Default::default(), stat: Default::default() }
+        Gambaran { kam: Kamera::default(), p2: Default::default(), paskan: [true; 3], kursor: None, px_per_m: 0.0, ruas: Default::default(), versi_ruas: [0; 2], muka: Default::default(), blok: Default::default(), versi_padat: [0; 2], padat: Default::default(), stat: Default::default() }
     }
 }
 
@@ -71,7 +78,7 @@ pub fn warna_kode(i: usize) -> Color32 {
     let x = W[i % W.len()];
     Color32::from_rgb((x >> 16) as u8, (x >> 8) as u8, x as u8)
 }
-fn f3(p: P3) -> [f32; 3] {
+pub fn f3(p: P3) -> [f32; 3] {
     p.map(|v| v as f32)
 }
 
@@ -111,28 +118,7 @@ pub fn susun_ruas(b: &Bor, unsur: usize, kelas: &Kelas, slab: Option<&Slab>, pil
 
 /// Perpotongan bidang sayatan dengan kotak data: sudut berurutan.
 fn segi(s: &Bidang, pos: f64, g: &[f64; 6]) -> Vec<P3> {
-    let r = s.rangka();
-    let sudut = |i: usize| [g[i & 1], g[2 + (i >> 1 & 1)], g[4 + (i >> 2 & 1)]];
-    let mut l: Vec<P3> = vec![];
-    for i in 0..8usize {
-        for b in [1, 2, 4] {
-            if i & b == 0 {
-                let (a, c) = (sudut(i), sudut(i | b));
-                let (x, y) = (r.sepanjang(r.n, a) - pos, r.sepanjang(r.n, c) - pos);
-                if (x < 0.0) != (y < 0.0) {
-                    l.push([0, 1, 2].map(|k| a[k] + (c[k] - a[k]) * x / (x - y)));
-                }
-            }
-        }
-    }
-    let n = l.len().max(1) as f64;
-    let c = [0, 1, 2].map(|k| l.iter().map(|p| p[k]).sum::<f64>() / n);
-    let sd = |p: &P3| {
-        let q = [0, 1, 2].map(|k| p[k] - c[k]);
-        kali(q, r.u).atan2(kali(q, r.w))
-    };
-    l.sort_by(|a, b| sd(a).total_cmp(&sd(b)));
-    if l.len() < 3 { vec![] } else { l }
+    irisan(&s.rangka(), pos, &std::array::from_fn(|i| [g[i & 1], g[2 + (i >> 1 & 1)], g[4 + (i >> 2 & 1)]]))
 }
 
 pub struct Kena {
@@ -180,11 +166,11 @@ impl Kerja {
     fn kunci(&self, slab: bool, pilih: bool) -> Kunci {
         let (b, p) = self.sayatan();
         let s = [b.dip, b.dip_az, b.pusat[0], b.pusat[1], b.pusat[2], p, self.tebal].map(f64::to_bits);
-        Kunci { bor: Arc::as_ptr(&self.bor) as usize, unsur: self.unsur, batas: self.kelas.batas.clone(), slab: slab.then_some(s), pilih: self.lubang.filter(|_| pilih), tampil: self.tampil_bor, muka: self.versi_muka }
+        Kunci { bor: Arc::as_ptr(&self.bor) as usize, unsur: self.unsur, batas: self.kelas.batas.clone(), slab: slab.then_some(s), pilih: self.lubang.filter(|_| pilih), tampil: self.tampil_bor, muka: self.versi_muka, blok: self.bm.as_ref().map(|b| (Arc::as_ptr(&b.m) as usize, b.atribut.clone(), b.mulai, b.tampak)) }
     }
     /// `None` bila project tidak punya unsur.
     pub fn statistik(&mut self, slab: bool) -> Arc<Option<Statistik>> {
-        let k = Some(Kunci { tampil: true, muka: 0, ..self.kunci(slab, false) });
+        let k = Some(Kunci { tampil: true, muka: 0, blok: None, ..self.kunci(slab, false) });
         if self.g.stat[slab as usize].kunci != k {
             let s = self.slab();
             let h = (self.unsur < self.bor.unsur.len()).then(|| Statistik::hitung(&self.bor, self.unsur, &self.kelas, slab.then_some(&s)));
@@ -196,7 +182,11 @@ impl Kerja {
         let k = Some(self.kunci(slab, true));
         if self.g.ruas[area].kunci != k {
             let s = self.slab();
-            let mut isi = if slab { self.garis_muka(&s) } else { vec![] };
+            // di 2D tepi blok paling bawah, lalu garis topografi dan wireframe, lalu lubang bor
+            let mut isi = if area == 1 { self.iris_blok().1 } else { vec![] };
+            if slab {
+                isi.extend(self.garis_muka(&s));
+            }
             if self.tampil_bor {
                 isi.extend(susun_ruas(&self.bor, self.unsur, &self.kelas, slab.then_some(&s), self.lubang));
             }
@@ -204,6 +194,16 @@ impl Kerja {
             self.g.ruas[area] = Simpan { kunci: k, isi: Arc::new(isi) };
         }
         (self.g.versi_ruas[area], self.g.ruas[area].isi.clone())
+    }
+    /// Block model untuk satu area gambar: sisi blok di 3D, penampang blok di 2D.
+    fn padat(&mut self, area: usize) -> (u64, Arc<Vec<Titik>>) {
+        let k = Some(self.kunci(area == 1 || self.potong, false));
+        if self.g.padat[area].kunci != k {
+            let isi = if area == 0 { self.sisi_blok() } else { Arc::new(self.iris_blok().0) };
+            self.g.versi_padat[area] = nomor_baru();
+            self.g.padat[area] = Simpan { kunci: k, isi };
+        }
+        (self.g.versi_padat[area], self.g.padat[area].isi.clone())
     }
     /// Garis potong topografi dan wireframe dengan bidang tengah sayatan.
     pub fn garis_muka(&self, s: &Slab) -> Vec<Ruas> {
@@ -252,6 +252,33 @@ fn kotak(ui: &egui::Ui, id: &str, di: Pos2, a: Align2, isi: impl FnOnce(&mut egu
     egui::Area::new(egui::Id::unique(id)).fixed_pos(di).pivot(a).constrain(false).show(ui.ctx(), |ui| {
         egui::Frame::new().fill(tema::ATAS.gamma_multiply(0.94)).stroke(Stroke::new(1.0, tema::GARIS)).corner_radius(6).inner_margin(egui::Margin::symmetric(10, 7)).show(ui, isi);
     }).response.rect
+}
+/// Skala dan kompas (permintaan pemilik): tanpa latar dan border, bisa digeser ke mana saja di area gambar; klik ganda mengembalikannya.
+fn melayang(ui: &egui::Ui, id: &str, di: Pos2, a: Align2, batas: Rect, geser: &mut egui::Vec2, isi: impl FnOnce(&mut egui::Ui)) {
+    let r = egui::Area::new(egui::Id::unique(id)).fixed_pos(di + *geser).pivot(a).constrain_to(batas).sense(Sense::click_and_drag()).show(ui.ctx(), isi).response;
+    if r.double_clicked() {
+        *geser = egui::Vec2::ZERO;
+    } else if r.dragged() {
+        // dihitung dari letak yang tampak, jadi tidak ada geseran tersembunyi di luar tepi
+        *geser = a.pos_in_rect(&r.rect) - di + r.drag_delta();
+    }
+    r.on_hover_cursor(egui::CursorIcon::Grab);
+}
+/// Tulisan berbayang gelap supaya terbaca di atas gambar tanpa latar.
+fn tulis_bayang(ui: &mut egui::Ui, t: &str, f: FontId, w: Color32) {
+    let g = ui.painter().layout_no_wrap(t.into(), f, w);
+    let (r, _) = ui.allocate_exact_size(g.size(), Sense::hover());
+    bayang(ui.painter(), r.min, g);
+}
+fn bayang(p: &egui::Painter, di: Pos2, g: Arc<egui::Galley>) {
+    for d in [vec2(-1.0, 0.0), vec2(1.0, 0.0), vec2(0.0, -1.0), vec2(0.0, 1.0)] {
+        p.add(egui::epaint::TextShape::new(di + d, g.clone(), tema::DASAR).with_override_text_color(tema::DASAR));
+    }
+    p.galley(di, g, tema::TX);
+}
+fn kecilkan(ui: &mut egui::Ui, t: &str, h: &str) -> bool {
+    ui.spacing_mut().interact_size.y = 16.0;
+    ui.add(egui::Button::new(t).small().fill(Color32::TRANSPARENT).stroke(Stroke::NONE)).on_hover_text(h).clicked()
 }
 /// Kepala kotak dengan tombol kecilkan; `false` = tinggal tombolnya.
 fn kepala(ui: &mut egui::Ui, judul: &str, buka: &mut bool) -> bool {
@@ -310,7 +337,9 @@ impl App {
         }
         self.ui_legenda(ui, l.right_top() + vec2(-12.0, 12.0));
         let y = l.bottom() - if bilah && self.kotak.bilah { self.tinggi_bilah + 20.0 } else { 12.0 };
-        self.ui_skala(ui, pos2(l.left() + 12.0, y));
+        // di gambar 2D angka koordinat berada di tepi kiri
+        let x = if matches!(tab, Tab::Denah | Tab::Penampang) { 84.0 } else { 12.0 };
+        self.ui_skala(ui, pos2(l.left() + x, y));
         self.ui_kompas(ui, pos2(l.right() - 12.0, y));
         if bilah {
             self.ui_bilah(ui, l);
@@ -366,9 +395,10 @@ impl App {
             }
         }
         let (versi, ruas) = k.ruas(0, k.potong);
+        let padat = k.padat(0);
         // Slicer: permukaan tampak sebagai garis potongnya
         let muka = if k.potong { Default::default() } else { k.isi_muka() };
-        p.add(egui_wgpu::Callback::new_paint_callback(l, Gambar { area: 0, mvp: pr.mvp.as_mat4(), layar: l.size().into(), versi, ruas, segitiga, muka, dua_d: false }));
+        p.add(egui_wgpu::Callback::new_paint_callback(l, Gambar { area: 0, mvp: pr.mvp.as_mat4(), layar: l.size().into(), versi, ruas, segitiga, muka, padat, dua_d: false }));
         let s = k.potong.then(|| k.slab());
         self.sentuh(ui, &r, s.as_ref(), |q| titik_layar(&pr, q));
     }
@@ -428,10 +458,11 @@ impl App {
             }
         }
         let (versi, ruas) = k.ruas(1, true);
+        let padat = k.padat(1);
         let (sumbu, pusat) = if g.datar { ([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], g.n], [0.0, 0.0, pos]) } else { ([g.u, g.w.map(|x| -x), g.n], [0, 1, 2].map(|i| g.c[i] + g.n[i] * pos)) };
         let kosong = !ruas.iter().any(|_| true);
         let mvp = v.mvp(l, 1.0, sumbu, pusat, [0.0; 2], k.tebal.max(1.0)).as_mat4();
-        p.add(egui_wgpu::Callback::new_paint_callback(l, Gambar { area: 1, mvp, layar: l.size().into(), versi, ruas, segitiga: vec![], muka: Default::default(), dua_d: true }));
+        p.add(egui_wgpu::Callback::new_paint_callback(l, Gambar { area: 1, mvp, layar: l.size().into(), versi, ruas, segitiga: vec![], muka: Default::default(), padat, dua_d: true }));
         if !g.datar {
             // arah kedua ujung penampang
             let az = g.u[0].atan2(g.u[1]).to_degrees().rem_euclid(360.0);
@@ -446,13 +477,23 @@ impl App {
             let q = v.dari_layar(c, l, 1.0);
             k.g.kursor = Some(if g.datar { [q[0], q[1], pos] } else { [0, 1, 2].map(|i| pusat[i] + g.u[i] * q[0] - g.w[i] * q[1]) });
         }
-        self.sentuh(ui, &r, Some(&slab), |q| Some(v.ke_layar(g.datar2(q), l, 1.0)));
+        let titik = k.g.kursor;
+        if self.sentuh(ui, &r, Some(&slab), |q| Some(v.ke_layar(g.datar2(q), l, 1.0))) || r.dragged() {
+            return;
+        }
+        // tidak ada lubang di bawah kursor: keterangan bloknya
+        if let Some(k) = &mut self.kerja
+            && let Some(i) = titik.and_then(|p| k.blok_di(p))
+            && let Some(m) = k.bm.as_ref().map(|b| b.m.clone())
+        {
+            r.on_hover_ui_at_pointer(|ui| crate::blok::keterangan(ui, &m, i));
+        }
     }
 
-    /// Keterangan di bawah kursor dan pilihan lubang dengan klik.
-    fn sentuh(&mut self, ui: &egui::Ui, r: &egui::Response, slab: Option<&Slab>, ke: impl Fn(P3) -> Option<Pos2>) {
-        let Some(k) = &mut self.kerja else { return };
-        let Some(c) = r.hover_pos().filter(|_| k.tampil_bor && !r.dragged()) else { return };
+    /// Keterangan di bawah kursor dan pilihan lubang dengan klik; `true` = ada lubang di sana.
+    fn sentuh(&mut self, ui: &egui::Ui, r: &egui::Response, slab: Option<&Slab>, ke: impl Fn(P3) -> Option<Pos2>) -> bool {
+        let Some(k) = &mut self.kerja else { return false };
+        let Some(c) = r.hover_pos().filter(|_| k.tampil_bor && !r.dragged()) else { return false };
         let kena = cari(&k.bor, slab, c, &ke);
         if r.clicked() {
             k.lubang = kena.as_ref().map(|h| h.lubang);
@@ -460,11 +501,12 @@ impl App {
                 k.pilih = "db";
                 let t = format!("Lubang {} dipilih", k.bor.lubang[h.lubang].id);
                 self.panel_data = false;
-                return self.catat(true, t);
+                self.catat(true, t);
+                return true;
             }
-            return;
+            return false;
         }
-        let Some(h) = kena else { return };
+        let Some(h) = kena else { return false };
         k.g.kursor = Some(h.p);
         if let Some(q) = ke(h.p) {
             ui.painter_at(r.rect).circle_stroke(q, 6.0, Stroke::new(1.5, Color32::WHITE));
@@ -472,6 +514,7 @@ impl App {
         let b = k.bor.clone();
         let (u, kelas) = (k.unsur, k.kelas.clone());
         r.clone().on_hover_ui_at_pointer(|ui| keterangan(ui, &b, &h, u, &kelas));
+        true
     }
 
     fn ui_legenda(&mut self, ui: &egui::Ui, di: Pos2) {
@@ -482,6 +525,7 @@ impl App {
             if !kepala(ui, "Legenda", buka) {
                 return;
             }
+            k.legenda_blok(ui);
             let Some(s) = &*st else { return drop(ui.label(tema::redup("Tidak ada data assay"))) };
             ui.spacing_mut().interact_size.y = 16.0;
             ui.spacing_mut().item_spacing.y = 4.0;
@@ -501,14 +545,20 @@ impl App {
         let tiga = matches!(k.tab, Tab::TigaD | Tab::Split);
         let l = ui.max_rect();
         let mpp = if tiga { k.g.kam.mpp(l) } else { k.g.p2[(!k.sayatan().0.datar()) as usize].mpp };
-        let buka = &mut self.kotak.skala;
-        kotak(ui, "skala", di, Align2::LEFT_BOTTOM, |ui| {
+        let (buka, batas) = (&mut self.kotak.skala, self.layar.shrink(6.0));
+        melayang(ui, "skala", di, Align2::LEFT_BOTTOM, batas, &mut self.geser[0], |ui| {
+            if !*buka {
+                *buka = kecilkan(ui, "Skala +", "Tampilkan skala");
+                return;
+            }
+            ui.spacing_mut().item_spacing.y = 3.0;
             // 1 poin = 1/96 inci
             let n = mpp * 96.0 / 0.0254;
             let b = 10f64.powf((n.log10() - 1.0).floor());
-            if !kepala(ui, &if *buka { format!("Skala ≈ 1 : {}", tema::angka((n / b).round() * b, 0)) } else { "Skala".into() }, buka) {
-                return;
-            }
+            ui.horizontal(|ui| {
+                tulis_bayang(ui, &format!("Skala ≈ 1 : {}", tema::angka((n / b).round() * b, 0)), tema::huruf_tebal(12.5), tema::TX);
+                *buka = !kecilkan(ui, "−", "Kecilkan skala");
+            });
             let m = langkah(mpp * 80.0);
             let w = (m / mpp) as f32;
             let (r, _) = ui.allocate_exact_size(vec2(w, 6.0), Sense::hover());
@@ -517,7 +567,7 @@ impl App {
                 ui.painter().rect(q, 0.0, if i % 2 == 0 { tema::TX } else { tema::ATAS }, Stroke::new(1.0, tema::TX), egui::StrokeKind::Inside);
             }
             let t = format!("{} m{}", tema::angka(m, if m < 1.0 { 1 } else { 0 }), if tiga && !k.g.kam.orto { " di pusat pandangan" } else { "" });
-            ui.label(tema::redup(t).size(11.0));
+            tulis_bayang(ui, &t, FontId::proportional(11.0), tema::TX);
         });
     }
     fn ui_kompas(&mut self, ui: &egui::Ui, di: Pos2) {
@@ -530,19 +580,24 @@ impl App {
             _ if k.sayatan().0.datar() => vec2(0.0, -1.0),
             _ => return, // penampang: arah ditulis di kedua ujungnya
         };
-        let buka = &mut self.kotak.kompas;
-        kotak(ui, "kompas", di, Align2::RIGHT_BOTTOM, |ui| {
-            if !kepala(ui, "Kompas", buka) {
+        let (buka, batas) = (&mut self.kotak.kompas, self.layar.shrink(6.0));
+        melayang(ui, "kompas", di, Align2::RIGHT_BOTTOM, batas, &mut self.geser[1], |ui| {
+            if !*buka {
+                *buka = kecilkan(ui, "Kompas +", "Tampilkan kompas");
                 return;
             }
-            let (r, _) = ui.allocate_exact_size(vec2(72.0, 66.0), Sense::hover());
-            let (c, p) = (r.center(), ui.painter());
-            p.circle_stroke(c, 32.0, Stroke::new(1.0, tema::GARIS));
-            let s = utara.rot90() * 4.5 / utara.length().max(0.2);
-            for (t, w) in [(1.0, Color32::from_rgb(0xE0, 0x48, 0x3C)), (-1.0, Color32::from_rgb(0xC9, 0xCC, 0xD3))] {
-                p.add(egui::Shape::convex_polygon(vec![c + utara * 20.0 * t, c + s, c - s], w, Stroke::NONE));
-            }
-            p.text(c + utara * 27.0, Align2::CENTER_CENTER, "U", tema::huruf_tebal(11.0), tema::TX);
+            ui.horizontal_top(|ui| {
+                ui.spacing_mut().item_spacing.x = 0.0;
+                let (r, _) = ui.allocate_exact_size(vec2(72.0, 72.0), Sense::hover());
+                let (c, p) = (r.center(), ui.painter());
+                let s = utara.rot90() * 5.0 / utara.length().max(0.2);
+                for (t, w) in [(1.0, Color32::from_rgb(0xE0, 0x48, 0x3C)), (-1.0, Color32::from_rgb(0xC9, 0xCC, 0xD3))] {
+                    p.add(egui::Shape::convex_polygon(vec![c + utara * 22.0 * t, c + s, c - s], w, Stroke::new(1.0, tema::DASAR)));
+                }
+                let g = p.layout_no_wrap("U".into(), tema::huruf_tebal(12.0), tema::TX);
+                bayang(p, c + utara * 29.0 - g.size() / 2.0, g);
+                *buka = !kecilkan(ui, "−", "Kecilkan kompas");
+            });
         });
     }
     fn ui_bilah(&mut self, ui: &egui::Ui, l: Rect) {

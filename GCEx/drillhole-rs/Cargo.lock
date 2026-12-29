@@ -394,6 +394,7 @@ dependencies = [
  "glam",
  "png",
  "rfd",
+ "serde_json",
  "winresource",
 ]
 

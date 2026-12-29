@@ -21,15 +21,17 @@ pub fn lanjut(p: &Proyek) -> bool {
 }
 
 /// Tulis ke berkas sementara di folder yang sama, lalu ganti nama: berkas lama tetap utuh bila penulisan gagal.
-/// `asal` = `.prj` yang dibuka; file sumber di dalamnya (`sumber/…`) ikut disalin.
-pub fn simpan(p: &Proyek, asal: Option<&Path>, ke: &Path, jam: i64) -> Result<(), String> {
+/// `asal` = `.prj` yang dibuka; file sumber di dalamnya (`sumber/…`) ikut disalin. `sumber` = berkas block model besar yang baru
+/// diimpor; isinya tidak muat di proyek, jadi berkasnya yang disertakan dan menggantikan yang lama.
+pub fn simpan(p: &Proyek, asal: Option<&Path>, sumber: Option<&Path>, ke: &Path, jam: i64) -> Result<(), String> {
     let galat = |e: std::io::Error| format!("Proyek tidak tersimpan: {e}");
     let sementara = ke.with_extension("prj.tmp");
     let hasil = (|| {
-        let lama = asal.filter(|a| a.is_file()).map(Arsip::buka).transpose()?.filter(|a| !a.sumber().is_empty());
+        let nama = sumber.map(|s| s.file_name().unwrap_or_default().to_string_lossy());
+        let lama = asal.filter(|_| sumber.is_none()).filter(|a| a.is_file()).map(Arsip::buka).transpose()?.filter(|a| !a.sumber().is_empty());
         match lama {
             Some(a) => std::fs::write(&sementara, a.ganti(&[("proyek.dh3d".into(), p.ke_dh3d().into_bytes())])?).map_err(galat)?,
-            None => drop(prj::tulis(std::fs::File::create(&sementara).map_err(galat)?, p, "", None, jam)?),
+            None => drop(prj::tulis(std::fs::File::create(&sementara).map_err(galat)?, p, "", nama.as_deref().zip(sumber), jam)?),
         }
         // dibaca ulang sebelum menggantikan berkas lama
         Arsip::buka(&sementara)?.proyek()?;

@@ -1,12 +1,14 @@
 //! Menu Berkas: buka dan simpan proyek, import topografi, desain pit, dan wireframe. Pekerjaan berkas berjalan di latar.
 use crate::awal::Hasil;
+use crate::blok::Blok;
 use crate::{App, Jalur, Kerja, tema};
 use dh_core::berkas::P3;
 use dh_core::mesh::Mesh;
+use dh_core::model::Model;
 use dh_core::proyek::Proyek;
 use dh_core::rujukan::{self, Muka};
 use dh_core::spasial::{self, KOTAK_KOSONG, Lembar, Peran};
-use dh_core::{simpan, waktu};
+use dh_core::{blok, simpan, waktu};
 use eframe::egui;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -42,6 +44,8 @@ enum Selesai {
     Simpan(PathBuf, u64, Result<(), String>),
     Lapangan(Peran, Result<Lembar, String>),
     Wireframe(Result<(Vec<Mesh>, Vec<String>), String>),
+    /// block model dan pekerjaan proyek yang sudah memuatnya
+    Blok(PathBuf, Box<Result<Model, String>>),
 }
 #[derive(Default)]
 pub struct Meja {
@@ -59,6 +63,12 @@ fn nama(p: &std::path::Path) -> String {
 }
 fn baca_berkas(f: Vec<PathBuf>) -> Result<Vec<(String, Vec<u8>)>, String> {
     f.into_iter().map(|p| std::fs::read(&p).map(|b| (nama(&p), b)).map_err(|e| format!("{}: tidak terbaca ({e})", nama(&p)))).collect()
+}
+/// Tandai acuan yang dimiliki, dibaca jalur "Lanjutkan" di HTML.
+fn acuan(work: &mut serde_json::Value, k: &str) {
+    if let Some(a) = work.get_mut("jalur").and_then(|j| j.get_mut("acuan")).and_then(|a| a.as_object_mut()) {
+        a.insert(k.into(), true.into());
+    }
 }
 /// Permukaan aktif di data proyek.
 fn lapangan(p: &Proyek, peran: Peran) -> Option<Tampilan> {
@@ -194,9 +204,10 @@ impl App {
         let jam = waktu::sekarang();
         k.proyek.tanggal = waktu::iso(jam);
         Arc::make_mut(&mut k.proyek.work)["date"] = k.proyek.tanggal.as_str().into();
-        let (isi, asal, ubah) = (k.proyek.clone(), k.asal.clone().filter(|a| a.extension().is_some_and(|e| e.eq_ignore_ascii_case("prj"))), k.ubah);
+        let (isi, asal, ubah) = (k.proyek.clone(), k.asal.clone().filter(|a| !k.bm_diganti && a.extension().is_some_and(|e| e.eq_ignore_ascii_case("prj"))), k.ubah);
+        let sumber = k.bm.as_ref().filter(|b| blok::besar(&b.m)).and_then(|b| b.berkas.clone());
         self.latar("Menyimpan proyek…", ctx, move || {
-            let r = simpan::simpan(&isi, asal.as_deref(), &p, jam);
+            let r = simpan::simpan(&isi, asal.as_deref(), sumber.as_deref(), &p, jam);
             Selesai::Simpan(p, ubah, r)
         });
     }
@@ -215,6 +226,40 @@ impl App {
     }
     pub fn impor_wireframe(&mut self, f: Vec<PathBuf>, ctx: &egui::Context) {
         self.latar("Membaca wireframe…", ctx, move || Selesai::Wireframe(baca_berkas(f).and_then(|f| dh_core::mesh::baca(&f, false))));
+    }
+
+    pub fn pilih_blok(&mut self, ctx: &egui::Context) {
+        if let Some(f) = rfd::FileDialog::new().add_filter("Block model MDL, CSV, TXT", &["mdl", "csv", "txt"]).pick_file() {
+            self.impor_blok(f, ctx);
+        }
+    }
+    pub fn impor_blok(&mut self, f: PathBuf, ctx: &egui::Context) {
+        self.latar("Membaca block model…", ctx, move || {
+            let r = blok::baca(&f);
+            Selesai::Blok(f, Box::new(r))
+        });
+    }
+    fn terima_blok(&mut self, f: PathBuf, r: Result<Model, String>) {
+        let Some(k) = &mut self.kerja else { return };
+        let m = match r {
+            Ok(m) => m,
+            Err(e) => return self.gagal(e),
+        };
+        let jauh = k.jauh(&m.ext);
+        let mut t = format!("Block model {}: {} blok, {}", m.nama, tema::angka(m.n as f64, 0), m.ukuran.replace('.', ","));
+        if jauh {
+            t += ". Letaknya lebih dari 2 km dari lubang bor; periksa sistem koordinatnya";
+        }
+        if blok::besar(&m) {
+            t += ". Terlalu besar untuk ikut di dalam proyek, jadi berkas aslinya disertakan saat disimpan";
+        }
+        let w = Arc::make_mut(&mut k.proyek.work);
+        blok::pasang(w, Some(&m));
+        acuan(w, "bm");
+        k.bm = Some(Blok::baru(m, k.bor.unsur.get(k.unsur).map_or("", |u| u), &k.kelas, Some(f)));
+        (k.bm_diganti, k.pilih) = (true, "bm");
+        k.ubah += 1;
+        self.catat(false, t);
     }
 
     pub fn detak(&mut self, ctx: &egui::Context) {
@@ -258,6 +303,7 @@ impl App {
             }
             Selesai::Lapangan(peran, r) => self.terima_lapangan(peran, r),
             Selesai::Wireframe(r) => self.terima_wireframe(r),
+            Selesai::Blok(p, r) => self.terima_blok(p, *r),
         }
     }
     fn terima_lapangan(&mut self, peran: Peran, r: Result<Lembar, String>) {
@@ -290,10 +336,7 @@ impl App {
             let i = rujukan::tambah(Arc::make_mut(&mut k.proyek.work), &muka);
             k.muka.push(Tampilan { asal: Asal::Model(i), muka });
         }
-        // acuan yang dimiliki, dibaca jalur "Lanjutkan" di HTML
-        if let Some(a) = Arc::make_mut(&mut k.proyek.work).get_mut("jalur").and_then(|j| j.get_mut("acuan")).and_then(|a| a.as_object_mut()) {
-            a.insert("wf".into(), true.into());
-        }
+        acuan(Arc::make_mut(&mut k.proyek.work), "wf");
         k.muka_berganti();
         k.pilih = "wf";
         ket.into_iter().for_each(|t| self.catat(false, t));

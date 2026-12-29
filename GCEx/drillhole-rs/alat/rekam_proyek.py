@@ -16,9 +16,9 @@ def masukan():
         r = r[:1] + [x for x in r[1:] if x[0] in ada and not (n == 'collar' and x[0] == ada[2])]
         if n == 'assay': i = next(i for i, h in enumerate(r[0]) if 'SAMPLE' in h.upper()); r[2][i] = r[5][i] = ''
         with (H / ('mini_%s.csv' % n)).open('w', newline='') as f: csv.writer(f, lineterminator='\n').writerows(r)
-    r = list(csv.reader((D / 'SIM_BM_GC.csv').open())); x0, y0 = sum(p[0] for p in c) / 12, sum(p[1] for p in c) / 12
-    r[1:] = sorted(r[1:], key=lambda b: abs(float(b[0]) - x0) + abs(float(b[1]) - y0)); isi = [b for b in r[1:] if float(b[6]) >= 0][:300]
-    r = r[:1] + sorted(isi + [b for b in r[1:] if float(b[6]) < 0][:300], key=lambda b: tuple(map(float, b[:3])))
+    r = list(csv.reader((D / 'SIM_BM_GC_kadar.csv').open())); x0, y0 = sum(p[0] for p in c) / 12, sum(p[1] for p in c) / 12
+    r[1:] = sorted(r[1:], key=lambda b: abs(float(b[0]) - x0) + abs(float(b[1]) - y0)); isi = [b for b in r[1:] if 0 <= float(b[6]) < 0.5][:500] + [b for b in r[1:] if float(b[6]) >= 0.5][:100]
+    r = r[:1] + sorted(isi, key=lambda b: tuple(map(float, b[:3])))
     with (H / 'mini_bm.csv').open('w', newline='') as f: csv.writer(f, lineterminator='\n').writerows(r)
     o = [0, 0]; k = [f(p[i] for p in c) for i in range(3) for f in (min, max)]
     x = [k[0] + o[0] - 40 + i * (k[1] - k[0] + 80) / 12 for i in range(13)]; y = [k[2] + o[1] - 40 + i * (k[3] - k[2] + 80) / 12 for i in range(13)]

@@ -5,7 +5,8 @@ use dh_core::bor::{self, Bor, Buangan, Masukan};
 use dh_core::periksa::{Temuan, periksa};
 use dh_core::proyek::Proyek;
 use dh_core::tabel::{PERAN, Tabel};
-use dh_core::{simpan, waktu, xlsx};
+use dh_core::model::Model;
+use dh_core::{blok, simpan, waktu, xlsx};
 use eframe::egui::{self, RichText, Stroke};
 use std::io::Read;
 use std::path::PathBuf;
@@ -17,7 +18,8 @@ pub struct Hasil {
     pub bor: Bor,
     pub temuan: Vec<Temuan>,
     pub muka: Vec<Tampilan>,
-    /// wireframe di proyek yang tidak terbaca
+    pub bm: Option<Model>,
+    /// bagian proyek yang tidak terbaca
     pub galat: Vec<String>,
     /// data latihan tidak perlu disimpan
     pub latihan: bool,
@@ -26,7 +28,12 @@ impl Hasil {
     fn susun(proyek: Proyek, b: Buangan) -> Result<Hasil, String> {
         let bor = Bor::dari_data(&proyek.data, b)?;
         let (muka, galat) = semua_muka(&proyek);
-        Ok(Hasil { temuan: periksa(&bor), bor, muka, galat, proyek, latihan: false })
+        let mut galat: Vec<String> = galat.into_iter().map(|g| format!("Wireframe tidak terbaca, tetap disimpan di proyek: {g}")).collect();
+        let bm = blok::dari_kerja(&proyek.work).unwrap_or_else(|e| {
+            galat.push(e);
+            None
+        });
+        Ok(Hasil { temuan: periksa(&bor), bor, muka, bm, galat, proyek, latihan: false })
     }
     pub fn dari_proyek(p: Proyek) -> Result<Hasil, String> {
         Hasil::susun(p, Buangan::default())

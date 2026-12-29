@@ -30,7 +30,7 @@ fn node(ui: &mut egui::Ui, t: &str, ket: Result<String, &str>, pilih: bool) -> b
     s.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ket.is_ok(), t));
     s.clicked()
 }
-fn fakta(ui: &mut egui::Ui, isi: &[(&str, String)]) {
+pub fn fakta(ui: &mut egui::Ui, isi: &[(&str, String)]) {
     for (k, v) in isi {
         ui.horizontal(|ui| {
             ui.label(tema::redup(*k));
@@ -55,16 +55,20 @@ impl App {
             };
             for (i, t, w) in [(0, "Topografi", 0xCDBD9B), (1, "Desain pit", 0x8FA9C4), (2, "Wireframe", 0x4A86DD), (3, "Data bor", 0x45B06A), (4, "Block model", 0xE6C23C)] {
                 let isi: Vec<usize> = (0..k.muka.len()).filter(|&j| kel(k.muka[j].asal) == i).collect();
-                let nyala = if i == 3 { k.tampil_bor } else { isi.iter().any(|&j| k.muka[j].muka.tampak) };
-                let ada = i == 3 || !isi.is_empty();
+                let bm = k.bm.as_ref().filter(|_| i == 4).map(|b| b.tampak);
+                let nyala = if i == 3 { k.tampil_bor } else if let Some(b) = bm { b } else { isi.iter().any(|&j| k.muka[j].muka.tampak) };
+                let ada = i == 3 || bm.is_some() || !isi.is_empty();
                 let tampil = if nyala { "tampil" } else { "sembunyi" }.to_string();
                 let y = ui.cursor().top() + 13.0;
                 let x = ui.max_rect().left();
-                if node(ui, &format!("     {t}"), if ada { Ok(tampil) } else if i < 3 { Err("Belum ada di proyek ini.") } else { Err(TAHAP) }, false) {
+                if node(ui, &format!("     {t}"), if ada { Ok(tampil) } else { Err("Belum ada di proyek ini.") }, false) {
                     if i == 3 {
                         k.tampil_bor = !k.tampil_bor;
                     }
                     isi.iter().for_each(|&j| k.tampakkan(j, !nyala));
+                    if let Some(b) = k.bm.as_mut().filter(|_| i == 4) {
+                        b.tampak = !nyala;
+                    }
                 }
                 let c = Color32::from_rgb((w >> 16) as u8, (w >> 8) as u8, w as u8);
                 ui.painter().rect_filled(egui::Rect::from_center_size(egui::pos2(x + 13.0, y), vec2(10.0, 10.0)), 2.0, if nyala { c } else { c.gamma_multiply(0.35) });
@@ -97,6 +101,14 @@ impl App {
                 for (g, isi) in [("Pemodelan", &["Domain Estimasi", "Ore Geometry"][..]), ("Estimasi", &["Geostatistik", "Block Model", "Model Estimation", "Studio Estimasi"]), ("Keluaran", &["Reporting BM", "Layout & Ekspor"])] {
                     judul(ui, g);
                     for t in isi {
+                        let ket = k.bm.as_ref().map_or("0 blok".into(), |b| format!("{} blok", bulat(b.m.n)));
+                        if *t == "Block Model" && (k.jalur == Jalur::Lanjut || k.bm.is_some()) {
+                            if node(ui, t, Ok(ket), k.pilih == "bm") {
+                                k.pilih = "bm";
+                                self.panel_data = false;
+                            }
+                            continue;
+                        }
                         node(ui, t, Err(TAHAP), false);
                     }
                 }
@@ -116,11 +128,12 @@ impl App {
         });
         ui.separator();
         let data = self.panel_data;
-        let mut minta = None;
+        let (mut minta, mut minta_bm) = (None, false);
         let Some(k) = &mut self.kerja else { return };
         egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| match (data, k.pilih) {
             (false, "spasial") => minta = k.ui_spasial(ui),
             (false, "wf") => minta = k.ui_wireframe(ui),
+            (false, "bm") => minta_bm = k.ui_blok(ui),
             (true, _) => k.ui_data(ui),
             (_, "val") => k.ui_temuan(ui),
             _ => k.ui_bor(ui),
@@ -129,6 +142,7 @@ impl App {
         match minta {
             Some(Asal::Lapangan(p)) => self.pilih_lapangan(p, &ctx),
             Some(Asal::Model(_)) => self.pilih_wireframe(&ctx),
+            None if minta_bm => self.pilih_blok(&ctx),
             None => {}
         }
     }
@@ -187,9 +201,9 @@ impl Kerja {
                     if ui.small_button("×").on_hover_text(format!("Hapus {nama} dari proyek; berkas aslinya tidak berubah")).clicked() {
                         hapus = Some(i);
                     }
-                    ui.label(tema::redup(format!("{} segitiga", bulat(n))).size(11.5));
                 });
             });
+            ui.label(tema::redup(format!("{} segitiga", bulat(n))).size(11.5));
         }
         if let Some(i) = hapus {
             self.hapus_model(i);

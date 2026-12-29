@@ -153,3 +153,5 @@ Butir di bawah berasal dari 7 November 2026 dan belum diperiksa ulang. Daftar te
 - Demo mengikuti jalur: di Lanjutkan tidak memutar langkah pembuatan solid, di Mulai dari nol tidak memutar impor wireframe.
 - Logo tetap dua baris "GC-Ex / DRILL HOLE ULTIMATE" (permintaan pemilik 29 Des 2026); segitiga di gambar acuan tidak dipakai.
 - Versi native (Rust) dikerjakan sesudah desain HTML disetujui pemilik.
+- Koreksi pemilik untuk versi native (29 Des 2026, 20.53 WIB): skala dan kompas tanpa latar dan tanpa border, serta bisa digeser
+  di area gambar (dijaga uji `skala_dan_kompas_bisa_digeser`). Di HTML belum diubah.

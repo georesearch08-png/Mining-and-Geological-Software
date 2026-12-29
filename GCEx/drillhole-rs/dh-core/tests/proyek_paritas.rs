@@ -72,11 +72,15 @@ fn proyek_html_terbuka() {
 fn simpan_ulang_tidak_menghilangkan_apa_pun() {
     let p = simpan::buka(&di("mini_html.prj")).unwrap();
     let f = sementara("ulang.prj");
-    simpan::simpan(&p, Some(&di("mini_html.prj")), &f, 0).unwrap();
+    simpan::simpan(&p, Some(&di("mini_html.prj")), None, &f, 0).unwrap();
     let q = simpan::buka(&f).unwrap();
     assert_eq!((&q.nama, &q.tanggal, &q.data, &q.work), (&p.nama, &p.tanggal, &p.data, &p.work));
+    // berkas block model besar disertakan, lalu ikut lagi saat disimpan ulang
+    simpan::simpan(&p, None, Some(&di("mini.mdl")), &f, 0).unwrap();
+    simpan::simpan(&p, Some(&f), None, &f, 0).unwrap();
+    assert_eq!(dh_core::prj::Arsip::buka(&f).unwrap().sumber(), [("mini.mdl".to_string(), 62477)]);
     // disimpan di atas dirinya sendiri
-    simpan::simpan(&q, Some(&f), &f, 0).unwrap();
+    simpan::simpan(&q, Some(&f), None, &f, 0).unwrap();
     assert_eq!(simpan::buka(&f).unwrap().data, p.data);
     std::fs::remove_file(f).unwrap();
 }
