@@ -1165,10 +1165,10 @@ impl App {
                     if pm::sama_kerangka(m, &q) { "" } else { " · arah sayatan berbeda" }
                 ),
             };
-            ui.label(RichText::new(t).size(11.5).color(crate::tema::redup()));
             if ui.button("Panel…").on_hover_text("Panel pemodelan: ujung, cabang, potong, ekspor").clicked() {
                 self.ms.buka = true;
             }
+            ui.label(RichText::new(t).size(11.5).color(crate::tema::redup()));
         });
     }
 
@@ -1246,10 +1246,10 @@ impl App {
         });
         let Some(m) = self.ms.cur().cloned() else { return };
         let id = m.id;
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             ui.label("Nama");
             let mut nm = m.nm.clone();
-            let r = ui.add(egui::TextEdit::singleline(&mut nm).desired_width(150.0));
+            let r = ui.add(egui::TextEdit::singleline(&mut nm).desired_width(110.0));
             if r.changed() && !nm.trim().is_empty() {
                 aksi.push(Aksi::Ubah(Box::new(move |m| m.nm = nm.trim().to_string()), false));
             }
@@ -1359,7 +1359,7 @@ impl App {
             if ui.checkbox(&mut ct, "Potong di bawah topografi").on_hover_text("Bagian solid di atas topografi dibuang").changed() {
                 aksi.push(Aksi::Ubah(Box::new(move |m| m.clip_topo = ct), true));
             }
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.label("Potong bidang").on_hover_text("Bagian solid di satu sisi bidang struktur dibuang");
                 let sid = m.clip_pl.as_ref().and_then(|c| c.get("sid")).map(|s| match s {
                     serde_json::Value::String(s) => s.clone(),
@@ -1375,6 +1375,7 @@ impl App {
                     }
                 });
                 let mut sd = side.clone();
+                ui.end_row();
                 ui.add_enabled_ui(s2.is_some(), |ui| {
                     egui::ComboBox::from_id_salt("ms-cps").selected_text(if sd == "atas" { "simpan sisi atas (HW)" } else { "simpan sisi bawah (FW)" }).width(150.0).show_ui(ui, |ui| {
                         ui.selectable_value(&mut sd, "bawah".to_string(), "simpan sisi bawah (FW)");
@@ -1443,7 +1444,7 @@ impl App {
                 aksi.push(Aksi::Bangun);
             }
         });
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             ui.label(RichText::new("Ekspor solid").small().color(crate::tema::redup()));
             for (k, t, tip) in [("obj", "OBJ", ""), ("dxf", "DXF", ""), ("str", "STR+DTM", "Surpac .str + .dtm"), ("sdxf", "String DXF", "String penampang sebagai polyline 3D (DXF)")] {
                 let r = ui.button(t);

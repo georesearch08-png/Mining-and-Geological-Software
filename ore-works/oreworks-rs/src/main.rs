@@ -215,6 +215,9 @@ struct Konteks {
     fk: Option<ui_unsur::PetaUnsur>,
 }
 
+/// pesan status sebelum ada kejadian (tidak ditampilkan)
+pub(crate) const BELUM_ADA_PESAN: &str = "Belum ada pesan";
+
 pub struct App {
     proj: Option<Arc<Project>>,
     cache: Option<Arc<Cache>>,
@@ -368,7 +371,7 @@ impl App {
             pilih: Pilihan::Project,
             tab: TabKanan::Properti,
             status: "Siap".into(),
-            pesan: "Belum ada pesan".into(),
+            pesan: BELUM_ADA_PESAN.into(),
             membuka: false,
             gaya: GayaBor::default(),
             garis_sumber: false,

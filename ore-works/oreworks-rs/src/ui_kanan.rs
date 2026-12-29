@@ -10,7 +10,7 @@ use oreworks::model::Project;
 pub(crate) fn seksi(ui: &mut egui::Ui, judul: &str) {
     let (r, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 24.0), egui::Sense::hover());
     ui.painter().rect_filled(r, 0.0, tema::seksi());
-    tema::judul_kapital(ui.painter(), egui::pos2(r.left() + 10.0, r.center().y), judul);
+    tema::judul_bagian(ui.painter(), egui::pos2(r.left() + 10.0, r.center().y), judul);
 }
 
 pub(crate) fn kv(ui: &mut egui::Ui, k: &str, v: &str) {
@@ -69,7 +69,7 @@ impl App {
                 ui.painter().line_segment([rt.right_top(), rt.right_bottom()], Stroke::new(1.0, tema::garis()));
                 ui.painter().line_segment([rt.left_bottom(), rt.right_bottom()], Stroke::new(2.0, tema::aksen()));
             }
-            ui.painter().text(rt.center(), egui::Align2::CENTER_CENTER, crate::bahasa::t(nm).to_uppercase(), tema::tebal(10.5), if aktif { tema::p().aksen_teks } else { tema::redup() });
+            ui.painter().text(rt.center(), egui::Align2::CENTER_CENTER, crate::bahasa::t(nm), if aktif { tema::tebal(12.5) } else { egui::FontId::proportional(12.5) }, if aktif { tema::p().aksen_teks } else { tema::redup() });
             if ui.interact(rt, ui.scope_id().with(nm), egui::Sense::click()).clicked() {
                 self.tab = t;
             }

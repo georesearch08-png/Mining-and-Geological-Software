@@ -1,7 +1,7 @@
 //! Bilah judul gelap + menu, toolbar, dan bilah status — mengikuti tata letak Ore Works HTML.
 
 use crate::tema::{self, Ikon};
-use crate::{bulat_skala, fmt_angka, App, TabKanan, VERSI};
+use crate::{fmt_angka, App, TabKanan, VERSI};
 use eframe::egui::{self, Color32, RichText};
 use oreworks::fmt_ribu;
 
@@ -456,11 +456,11 @@ impl App {
             }
             tema::pemisah_v(ui, tema::garis());
             for (ik, t, k, tip) in [
-                (Ikon::Plan, "Plan", "plan", "Pandangan plan (dari atas)"),
-                (Ikon::Garis3, "WSW", "wsw", "Dari WSW"),
-                (Ikon::Garis3, "ENE", "ene", "Dari ENE"),
-                (Ikon::Garis3, "NNW", "nnw", "Sepanjang NNW"),
-                (Ikon::Kubus, "Oblik", "sse", "Oblik SSE"),
+                (Some(Ikon::Plan), "Plan", "plan", "Pandangan plan (dari atas)"),
+                (None, "WSW", "wsw", "Dari WSW"),
+                (None, "ENE", "ene", "Dari ENE"),
+                (None, "NNW", "nnw", "Sepanjang NNW"),
+                (Some(Ikon::Kubus), "Oblik", "sse", "Oblik SSE"),
             ] {
                 if tema::tombol_teks(ui, ik, t, tip, ada, false).clicked() {
                     self.pandang(k);
@@ -480,15 +480,18 @@ impl App {
             }
             ui.label(RichText::new("Unsur").color(tema::redup()).size(12.0));
             self.ue_combo(ui, "uel");
+            if ada && ui.max_rect().width() > 1420.0 {
+                self.ue_pita(ui);
+            }
             tema::pemisah_v(ui, tema::garis());
-            if tema::tombol_teks(ui, Ikon::Label, "Label", "Label 3D", ada, self.label).clicked() {
+            if tema::tombol_teks(ui, Some(Ikon::Label), "Label", "Label 3D", ada, self.label).clicked() {
                 self.label = !self.label;
             }
-            if tema::tombol_teks(ui, Ikon::Legenda, "Legenda", "Legenda", ada, self.legenda).clicked() {
+            if tema::tombol_teks(ui, Some(Ikon::Legenda), "Legenda", "Legenda", ada, self.legenda).clicked() {
                 self.legenda = !self.legenda;
             }
             let data_aktif = self.panel_kanan && self.tab == TabKanan::Data;
-            if tema::tombol_teks(ui, Ikon::Data, "Data", "Tabel data objek terpilih (panel kanan, tab DATA)", ada, data_aktif).clicked() {
+            if tema::tombol_teks(ui, Some(Ikon::Data), "Data", "Tabel data objek terpilih (panel kanan, tab DATA)", ada, data_aktif).clicked() {
                 if data_aktif {
                     self.tab = TabKanan::Properti;
                 } else {
@@ -496,11 +499,11 @@ impl App {
                     self.tab = TabKanan::Data;
                 }
             }
-            if tema::tombol_teks(ui, Ikon::Tabel, "Project", "Panel Project", true, self.panel_kiri).clicked() {
+            if tema::tombol_teks(ui, Some(Ikon::Tabel), "Project", "Panel Project", true, self.panel_kiri).clicked() {
                 self.panel_kiri = !self.panel_kiri;
             }
             tema::pemisah_v(ui, tema::garis());
-            if tema::tombol_teks(ui, Ikon::Slicing, "Slicing", "Slicing 2D / 3D: penampang / level, potong 3D, tarik garis sayatan", ada, self.sl.buka).clicked() {
+            if tema::tombol_teks(ui, Some(Ikon::Slicing), "Slicing", "Slicing 2D / 3D: penampang / level, potong 3D, tarik garis sayatan", ada, self.sl.buka).clicked() {
                 if self.sl.buka {
                     self.sl.buka = false;
                     self.sl.tarik = false;
@@ -509,10 +512,10 @@ impl App {
                     self.slc_buka();
                 }
             }
-            if tema::tombol_teks(ui, Ikon::Grafik, "Analisis", "Analisis", ada, self.an.buka).clicked() {
+            if tema::tombol_teks(ui, Some(Ikon::Grafik), "Analisis", "Analisis", ada, self.an.buka).clicked() {
                 self.an.buka = !self.an.buka;
             }
-            if tema::tombol_teks(ui, Ikon::Peta, "Layout peta", "Layout peta (PNG / PDF)", ada, self.ly.buka).clicked() {
+            if tema::tombol_teks(ui, Some(Ikon::Peta), "Layout peta", "Layout peta (PNG / PDF)", ada, self.ly.buka).clicked() {
                 if self.ly.buka {
                     self.ly.buka = false;
                 } else {
@@ -562,13 +565,13 @@ impl App {
                 None => "E — · N — · RL —".into(),
             };
             seg(ui, &k);
-            seg(ui, &format!("Pandang {:03.0}° · plunge {:.0}°", self.kam.azimut, self.kam.plunge));
-            if self.rect_vp.is_positive() {
-                let m_px = self.kam.m_per_px(self.rect_vp.height());
-                seg(ui, &format!("Skala layar ≈ 1:{}", fmt_ribu(bulat_skala(m_px / (0.0254 / 96.0)) as usize)));
+            if self.pesan != crate::BELUM_ADA_PESAN {
+                seg(ui, &self.pesan.clone());
             }
-            seg(ui, &format!("VE {}×", self.kam.ve));
-            seg(ui, &self.pesan.clone());
+            seg(ui, &format!("Pandang {:03.0}° · plunge {:.0}°", self.kam.azimut, self.kam.plunge));
+            if self.kam.ve != 1.0 {
+                seg(ui, &format!("VE {}×", self.kam.ve));
+            }
             // tombol Batal muncul 12 s sesudah penghapusan (seperti status bar HTML)
             if let Some(t) = self.bt_waktu {
                 if t.elapsed().as_secs_f32() < 12.0 && !self.bt.batal.is_empty() {
@@ -582,15 +585,12 @@ impl App {
                     self.bt_waktu = None;
                 }
             }
-            if let Some(p) = &self.proj {
-                let tampil: usize = self.item.iter().filter(|(k, _)| self.tampil(**k)).map(|(_, i)| i.segitiga).sum();
-                seg(ui, &format!("{} fitur pemetaan · {} titik struktur", p.lap.pemetaan.fitur.len(), p.lap.titik_struktur.len()));
-                seg(ui, &format!("{} segitiga · render {:.1} ms", fmt_ribu(tampil), self.lama_render.as_secs_f64() * 1000.0));
-            }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.add_space(10.0);
                 let nama = self.proj.as_ref().map(|p| format!("{} · ", p.nama)).unwrap_or_default();
-                ui.label(RichText::new(format!("{nama}Ore Works (Rust) {VERSI}")).size(12.0).color(tema::teks_gelap()));
+                let tampil: usize = self.item.iter().filter(|(k, _)| self.tampil(**k)).map(|(_, i)| i.segitiga).sum();
+                let gambar = format!("{} segitiga · render {:.1} ms", fmt_ribu(tampil), self.lama_render.as_secs_f64() * 1000.0);
+                ui.label(RichText::new(format!("{nama}Ore Works (Rust) {VERSI}")).size(12.0).color(tema::teks_gelap())).on_hover_text(gambar);
             });
         });
     }

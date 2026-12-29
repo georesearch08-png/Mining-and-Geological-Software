@@ -168,6 +168,21 @@ impl App {
             self.ue_set(e);
         }
     }
+
+    /// skala warna unsur aktif di toolbar: batas bawah, pita, batas atas
+    pub(crate) fn ue_pita(&mut self, ui: &mut egui::Ui) {
+        let (lo, hi, _) = self.ue_skala();
+        let huruf = egui::FontId::proportional(11.0);
+        let teks = |t: String| ui.painter().layout_no_wrap(t, huruf.clone(), crate::tema::redup());
+        let (a, b) = (teks(format!("≤{}", oreworks::unsur::fmt(lo))), teks(format!("≥{}", oreworks::unsur::fmt(hi))));
+        let (r, resp) = ui.allocate_exact_size(egui::vec2(a.size().x + b.size().x + 96.0, 24.0), egui::Sense::hover());
+        let (xa, xb) = (r.left() + 6.0, r.right() - 4.0 - b.size().x);
+        let pita = egui::Rect::from_min_max(egui::pos2(xa + a.size().x + 5.0, r.center().y - 4.0), egui::pos2(xb - 5.0, r.center().y + 4.0));
+        crate::ui_viewport::pita_kadar(ui.painter(), pita, lo, hi);
+        ui.painter().galley(egui::pos2(xa, r.center().y - a.size().y / 2.0), a, crate::tema::redup());
+        ui.painter().galley(egui::pos2(xb, r.center().y - b.size().y / 2.0), b, crate::tema::redup());
+        resp.on_hover_text(self.ue_nama_satuan());
+    }
 }
 
 /// nilai per segmen lubang untuk unsur aktif (Au bila peta kosong)

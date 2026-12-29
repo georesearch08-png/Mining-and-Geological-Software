@@ -139,6 +139,25 @@ fn gambar(ui: &mut egui::Ui, rect: Rect, isi: &Isi, sibuk: bool, galat: Option<&
 }
 
 impl App {
+    /// Isi tab selama belum ada project: kegunaan tab dan dua jalan untuk mulai.
+    pub(crate) fn tab_tanpa_project(&mut self, ui: &mut egui::Ui, rect: Rect, pesan: &str) {
+        ui.painter().rect_filled(rect, 0.0, tema::langit_bawah());
+        let r = Rect::from_center_size(rect.center() - egui::vec2(0.0, 20.0), egui::vec2(LEBAR.min(rect.width()), 90.0));
+        ui.scope_builder(egui::UiBuilder::new().max_rect(r).layout(egui::Layout::top_down(egui::Align::Min)), |ui| {
+            ui.spacing_mut().button_padding = egui::vec2(12.0, 6.0);
+            ui.label(RichText::new(pesan).font(tema::tebal(18.0)).color(tema::teks()));
+            ui.add_space(12.0);
+            ui.horizontal(|ui| {
+                if ui.button("Buka project").clicked() {
+                    self.dialog_buka(ui.ctx());
+                }
+                if ui.button("Mulai dari data bor").clicked() {
+                    self.tab_vp = crate::TabVp::Tiga;
+                }
+            });
+        });
+    }
+
     /// Layar mulai bila project kosong; `false` = tidak digambar (ada data, demo / alat berjalan, atau ruang terlalu kecil).
     pub(crate) fn layar_mulai(&mut self, ui: &mut egui::Ui, rect: Rect) -> bool {
         let alat = self.pl.alat.is_some() || self.st.gambar || self.st.ambil || self.fm.dig || self.fm.geom.is_some() || self.sl.tarik || self.flt.gambar.is_some();
@@ -184,7 +203,7 @@ mod uji {
 
     #[test]
     fn teks_layar_mulai_punya_terjemahan() {
-        for t in KET.into_iter().chain(["Mulai dari data bor", "Pilih tabel CSV yang sudah ada. Boleh sebagian dulu, sisanya menyusul.", "Pilih CSV", "Ganti", "Proses dataset", "Buka project", "Impor topografi", "Lihat demo", "Studio Pemetaan", "Analisis & folder Project Tree", "Buka berkas .owproj (Ctrl+O) atau seret ke jendela ini"]) {
+        for t in KET.into_iter().chain(["Buka project untuk membuat penampang", "Buka project untuk memakai Studio Pemodelan", "Buka project untuk memakai Studio Pemetaan", "Buka project untuk melihat tabel atribut", "Mulai dari data bor", "Pilih tabel CSV yang sudah ada. Boleh sebagian dulu, sisanya menyusul.", "Pilih CSV", "Ganti", "Proses dataset", "Buka project", "Impor topografi", "Lihat demo", "Studio Pemetaan", "Analisis & folder Project Tree", "Buka berkas .owproj (Ctrl+O) atau seret ke jendela ini"]) {
             let en = crate::bahasa::tr_en(t);
             assert!(en.as_deref().is_some_and(|e| e != t), "{t}: {en:?}");
         }

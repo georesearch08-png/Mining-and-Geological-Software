@@ -731,9 +731,7 @@ impl App {
     pub(crate) fn tab_studio_peta(&mut self, ui: &mut egui::Ui, frame: &eframe::Frame, rect: Rect) {
         let pal = palet(self.sp.gelap);
         if self.proj.is_none() {
-            ui.painter().rect_filled(rect, 0.0, pal[0]);
-            ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, "Buka project untuk memakai Studio Pemetaan", egui::FontId::proportional(14.0), pal[5]);
-            return;
+            return self.tab_tanpa_project(ui, rect, "Buka project untuk memakai Studio Pemetaan");
         }
         let fokus_teks = ui.ctx().egui_wants_keyboard_input();
         self.sp_papan_ketik(ui, fokus_teks);

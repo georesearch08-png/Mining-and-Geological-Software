@@ -97,9 +97,7 @@ impl App {
     /// tab Studio
     pub(crate) fn tab_studio(&mut self, ui: &mut egui::Ui, frame: &eframe::Frame, rect: Rect) {
         if self.proj.is_none() {
-            ui.painter().rect_filled(rect, 0.0, Color32::WHITE);
-            ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, "Buka project untuk memakai Studio Pemodelan", egui::FontId::proportional(14.0), tema::redup());
-            return;
+            return self.tab_tanpa_project(ui, rect, "Buka project untuk memakai Studio Pemodelan");
         }
         if !self.pn.siap {
             self.pn.siap = true;
@@ -316,9 +314,9 @@ impl App {
         }
         // ---- kanvas
         self.ms.r_cv = Some(r_cv);
-        self.ms.r_pip = None;
         self.kanvas_penampang(ui, r_cv);
         self.st_lapisan(ui, r_cv);
+        self.ms.r_pip = None;
         // Intip 3D
         if self.ms.besar3 || !self.ms.pip_min {
             let mut pip0 = Pos2::ZERO;
@@ -613,9 +611,12 @@ impl App {
             }
         }
         // petunjuk
-        let g = p.layout(self.st_petunjuk(), egui::FontId::proportional(11.5), Color32::WHITE, (r_cv.width() * 0.6).max(200.0));
-        let rr = Rect::from_min_size(Pos2::new(r_cv.center().x - g.size().x / 2.0 - 8.0, r_cv.top() + 28.0), g.size() + egui::vec2(16.0, 8.0));
-        p.rect_filled(rr, 4.0, Color32::from_rgba_unmultiplied(0x1b, 0x2a, 0x4e, 220));
+        // Intip 3D di kanan atas: petunjuk memakai ruang di kirinya supaya tidak tertutup
+        let kanan = self.ms.r_pip.filter(|r| !self.ms.besar3 && r.left() > r_cv.center().x && r.top() < r_cv.top() + 60.0).map_or(r_cv.right(), |r| r.left());
+        let ruang = r_cv.with_max_x(kanan);
+        let g = p.layout(self.st_petunjuk(), egui::FontId::proportional(11.5), Color32::WHITE, (r_cv.width() * 0.6).min(ruang.width() - 32.0).max(200.0));
+        let rr = Rect::from_min_size(Pos2::new(ruang.center().x - g.size().x / 2.0 - 8.0, r_cv.top() + 28.0), g.size() + egui::vec2(16.0, 8.0));
+        p.rect_filled(rr, 4.0, tema::gelap().gamma_multiply(0.94));
         p.galley(rr.min + egui::vec2(8.0, 4.0), g, Color32::WHITE);
     }
 }

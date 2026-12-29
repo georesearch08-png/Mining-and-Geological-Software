@@ -16,6 +16,25 @@ fn cf(c: [f32; 3]) -> Color32 {
     Color32::from_rgb((c[0] * 255.0) as u8, (c[1] * 255.0) as u8, (c[2] * 255.0) as u8)
 }
 
+/// Pita warna kadar (skala log) dari `lo` ke `hi`: dipakai legenda dan toolbar.
+pub(crate) fn pita_kadar(p: &egui::Painter, r: Rect, lo: f64, hi: f64) {
+    let mut m = egui::Mesh::default();
+    let n = 32;
+    for i in 0..=n {
+        let t = i as f64 / n as f64;
+        let c = cf(col_r(lo * (hi / lo).powf(t), lo, hi));
+        let x = r.left() + r.width() * t as f32;
+        m.colored_vertex(egui::pos2(x, r.top()), c);
+        m.colored_vertex(egui::pos2(x, r.bottom()), c);
+        if i > 0 {
+            let b = (i * 2) as u32;
+            m.add_triangle(b - 2, b - 1, b);
+            m.add_triangle(b - 1, b + 1, b);
+        }
+    }
+    p.add(m);
+}
+
 impl App {
     fn bar_tab(&mut self, ui: &mut egui::Ui, r: Rect) {
         let p = ui.painter_at(r);
@@ -24,7 +43,7 @@ impl App {
         let mut x = r.left();
         let tab = [(Some(TabVp::Tiga), "3D", ""), (Some(TabVp::Penampang), "Penampang", "Penampang vertikal 2D"), (Some(TabVp::Level), "Peta level", "Irisan horizontal pada RL"), (Some(TabVp::Studio), "Studio", "Studio Pemodelan (F9): digitasi wireframe gaya CAD"), (Some(TabVp::Peta), "Studio Pemetaan", "Studio Pemetaan (F8): digitasi pemetaan di plan 2D"), (Some(TabVp::Tabel), "Tabel atribut", "Tabel penuh: cari, urut, ekspor CSV")];
         for (i, (t, nm, tip)) in tab.iter().enumerate() {
-            let w = 20.0 + nm.len() as f32 * 7.0;
+            let w = 28.0 + p.layout_no_wrap(crate::bahasa::t(nm), tema::tebal(12.5), Color32::WHITE).size().x;
             let rt = Rect::from_min_size(egui::pos2(x, r.top()), egui::vec2(w, r.height()));
             let aktif = *t == Some(self.tab_vp);
             let f = if aktif { tema::tebal(12.5) } else { egui::FontId::proportional(12.5) };
@@ -507,7 +526,7 @@ impl App {
                 ui.add_space(6.0);
                 let sub = |ui: &mut egui::Ui, t: &str| {
                     ui.add_space(3.0);
-                    ui.label(RichText::new(t).size(11.5).strong().color(tema::p().aksen_teks));
+                    ui.label(RichText::new(t).size(11.5).strong().color(tema::teks()));
                 };
                 let lap = &pr.lap;
                 let bor = self.lp("bor") && pr.dataset.iter().enumerate().any(|(i, d)| !d.pemetaan && self.on_(Kunci::Dataset(i)));
@@ -515,22 +534,7 @@ impl App {
                     let (lo, hi, cut) = self.ue_skala();
                     sub(ui, &format!("Lubang bor · {}", self.ue_nama_satuan()));
                     let (r, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 12.0), egui::Sense::hover());
-                    let mut m = egui::Mesh::default();
-                    let n = 32;
-                    for i in 0..=n {
-                        let t = i as f64 / n as f64;
-                        let v = lo * (hi / lo).powf(t);
-                        let c = cf(col_r(v, lo, hi));
-                        let x = r.left() + r.width() * t as f32;
-                        m.colored_vertex(egui::pos2(x, r.top()), c);
-                        m.colored_vertex(egui::pos2(x, r.bottom()), c);
-                        if i > 0 {
-                            let b = (i * 2) as u32;
-                            m.add_triangle(b - 2, b - 1, b);
-                            m.add_triangle(b - 1, b + 1, b);
-                        }
-                    }
-                    ui.painter().add(m);
+                    pita_kadar(ui.painter(), r, lo, hi);
                     let (rt, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 12.0), egui::Sense::hover());
                     let g = (lo * hi).sqrt();
                     let fm = oreworks::unsur::fmt;
@@ -612,5 +616,23 @@ impl App {
         if tutup {
             self.legenda = false;
         }
+    }
+}
+
+#[cfg(test)]
+mod uji {
+    use super::*;
+
+    /// ujung pita sama dengan warna lubang bor pada batas bawah dan batas atas skala
+    #[test]
+    fn pita_kadar_berujung_di_batas_skala() {
+        let ctx = egui::Context::default();
+        let r = Rect::from_min_size(egui::pos2(10.0, 10.0), egui::vec2(80.0, 8.0));
+        let out = ctx.run_ui(egui::RawInput::default(), |ui| pita_kadar(ui.painter(), r, 0.1, 3.0));
+        let m = out.shapes.iter().find_map(|s| if let egui::Shape::Mesh(m) = &s.shape { Some(m.clone()) } else { None }).unwrap();
+        let (a, z) = (m.vertices.first().unwrap(), m.vertices.last().unwrap());
+        assert_eq!((a.pos, a.color), (r.left_top(), cf(col_r(0.1, 0.1, 3.0))));
+        assert_eq!((z.pos, z.color), (r.right_bottom(), cf(col_r(3.0, 0.1, 3.0))));
+        assert_ne!(a.color, z.color);
     }
 }

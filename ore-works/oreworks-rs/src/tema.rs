@@ -494,13 +494,9 @@ pub fn tebal(ukuran: f32) -> egui::FontId {
     egui::FontId::new(ukuran, egui::FontFamily::Name("tebal".into()))
 }
 
-/// Judul panel / bagian gaya keluarga GC-Ex: huruf kapital kecil, tebal, redup.
-pub fn judul_kapital(p: &egui::Painter, pos: Pos2, judul: &str) {
-    let mut job = egui::text::LayoutJob::default();
-    let format = egui::TextFormat { font_id: tebal(10.5), extra_letter_spacing: 0.7, color: redup(), ..Default::default() };
-    job.append(&crate::bahasa::t(judul).to_uppercase(), 0.0, format);
-    let g = p.layout_job(job);
-    p.galley(pos - egui::vec2(0.0, g.size().y / 2.0), g, redup());
+/// Judul panel / bagian: huruf biasa, tebal.
+pub fn judul_bagian(p: &egui::Painter, pos: Pos2, judul: &str) {
+    p.text(pos, egui::Align2::LEFT_CENTER, crate::bahasa::t(judul), tebal(12.0), redup());
 }
 
 /// Garis aksen setebal 2 px di tepi bilah judul dan bilah status.
@@ -514,26 +510,29 @@ pub fn tombol_ikon(ui: &mut egui::Ui, ik: Ikon, tip: &str, bisa: bool, aktif: bo
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, bisa, tip));
     let p = ui.painter();
     let pl = self::p();
-    muka_tombol(p, r, aktif, bisa && resp.hovered());
+    muka_tombol(p, r, aktif && bisa, bisa && resp.hovered());
     let w = if !bisa { Color32::from_gray(if pl.gelap_mode() { 100 } else { 160 }) } else if aktif { pl.aksen_teks } else { pl.ikon };
     gambar(p, Rect::from_center_size(r.center(), Vec2::splat(15.0)), ik, w);
     resp.on_hover_text(tip)
 }
 
 /// Tombol ikon + teks (Plan, WSW, Label, …).
-pub fn tombol_teks(ui: &mut egui::Ui, ik: Ikon, teks: &str, tip: &str, bisa: bool, aktif: bool) -> egui::Response {
+pub fn tombol_teks(ui: &mut egui::Ui, ik: Option<Ikon>, teks: &str, tip: &str, bisa: bool, aktif: bool) -> egui::Response {
     let teks = &crate::bahasa::t(teks);
     let galley = ui.painter().layout_no_wrap(teks.to_string(), egui::FontId::proportional(12.5), self::teks());
-    let lebar = 31.0 + galley.size().x;
+    let kiri = if ik.is_some() { 25.0 } else { 8.0 };
+    let lebar = kiri + 6.0 + galley.size().x;
     let (r, resp) = ui.allocate_exact_size(egui::vec2(lebar, 24.0), if bisa { egui::Sense::click() } else { egui::Sense::hover() });
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, bisa, teks));
     let p = ui.painter();
     let pl = self::p();
-    muka_tombol(p, r, aktif, bisa && resp.hovered());
+    muka_tombol(p, r, aktif && bisa, bisa && resp.hovered());
     let w = if !bisa { Color32::from_gray(if pl.gelap_mode() { 100 } else { 160 }) } else if aktif { pl.aksen_teks } else { pl.ikon };
-    gambar(p, Rect::from_center_size(egui::pos2(r.left() + 13.0, r.center().y), Vec2::splat(14.0)), ik, w);
+    if let Some(ik) = ik {
+        gambar(p, Rect::from_center_size(egui::pos2(r.left() + 13.0, r.center().y), Vec2::splat(14.0)), ik, w);
+    }
     let tw = if bisa { pl.teks } else { Color32::from_gray(if pl.gelap_mode() { 100 } else { 150 }) };
-    p.text(egui::pos2(r.left() + 25.0, r.center().y), egui::Align2::LEFT_CENTER, teks, egui::FontId::proportional(12.5), tw);
+    p.text(egui::pos2(r.left() + kiri, r.center().y), egui::Align2::LEFT_CENTER, teks, egui::FontId::proportional(12.5), tw);
     resp.on_hover_text(tip)
 }
 
