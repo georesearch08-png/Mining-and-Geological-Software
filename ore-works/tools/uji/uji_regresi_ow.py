@@ -10,6 +10,8 @@ Kasus (data sintetis dibuat di folder sementara; tidak ada data nyata):
   6. Layout peta: jejak bor tebal + warna kadar, opsi tersedia, ukuran kertas tetap      (fitur 0.36.4).
      Kasus 5 juga: topografi opasitas < 100 % tidak menutup label                         (fitur 0.36.6).
   7. Ukuran font 90 % + legenda 3D di pojok kiri-atas: halaman tidak membeku             (bug 0.38-0.40.1.3 "Not Responding").
+  8. Tema GC-Ex native bawaan, tema tersimpan tetap dipakai, warna penampang tidak dibalik (0.40.5).
+  9. Layar mulai: tampil saat project kosong, impor lewat tombolnya, lalu hilang; ikut bahasa (0.40.5).
 
 Pakai : python tools/uji/uji_regresi_ow.py [--html path/ke/index.html]
 Perlu : playwright + chromium (python -m playwright install chromium).
@@ -237,6 +239,43 @@ async def k7_zoom_legenda(br, GC):
     return ok, {**info, 'galat': g[:3]}
 
 
+async def k8_tema(br, GC):
+    ctx = await br.new_context(viewport={'width': 1400, 'height': 900})
+    pg, er = await buka(ctx)
+    baca = "()=>({tema:owTema.aktif(),aksen:owTema.aksenAktif(),surf:getComputedStyle(document.documentElement).getPropertyValue('--ow-surf').trim()})"
+    a = await pg.evaluate(baca)
+    await impor(pg, GC, 'GC')
+    filt = await pg.evaluate("()=>{scOpen(true);stdoBuka();return getComputedStyle(document.getElementById('scc')).filter;}")
+    tukar = await pg.evaluate("()=>{const t=document.getElementById('stdoTema');t.click();const x=owTema.aktif();t.click();return [x,owTema.aktif()];}")
+    implisit = await pg.evaluate("()=>{const w=document.getElementById('imw'),c=document.getElementById('scc');if(!w.classList.contains('dk'))return 'tidak gelap';document.getElementById('imSec').appendChild(c);return getComputedStyle(c).filter;}")
+    g = await galat(pg, er); await ctx.close()
+    ctx = await br.new_context(); await ctx.add_init_script("localStorage.setItem('ow.tema','terang');localStorage.setItem('ow.aksen','teal')")
+    pg, er = await buka(ctx); b = await pg.evaluate(baca); g += await galat(pg, er); await ctx.close()
+    ok = (a == {'tema': 'native', 'aksen': 'baja', 'surf': '#2A2A2A'} and filt == implisit == 'none' and tukar == ['terang', 'native']
+          and b['tema'] == 'terang' and b['aksen'] == 'teal' and not g)
+    return ok, {'baru': a, 'tersimpan': b, 'filter_penampang': filt, 'filter_implisit': implisit, 'tukar': tukar, 'galat': g[:3]}
+
+
+async def k9_mulai(br, GC):
+    ctx = await br.new_context(viewport={'width': 1400, 'height': 900})
+    pg, er = await buka(ctx)
+    awal = await pg.locator('#owMulai').is_visible(); mati = await pg.locator('#owMulai .ut').is_disabled()
+    for k, p in GC.items():
+        async with pg.expect_file_chooser() as fc:
+            await pg.locator(f'#owMulai [data-k="{k}"] button').click()
+        await (await fc.value).set_files(p)
+    nama = await pg.locator('#owMulai [data-k="collar"] span').inner_text()
+    await pg.wait_for_timeout(300)
+    await pg.locator('#owMulai .ut').click()
+    await pg.wait_for_function('()=>DS.length===1', timeout=60000); await pg.wait_for_timeout(900)
+    akhir = await pg.locator('#owMulai').is_visible()
+    g = await galat(pg, er); await ctx.close()
+    ctx = await br.new_context(); await ctx.add_init_script("localStorage.setItem('ow.lang','en')")
+    pg, er = await buka(ctx); await pg.wait_for_timeout(1500); en = await pg.locator('#owMulai').inner_text(); g += await galat(pg, er); await ctx.close()
+    ok = awal and mati and nama == 'gc_collar.csv' and not akhir and 'Start with drillhole data' in en and 'Pilih' not in en and not g
+    return ok, {'awal': awal, 'tombol_mati': mati, 'nama': nama, 'tampil_sesudah_impor': akhir, 'en': en, 'galat': g[:3]}
+
+
 async def main():
     print(f'Uji regresi Ore Works: {HTML}')
     GC, EK = data_kampanye(); DR = data_drape(); BK = data_bukit()
@@ -249,7 +288,9 @@ async def main():
                  ('4 drape collar ke topografi', lambda: k4_drape(ctx, DR)),
                  ('5 label 3D di balik topografi', lambda: k5_label(ctx, BK)),
                  ('6 Layout: jejak bor tebal + warna kadar', lambda: k6_layout(ctx, GC)),
-                 ('7 font 90 % + legenda kiri-atas tidak membeku', lambda: k7_zoom_legenda(br, GC))]
+                 ('7 font 90 % + legenda kiri-atas tidak membeku', lambda: k7_zoom_legenda(br, GC)),
+                 ('8 tema GC-Ex native bawaan, warna penampang asli', lambda: k8_tema(br, GC)),
+                 ('9 layar mulai project kosong', lambda: k9_mulai(br, GC))]
         for nm, fn in jalur:
             try:
                 r = await fn()

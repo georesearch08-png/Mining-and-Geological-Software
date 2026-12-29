@@ -1,7 +1,7 @@
 {
   "name": "oreworks",
   "productName": "Ore Works",
-  "version": "0.40.4",
+  "version": "0.40.5",
   "description": "Ore Works - pemetaan lapangan, struktur & visual 3D bijih (offline), keluarga GC-Ex",
   "main": "electron/main.js",
   "author": "Habil Abdillah",

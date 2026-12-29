@@ -54,6 +54,7 @@ const TAMBAHAN_EN: &[(&str, &str)] = &[
     ("Simpan sebagai .gcv.json (format lama)…", "Save as .gcv.json (legacy format)…"),
     ("Simpan gambar #D (PNG)…", "Save #D image (PNG)…"),
     ("Keluar", "Exit"),
+    ("Analisis & folder Project Tree", "Analysis & Project Tree folders"),
     ("Gabung topografi (periode)…", "Merge topography (period)…"),
     ("Georeferensi gambar (geofisika)…", "Georeference image (geophysics)…"),
     ("Impor desain pit (STR / DXF)…", "Import pit design (STR / DXF)…"),
@@ -268,6 +269,12 @@ fn tepi(s: &str) -> (&str, &str) {
 /// `tr`: None = tidak ada terjemahan
 pub fn tr(s: &str) -> Option<String> {
     tr_di(s, aktif())
+}
+
+/// terjemahan Inggris tanpa mengubah bahasa aktif (uji)
+#[cfg(test)]
+pub fn tr_en(s: &str) -> Option<String> {
+    tr_di(s, 1)
 }
 
 fn tr_di(s: &str, l: usize) -> Option<String> {
