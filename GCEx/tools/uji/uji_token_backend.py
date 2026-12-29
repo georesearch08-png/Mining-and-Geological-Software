@@ -8,7 +8,7 @@ Setiap aplikasi dibuka dari sumber bersama backend Python-nya, lalu diperiksa:
 Data sintetis di folder sementara. Butuh node_modules/electron, playwright, dan backend/requirements.txt.
 Pakai: python tools/uji/uji_token_backend.py [--electron path/ke/electron]
 """
-import json, os, re, shutil, socket, subprocess, sys, tempfile, time, urllib.error, urllib.request
+import http.client, json, os, re, shutil, socket, subprocess, sys, tempfile, time, urllib.parse
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -42,10 +42,13 @@ def electron():
 
 def minta(url, body=None, h=None):
     """Permintaan dari program lain di komputer yang sama: (status, isi)."""
-    r = urllib.request.Request(url, None if body is None else json.dumps(body).encode(), dict({'Content-Type': 'application/json'}, **(h or {})))
-    try:
-        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(r, timeout=20) as x: return x.status, x.read()
-    except urllib.error.HTTPError as e: return e.code, e.read()
+    # kepala + isi dikirim sekaligus: backend menjawab 401 lalu menutup sambungan tanpa menunggu isi, dan di Windows isi yang
+    # datang belakangan (urllib mengirimnya terpisah) memutus sambungan sebelum jawaban terbaca (WinError 10053)
+    u = urllib.parse.urlsplit(url); isi = b'' if body is None else json.dumps(body).encode()
+    k = dict({'Host': u.netloc, 'Connection': 'close', 'Content-Type': 'application/json', 'Content-Length': str(len(isi))}, **(h or {}))
+    with socket.create_connection((u.hostname, u.port), timeout=20) as s:
+        s.sendall(('%s %s HTTP/1.1\r\n%s\r\n' % ('GET' if body is None else 'POST', u.path, ''.join('%s: %s\r\n' % x for x in k.items()))).encode() + isi)
+        x = http.client.HTTPResponse(s); x.begin(); return x.status, x.read()
 
 
 def data():
