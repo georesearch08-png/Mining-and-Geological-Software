@@ -111,7 +111,7 @@ pub fn dari_json(v: &Value) -> Garis {
 
 /// `TIN.soup`: DXF 3DFACE = segitiga DTM asli, dipakai apa adanya.
 pub type Segitiga = (Vec<f64>, Vec<f64>, Vec<f64>, Vec<u32>);
-fn segitiga_asli(segs: &[Vec<P3>]) -> Option<Segitiga> {
+pub(crate) fn segitiga_asli(segs: &[Vec<P3>]) -> Option<Segitiga> {
     if segs.iter().map(|p| p.len() + 1).sum::<usize>() < 80 {
         return None;
     }
