@@ -1,6 +1,6 @@
 """Rekam kunci jawaban proyek dari versi HTML (app-dh/index.html): isi data hasil import (`SA.build`) dan satu berkas .prj berisi
 topografi, desain pit, dan wireframe.  Pakai dari folder GCEx:
-  python drillhole-rs/alat/rekam_proyek.py                 -> drillhole-rs/data/mini_*.csv, mini_data.json, mini_topo.dxf, mini_wf.obj, mini_html.prj
+  python drillhole-rs/alat/rekam_proyek.py                 -> drillhole-rs/data/mini_*.csv, mini_data.json, mini_topo.dxf, mini_wf.obj, mini_bm.csv, mini_html.prj
   python drillhole-rs/alat/rekam_proyek.py buka berkas.prj -> buka .prj buatan native di versi HTML, lalu cetak isinya"""
 import csv, json, math, random, subprocess, sys, tempfile, time
 from pathlib import Path
@@ -16,6 +16,10 @@ def masukan():
         r = r[:1] + [x for x in r[1:] if x[0] in ada and not (n == 'collar' and x[0] == ada[2])]
         if n == 'assay': i = next(i for i, h in enumerate(r[0]) if 'SAMPLE' in h.upper()); r[2][i] = r[5][i] = ''
         with (H / ('mini_%s.csv' % n)).open('w', newline='') as f: csv.writer(f, lineterminator='\n').writerows(r)
+    r = list(csv.reader((D / 'SIM_BM_GC.csv').open())); x0, y0 = sum(p[0] for p in c) / 12, sum(p[1] for p in c) / 12
+    r[1:] = sorted(r[1:], key=lambda b: abs(float(b[0]) - x0) + abs(float(b[1]) - y0)); isi = [b for b in r[1:] if float(b[6]) >= 0][:300]
+    r = r[:1] + sorted(isi + [b for b in r[1:] if float(b[6]) < 0][:300], key=lambda b: tuple(map(float, b[:3])))
+    with (H / 'mini_bm.csv').open('w', newline='') as f: csv.writer(f, lineterminator='\n').writerows(r)
     o = [0, 0]; k = [f(p[i] for p in c) for i in range(3) for f in (min, max)]
     x = [k[0] + o[0] - 40 + i * (k[1] - k[0] + 80) / 12 for i in range(13)]; y = [k[2] + o[1] - 40 + i * (k[3] - k[2] + 80) / 12 for i in range(13)]
     z = lambda i, j: k[5] + 6 * math.sin(i / 2.3) * math.cos(j / 3.1) + 2; t = '0\nSECTION\n2\nENTITIES\n'
@@ -48,7 +52,7 @@ def rekam():
         o = pg.evaluate('SA.build()'); (H / 'mini_data.json').write_text(json.dumps(o, ensure_ascii=False, separators=(',', ':')) + '\n', encoding='utf-8')
         pg.evaluate('SA.preview();SA.go()'); pg.wait_for_function("document.getElementById('imp').classList.contains('off') && window.collars && collars.length>0", timeout=240000); pg.wait_for_timeout(1500)
         baca = lambda f: {'n': f.name, 't': f.read_text()}
-        pg.evaluate("async(b)=>{var F=b.map(function(x){return new File([x.t],x.n)});await spAdd('topo',{files:[F[0]]});await mdImport({files:[F[1]]},'geo')}", [baca(H / 'mini_topo.dxf'), baca(H / 'mini_wf.obj')])
+        pg.evaluate("async(b)=>{var F=b.map(function(x){return new File([x.t],x.n)});await spAdd('topo',{files:[F[0]]});await mdImport({files:[F[1]]},'geo');var R=await SA.readBMcsv(F[2]);BX.m=SA.buildBM(R,SA.bmAuto(R,'mini_bm'));BX.ui=bxDefUI(BX.m);BX.ver++;SA.bxDirty=true;SA.dirty()}", [baca(H / 'mini_topo.dxf'), baca(H / 'mini_wf.obj'), baca(H / 'mini_bm.csv')])
         pg.wait_for_timeout(1000)
         with pg.expect_download(timeout=60000) as d: pg.evaluate('window.showSaveFilePicker=undefined;SA.prjSave()')
         d.value.save_as(H / 'mini_html.prj')
@@ -56,7 +60,7 @@ def buka(f):
     with Halaman() as pg:
         pg.locator('input[type=file][accept^=".prj"]').first.set_input_files(f)
         pg.wait_for_function("document.getElementById('imp').classList.contains('off') && window.collars && collars.length>0", timeout=120000); pg.wait_for_timeout(2500)
-        o = pg.evaluate("()=>({nama:SA.pname,collar:collars.length,assay:SA.D.assays.length,geo:SA.D.geoRows.length,topo:topoData.length,versi:SA.D.spv.topo.map(function(v){return v.name}),aktif:spAct('topo')&&spAct('topo').name,model:MD.models.map(function(m){return [m.name,m.nv,m.nt,m.jenis,m.col,m.vis]}),jalur:JLR.mode,acuan:JLR.acuan})")
+        o = pg.evaluate("()=>({nama:SA.pname,collar:collars.length,assay:SA.D.assays.length,geo:SA.D.geoRows.length,topo:topoData.length,versi:SA.D.spv.topo.map(function(v){return v.name}),aktif:spAct('topo')&&spAct('topo').name,model:MD.models.map(function(m){return [m.name,m.nv,m.nt,m.jenis,m.col,m.vis]}),bm:BX.m&&[BX.m.name,BX.m.n,BX.m.sizes,Object.keys(BX.m.num),Object.keys(BX.m.cat)],jalur:JLR.mode,acuan:JLR.acuan})")
         pg.screenshot(path=str(Path(tempfile.gettempdir()) / 'buka_native.png')); print(json.dumps(o, ensure_ascii=False)); return o
 if __name__ == '__main__':
     if sys.argv[1:2] == ['buka']: buka(sys.argv[2])

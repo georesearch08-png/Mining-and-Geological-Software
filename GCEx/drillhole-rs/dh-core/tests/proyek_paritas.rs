@@ -109,3 +109,30 @@ fn berkas_rusak_ditolak() {
     assert!(simpan::buka(&f).is_err());
     std::fs::remove_file(f).unwrap();
 }
+
+/// Block model CSV impor native = `BX.m` di proyek HTML; `.mdl` rekaan terbaca; keduanya selamat disimpan dan dibuka.
+#[test]
+fn block_model_sama_dengan_html() {
+    use dh_core::blok;
+    let mut p = simpan::buka(&di("mini_html.prj")).unwrap();
+    let h = p.work["bx"].clone();
+    let m = blok::baca(&di("mini_bm.csv")).unwrap();
+    let n = m.ke_json();
+    for (k, v) in h.as_object().unwrap() {
+        if k != "src" {
+            assert_eq!(&n[k], v, "{k}");
+        }
+    }
+    for (k, v) in h["src"]["cfg"].as_object().unwrap() {
+        assert_eq!(&n["src"]["cfg"][k], v, "cfg {k}");
+    }
+    let q = blok::baca(&di("mini.mdl")).unwrap();
+    assert!(q.n > 0 && q.atribut().count() > 0);
+    for m in [&m, &q] {
+        blok::pasang(Arc::make_mut(&mut p.work), Some(m));
+        let b = blok::dari_kerja(&p.work).unwrap().unwrap();
+        assert_eq!((b.n, &b.x, &b.num, &b.kat, b.ext), (m.n, &m.x, &m.num, &m.kat, m.ext));
+    }
+    blok::pasang(Arc::make_mut(&mut p.work), None);
+    assert!(blok::dari_kerja(&p.work).unwrap().is_none() && p.work["hasBx"] == false);
+}

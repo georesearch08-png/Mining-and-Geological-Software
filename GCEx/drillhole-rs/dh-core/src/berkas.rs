@@ -1,7 +1,7 @@
 //! Pembaca garis dan titik: Surpac `.str` (teks / biner), DXF ASCII, CSV / XYZ (`bigline.js`: readStrS, readDxfS, readXyzS).
 //!
 //! Disalin dari `block-model/blockmodel-rs/bm-core/src/berkas.rs`; perbaiki keduanya bila ada kesalahan di sini.
-use crate::kolom::{angka, cari};
+use crate::bmcsv::{angka, cari};
 use crate::js;
 
 pub type P3 = [f64; 3];

@@ -1,11 +1,12 @@
 //! Tangkapan layar pengembang: `GCEx-DrillHole --potret <folder>`. Hanya data latihan. Tidak ada di exe rilis.
 use crate::{App, Jalur, Tab};
+use dh_core::spasial::Peran;
 use eframe::egui;
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, channel};
 
 type Adegan = (&'static str, fn(&mut App));
-const ADEGAN: [Adegan; 9] = [
+const ADEGAN: [Adegan; 14] = [
     ("1-mulai", |_| {}),
     ("2-3d", |a| a.buka(crate::awal::baca_latihan(Jalur::Nol).unwrap())),
     ("3-penampang", |a| {
@@ -36,7 +37,29 @@ const ADEGAN: [Adegan; 9] = [
         a.arah([0.0, 0.0, 1.0]);
     }),
     ("9-validasi", |a| a.kerja.as_mut().unwrap().pilih = "val"),
+    ("10-topografi", |a| {
+        a.kotak = crate::Kotak { legenda: true, kompas: true, skala: true, bilah: true };
+        a.buka(crate::awal::baca_latihan(Jalur::Lanjut).unwrap());
+        (a.log_tampil, a.log_buka) = (true, false);
+        a.impor_lapangan(Peran::Topo, contoh("SIM_topo_akhir_juni.dxf"), &Default::default());
+    }),
+    ("11-wireframe", |a| {
+        a.impor_wireframe(contoh("QV_Lensa2_Leapfrog.obj"), &Default::default());
+        a.arah([-1.0, -1.0, 0.35]);
+    }),
+    ("12-penampang-permukaan", |a| a.ke_tab(Tab::Split)),
+    ("13-denah-permukaan", |a| {
+        a.ke_tab(Tab::Denah);
+        a.kerja.as_mut().unwrap().pilih = "spasial";
+    }),
+    ("14-simpan-dulu", |a| {
+        a.ke_tab(Tab::TigaD);
+        a.minta(crate::simpanan::Lalu::Baru, &Default::default());
+    }),
 ];
+fn contoh(n: &str) -> Vec<PathBuf> {
+    vec![PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/tutorial-gcex/data")).join(n)]
+}
 
 pub struct Potret {
     folder: PathBuf,
@@ -54,12 +77,15 @@ impl Potret {
     }
     pub fn detak(&mut self, a: &mut App, ctx: &egui::Context) {
         ctx.request_repaint();
-        let Some((nama, f)) = ADEGAN.get(self.ke) else { return ctx.send_viewport_cmd(egui::ViewportCommand::Close) };
+        let Some((nama, f)) = ADEGAN.get(self.ke) else { std::process::exit(0) };
         if let Some(rx) = &self.rx {
             if let Ok(g) = rx.try_recv() {
                 tulis(&self.folder.join(format!("{nama}.png")), &g);
                 (self.ke, self.bingkai, self.rx) = (self.ke + 1, 0, None);
             }
+            return;
+        }
+        if self.bingkai > 0 && a.ket_sibuk().is_some() {
             return;
         }
         self.bingkai += 1;
