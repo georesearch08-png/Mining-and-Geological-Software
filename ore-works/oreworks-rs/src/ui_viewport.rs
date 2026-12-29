@@ -27,13 +27,12 @@ impl App {
             let w = 20.0 + nm.len() as f32 * 7.0;
             let rt = Rect::from_min_size(egui::pos2(x, r.top()), egui::vec2(w, r.height()));
             let aktif = *t == Some(self.tab_vp);
-            let f = egui::FontId::proportional(12.5);
+            let f = if aktif { tema::tebal(12.5) } else { egui::FontId::proportional(12.5) };
             if aktif {
                 p.rect_filled(rt, 0.0, tema::kertas());
-                p.line_segment([rt.left_top(), rt.right_top()], Stroke::new(2.0, tema::aksen()));
-                p.text(rt.center() + egui::vec2(0.5, 0.0), egui::Align2::CENTER_CENTER, crate::bahasa::t(nm), f.clone(), tema::teks());
+                p.line_segment([rt.left_bottom(), rt.right_bottom()], Stroke::new(2.0, tema::aksen()));
             }
-            let warna = if aktif { tema::teks() } else if t.is_some() { tema::redup() } else { Color32::from_rgb(0xa0, 0xa6, 0xad).gamma_multiply(if tema::p().gelap_mode() { 0.6 } else { 1.0 }) };
+            let warna = if aktif { tema::p().aksen_teks } else if t.is_some() { tema::redup() } else { Color32::from_rgb(0xa0, 0xa6, 0xad).gamma_multiply(if tema::p().gelap_mode() { 0.6 } else { 1.0 }) };
             p.text(rt.center(), egui::Align2::CENTER_CENTER, crate::bahasa::t(nm), f, warna);
             let mut resp = ui.interact(rt, ui.scope_id().with(("tabvp", i)), egui::Sense::click());
             resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Tab, true, aktif, crate::bahasa::t(nm)));
@@ -59,7 +58,7 @@ impl App {
         if maks || rs.hovered() {
             p.rect_filled(rm, 3.0, if maks { tema::aksen_muda() } else { tema::kertas() });
         }
-        p.text(rm.center(), egui::Align2::CENTER_CENTER, "⛶", egui::FontId::proportional(14.0), if maks { tema::p().aksen_teks } else { tema::teks() });
+        tema::gambar(&p, Rect::from_center_size(rm.center(), egui::Vec2::splat(13.0)), tema::Ikon::Layar, if maks { tema::p().aksen_teks } else { tema::teks() });
         if rs.clicked() {
             self.maks_set(None);
         }
@@ -484,20 +483,25 @@ impl App {
         let off = egui::vec2(self.rect_vp.right() - layar.right() - 12.0, self.rect_vp.bottom() - layar.bottom() - 12.0);
         let mut tutup = false;
         egui::Area::new(egui::Id::unique("legenda")).anchor(egui::Align2::RIGHT_BOTTOM, off).order(egui::Order::Foreground).show(ctx, |ui| {
-            egui::Frame::new().fill(tema::kertas()).stroke(Stroke::new(1.0, tema::garis())).corner_radius(3.0).inner_margin(egui::Margin::same(8)).show(ui, |ui| {
+            egui::Frame::new().fill(tema::kertas()).stroke(Stroke::new(1.0, tema::garis())).corner_radius(4.0).inner_margin(egui::Margin::same(8)).show(ui, |ui| {
                 ui.set_width(228.0);
                 ui.spacing_mut().item_spacing.y = 3.0;
+                // kepala navy bergaris aksen (Block Model `#tpLeg .tplg-t`)
+                let hd = Rect::from_min_size(ui.cursor().min - egui::vec2(8.0, 8.0), egui::vec2(244.0, 28.0));
+                ui.painter().rect_filled(hd, egui::CornerRadius { nw: 4, ne: 4, sw: 0, se: 0 }, tema::gelap());
+                ui.painter().line_segment([hd.left_bottom(), hd.right_bottom()], Stroke::new(2.0, tema::aksen()));
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new("Legenda").strong().size(12.5));
+                    ui.label(RichText::new("Legenda").strong().size(12.5).color(tema::teks_gelap()));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.add(egui::Label::new(RichText::new("×").size(14.0)).sense(egui::Sense::click())).on_hover_text("Tutup legenda").clicked() {
+                        if ui.add(egui::Label::new(RichText::new("×").size(14.0).color(tema::teks_gelap())).sense(egui::Sense::click())).on_hover_text("Tutup legenda").clicked() {
                             tutup = true;
                         }
                     });
                 });
+                ui.add_space(6.0);
                 let sub = |ui: &mut egui::Ui, t: &str| {
                     ui.add_space(3.0);
-                    ui.label(RichText::new(t).size(11.5).color(tema::redup()));
+                    ui.label(RichText::new(t).size(11.5).strong().color(tema::p().aksen_teks));
                 };
                 let lap = &pr.lap;
                 let bor = self.lp("bor") && pr.dataset.iter().enumerate().any(|(i, d)| !d.pemetaan && self.on_(Kunci::Dataset(i)));

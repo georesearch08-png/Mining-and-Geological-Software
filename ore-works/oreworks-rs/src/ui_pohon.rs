@@ -45,9 +45,7 @@ pub fn kepala_panel(ui: &mut egui::Ui, judul: &str) {
     let p = ui.painter();
     p.rect_filled(r, 0.0, tema::toolbar());
     p.line_segment([r.left_bottom(), r.right_bottom()], Stroke::new(1.0, tema::garis()));
-    for dx in [0.0, 0.6] {
-        p.text(egui::pos2(r.left() + 8.0 + dx, r.center().y), egui::Align2::LEFT_CENTER, crate::bahasa::t(judul), egui::FontId::proportional(12.0), tema::teks());
-    }
+    tema::judul_kapital(p, egui::pos2(r.left() + 10.0, r.center().y), judul);
 }
 
 impl App {
@@ -64,6 +62,7 @@ impl App {
         let p = ui.painter().with_clip_rect(r);
         if dipilih {
             p.rect_filled(r, 0.0, tema::aksen_muda());
+            p.rect_filled(Rect::from_min_size(r.min, egui::vec2(3.0, r.height())), 0.0, tema::aksen());
         } else if resp.hovered() {
             p.rect_filled(r, 0.0, tema::belang());
         }
@@ -111,9 +110,13 @@ impl App {
         let gk = p.layout_no_wrap(crate::bahasa::t(ket), egui::FontId::proportional(12.0), tema::redup());
         let xk = r.right() - 8.0 - gk.size().x;
         if !ket.is_empty() {
+            if anak {
+                p.rect_filled(Rect::from_center_size(egui::pos2(xk + gk.size().x / 2.0, r.center().y), gk.size() + egui::vec2(10.0, 3.0)), 8.0, tema::toolbar());
+            }
             p.galley(egui::pos2(xk, r.center().y - gk.size().y / 2.0), gk, tema::redup());
         }
-        let mut job = egui::text::LayoutJob::simple_singleline(crate::bahasa::t(nama), egui::FontId::proportional(12.5), if redup { tema::redup() } else { tema::teks() });
+        let huruf = if dalam == 0 { tema::tebal(12.5) } else { egui::FontId::proportional(12.5) };
+        let mut job = egui::text::LayoutJob::simple_singleline(crate::bahasa::t(nama), huruf, if redup { tema::redup() } else { tema::teks() });
         job.wrap = egui::text::TextWrapping { max_width: (xk - 6.0 - x).max(10.0), max_rows: 1, break_anywhere: true, overflow_character: Some('…') };
         let g = ui.fonts_mut(|f| f.layout_job(job));
         p.galley(egui::pos2(x, r.center().y - g.size().y / 2.0), g, tema::teks());
@@ -190,7 +193,7 @@ impl App {
     }
 
     pub(crate) fn pohon(&mut self, ui: &mut egui::Ui) {
-        kepala_panel(ui, &crate::bahasa::t("Project").to_uppercase());
+        kepala_panel(ui, "Project");
         ui.add_space(4.0);
         ui.horizontal(|ui| {
             ui.add_space(6.0);

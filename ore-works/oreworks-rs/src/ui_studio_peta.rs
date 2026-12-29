@@ -15,7 +15,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 const NAVY: Color32 = Color32::from_rgb(0x1c, 0x27, 0x33);
-const NAVY2: Color32 = Color32::from_rgb(0x26, 0x36, 0x46);
+const NAVY2: Color32 = Color32::from_rgb(0x2c, 0x3b, 0x57);
 const AKSEN: Color32 = Color32::from_rgb(0x17, 0x80, 0x6b);
 const EMAS: Color32 = Color32::from_rgb(0xb5, 0x89, 0x3e);
 
@@ -760,7 +760,7 @@ impl App {
                 if hu.add(tb("✕ Tutup")).on_hover_text("Tutup (F8)").clicked() {
                     self.sp_buka(false);
                 }
-                if hu.add(tb("⛶ Layar penuh")).on_hover_text("Sembunyikan panel kiri / kanan (F11)").clicked() {
+                if hu.add(tb("Layar penuh")).on_hover_text("Sembunyikan panel kiri / kanan (F11)").clicked() {
                     let penuh = !self.panel_kiri && !self.panel_kanan;
                     self.panel_kiri = penuh;
                     self.panel_kanan = penuh;
@@ -1005,7 +1005,7 @@ impl App {
         } else {
             ui.separator();
             ui.label("RL titik");
-            for (z, t, tip) in [(0u8, "⛰ Topografi", "RL titik = permukaan topografi (bila tidak ada: desain pit)"), (1, "◉ Pick-up", "RL dari titik pick-up terdekat (≤ 8 m); bila tidak ada, topografi"), (2, "RL tetap", "Semua titik di RL yang diisi")] {
+            for (z, t, tip) in [(0u8, "Topografi", "RL titik = permukaan topografi (bila tidak ada: desain pit)"), (1, "◉ Pick-up", "RL dari titik pick-up terdekat (≤ 8 m); bila tidak ada, topografi"), (2, "RL tetap", "Semua titik di RL yang diisi")] {
                 if chip(ui, self.sp.zsrc == z, t, tip) {
                     self.sp.zsrc = z;
                 }
@@ -1904,7 +1904,7 @@ impl App {
         ui.horizontal(|ui| {
             ui.label(RichText::new("Fitur pemetaan").strong());
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.small_button("⌖").on_hover_text("Zoom ke fitur terpilih").clicked() {
+                if ui.small_button("◎").on_hover_text("Zoom ke fitur terpilih").clicked() {
                     match self.sp.sel {
                         Some(Sel::F(i)) => {
                             let q = p.lap.pemetaan.fitur.get(i).map(|f| f.pts.clone()).unwrap_or_default();

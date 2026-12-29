@@ -8,8 +8,8 @@ use eframe::egui::{self, Color32, Pos2, Rect, RichText, Stroke};
 use oreworks::pemodelan as pm;
 use oreworks::penampang::Mode;
 
-const NAVY: Color32 = Color32::from_rgb(0x1b, 0x2a, 0x4e);
-const NAVY2: Color32 = Color32::from_rgb(0x24, 0x38, 0x6a);
+const NAVY: Color32 = Color32::from_rgb(0x1c, 0x27, 0x33);
+const NAVY2: Color32 = Color32::from_rgb(0x2c, 0x3b, 0x57);
 const TEKS_T: Color32 = Color32::from_rgb(0xdf, 0xe7, 0xf5);
 const KUNING: Color32 = Color32::from_rgb(0xff, 0xd4, 0x3b);
 
@@ -164,6 +164,7 @@ impl App {
                     self.ms.lapis = !self.ms.lapis;
                 }
                 let mut demo = None;
+                hu.visuals_mut().widgets.inactive.weak_bg_fill = NAVY2; // tulisan putih, muka tombol jangan ikut tema terang
                 hu.menu_button(RichText::new("▶ Demo").size(12.0).color(Color32::WHITE), |ui| {
                     ui.label(RichText::new("Demo Studio terpandu (data simulasi) — pilih jenis vein:").size(12.0).color(tema::redup()));
                     for (k, nm, desk) in self.demo_sistem() {
