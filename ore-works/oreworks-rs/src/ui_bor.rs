@@ -58,6 +58,18 @@ pub struct DialogBor {
     pub(crate) kolom: Option<DialogKolom>,
 }
 
+impl DialogBor {
+    /// galat proses terakhir (baris merah di jendela impor)
+    pub(crate) fn galat(&self) -> Option<String> {
+        self.hasil.iter().find(|h| !h.0).map(|h| h.1.clone())
+    }
+    /// project baru: berkas & hasil impor sebelumnya dilepas
+    pub(crate) fn lepas(&mut self) {
+        self.slot = Default::default();
+        self.hasil.clear();
+    }
+}
+
 /// Hasil dari utas latar.
 pub struct HasilBor {
     pub d: serde_json::Value,
@@ -339,12 +351,17 @@ impl App {
             self.buka_tabel_bor(crate::ui_tabel_bor::Sumber::Slot, k);
         }
         if let Some(i) = pilih {
-            if let Some(p) = crate::ui_kursor::berkas_demo().or_else(|| rfd::FileDialog::new().set_title(format!("Pilih CSV {}", SLOT[i].1)).add_filter("CSV / teks", &["csv", "txt", "tsv"]).pick_file()) {
-                self.isi_slot(i, &p);
-            }
+            self.pilih_slot(i);
         }
         if proses {
             self.proses_bor(ctx);
+        }
+    }
+
+    /// dialog berkas CSV untuk satu slot (jendela impor & layar mulai)
+    pub(crate) fn pilih_slot(&mut self, i: usize) {
+        if let Some(p) = slot_uji().into_iter().find(|q| q.0 == i).map(|q| q.1).or_else(crate::ui_kursor::berkas_demo).or_else(|| rfd::FileDialog::new().set_title(format!("Pilih CSV {}", SLOT[i].1)).add_filter("CSV / teks", &["csv", "txt", "tsv"]).pick_file()) {
+            self.isi_slot(i, &p);
         }
     }
 

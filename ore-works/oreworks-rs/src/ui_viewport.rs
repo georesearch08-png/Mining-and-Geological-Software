@@ -129,7 +129,11 @@ impl App {
         m.add_triangle(0, 2, 3);
         p.add(m);
 
+        let mulai = self.layar_mulai(ui, rect);
         if self.proj.is_none() {
+            if mulai {
+                return;
+            }
             let t = if self.membuka { "Membuka project…" } else { "Buka berkas .owproj (Ctrl+O) atau seret ke jendela ini" };
             p.text(rect.center(), egui::Align2::CENTER_CENTER, crate::bahasa::t(t), egui::FontId::proportional(15.0), tema::redup());
             return;

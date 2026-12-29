@@ -45,6 +45,7 @@ mod ui_studio_peta;
 mod ui_tampil;
 mod ui_demo_peta;
 mod ui_kursor;
+mod ui_mulai;
 mod ui_rekam;
 mod naskah;
 mod ui_tabel;

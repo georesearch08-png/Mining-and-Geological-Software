@@ -33,7 +33,7 @@ Catatan: `oreworks-rs/SERAH_TERIMA.md` ditulis saat Ore Works masih di monorepo 
 `.github/workflows/ore-works.yml` (akar repo) dan `ore-works/README.md`.
 
 ## 3. Keadaan saat dipisahkan
-- Native **0.28.3**: semua modul Ore Works HTML 0.40.2 sudah dimigrasikan (`oreworks-rs/MIGRASI.md`), 172 uji Rust
+- Native **0.28.4**: semua modul Ore Works HTML 0.40.2 sudah dimigrasikan (`oreworks-rs/MIGRASI.md`), 177 uji Rust
   lulus, zip portabel tanpa VC++ Redistributable.
 - HTML/Electron **0.40.5**.
 - Pekerjaan berikutnya (lihat juga `oreworks-rs/SERAH_TERIMA.md`):
