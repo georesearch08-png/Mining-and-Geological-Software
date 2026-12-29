@@ -54,7 +54,7 @@ with sync_playwright() as pw:
     cek(all(x[2] >= 4.5 for x in kb), "P5 tombol utama (aksen) bertulisan putih >= 4,5:1 di semua palet: %s" % [(x[0], x[1], x[2]) for x in kb])
     # DH 0.25: palet native = mode Gelap, palet lain = terang; warna data dibandingkan dengan acuan mode yang sama
     DT = D1
-    if APP == 'app-dh': pg.click('#darkMode'); pg.wait_for_timeout(900); DT = pg.evaluate(DATA); pg.click('#darkMode'); pg.wait_for_timeout(900)
+    if APP == 'app-dh': GLP = "document.getElementById('darkMode').click()"; pg.evaluate(GLP); pg.wait_for_timeout(900); DT = pg.evaluate(DATA); pg.evaluate(GLP); pg.wait_for_timeout(900)
     for i, (k, nm) in enumerate(daftar):
         pg.evaluate("(k)=>{document.querySelector('#gxPal .pr[data-k=\"'+k+'\"]').click();}", k); pg.wait_for_timeout(900)
         W = pg.evaluate(WARNA); D = pg.evaluate(DATA)

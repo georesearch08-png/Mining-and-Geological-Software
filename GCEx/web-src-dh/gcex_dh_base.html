@@ -707,7 +707,7 @@ body.sgdrag #stage{pointer-events:none}
 <label class='sw'><input type='checkbox' id='ovTopoS' onchange='updatePlot()'>Topografi (permukaan)</label>
 <label class='sw'><input type='checkbox' id='ovTopoL' onchange='updatePlot()'>Topografi (kontur / garis)</label>
 <label class='sw'><input type='checkbox' id='ovPit' onchange='updatePlot()'>Desain pit</label><div class='f'><select id='ovPitMode' onchange='updatePlot()'><option value='surf' selected>Surface (seperti topografi)</option><option value='line'>Garis</option><option value='both'>Surface + garis</option></select></div>
-<div class='g2 f' style='margin-top:6px'><div><div class='lab'>Warna permukaan topo &amp; pit</div><select id='ovWarna' onchange='updatePlot()'><option value='seragam' selected>Seragam (satu warna)</option><option value='grad'>Gradasi menurut elevasi</option></select></div><div><div class='lab'>Topo / pit</div><input type='color' id='ovTopoCol' value='#a7b58a' onchange='updatePlot()' style='width:46%'> <input type='color' id='ovPitCol' value='#8ea4c8' onchange='updatePlot()' style='width:46%'></div></div><div class='g2 f' style='margin-top:6px'><div><div class='lab'>Bayangan (shading) topo &amp; pit</div><select id='ovShade' onchange='updatePlot()' title='Hillshade: tiap segitiga digelapkan menurut arah cahaya matahari dari barat laut (azimut 315&deg;, elevasi 45&deg;), seperti peta hillshade'><option value='kuat' selected>Hillshade jelas (bawaan)</option><option value='lembut'>Hillshade lembut</option><option value='plotly'>Lampu 3D Plotly (lama)</option></select></div><div></div></div>
+<div class='g2 f' style='margin-top:6px'><div><div class='lab'>Warna permukaan topo &amp; pit</div><select id='ovWarna' onchange='updatePlot()'><option value='seragam' selected>Seragam (satu warna)</option><option value='grad'>Gradasi menurut elevasi</option></select></div><div><div class='lab'>Topo / pit</div><input type='color' id='ovTopoCol' value='#cdbd9b' onchange='updatePlot()' style='width:46%'> <input type='color' id='ovPitCol' value='#8ea4c8' onchange='updatePlot()' style='width:46%'></div></div><div class='g2 f' style='margin-top:6px'><div><div class='lab'>Bayangan (shading) topo &amp; pit</div><select id='ovShade' onchange='updatePlot()' title='Hillshade: tiap segitiga digelapkan menurut arah cahaya matahari dari barat laut (azimut 315&deg;, elevasi 45&deg;), seperti peta hillshade'><option value='kuat' selected>Hillshade jelas (bawaan)</option><option value='lembut'>Hillshade lembut</option><option value='plotly'>Lampu 3D Plotly (lama)</option></select></div><div></div></div>
 <label class='sw'><input type='checkbox' id='ovCrop' checked onchange='updatePlot()'>Batasi ke area pemboran</label>
 <div class='f' style='margin-top:8px'><label>Opasitas topografi</label><input type='range' id='ovOp' min='0.1' max='1' step='0.05' value='0.5' oninput='dUpdate()'></div>
 <h4>Orthofoto</h4>
@@ -718,7 +718,7 @@ body.sgdrag #stage{pointer-events:none}
 </section>
 <section id='pView' hidden>
 <h3>Tampilan</h3>
-<div class='f'><label>Tebal silinder <span id='lwv'>16</span></label><input type='range' id='lw' min='4' max='40' value='16' oninput='dUpdate()'></div>
+<div class='f'><label>Tebal silinder <span id='lwv'>6</span></label><input type='range' id='lw' min='2' max='40' value='6' oninput='dUpdate()'></div>
 <div class='f'><label>Eksagerasi Z <span><span id='zev'>1</span>x</span></label><input type='range' id='zex' min='1' max='5' step='0.5' value='1' oninput='dUpdate()'></div>
 <!-- disembunyikan (pemilik 10-11-2026): kembar dengan centang DRILLHOLE di panel Layer & node Database Bor; kotaknya tetap di DOM karena dibaca updatePlot / preset --><div class='sws' style='display:none'><label class='sw'><input type='checkbox' id='showLabel' checked onchange='updatePlot()'>Label hole</label><label class='sw'><input type='checkbox' id='showCollar' checked onchange='updatePlot()'>Collar</label><label class='sw'><input type='checkbox' id='showTraj' checked onchange='updatePlot()'>Trajectory</label><label class='sw'><input type='checkbox' id='showNoData' checked onchange='updatePlot()'>No-data</label></div>
 <h4>Label assay di trajectory</h4>
@@ -981,7 +981,9 @@ function camKeep(layout){if(window.VIEW2D||!layout.scene)return;var c=window.__c
   layout.scene.camera=c?{eye:{x:+c.eye.x,y:+c.eye.y,z:+c.eye.z},up:Object.assign({x:0,y:0,z:1},c.up||{}),center:Object.assign({x:0,y:0,z:0},c.center||{}),projection:{type:prj()}}:{projection:{type:prj()}};}
 function setCam(x,y,z,up){if(window.VIEW2D)return;window.__camNext={eye:{x:x,y:y,z:z},up:up||{x:0,y:0,z:1},center:{x:0,y:0,z:0}};updatePlot();}
 function orthoChanged(){if(window.VIEW2D)return;updatePlot();}
-function savePNG(){var t=$('ttl').textContent;Promise.resolve(Plotly.relayout('plotDiv',{'title.text':t,'margin.t':50})).then(function(){return Plotly.downloadImage('plotDiv',{format:'png',filename:'drillhole_3d',width:1920,height:1080});}).then(function(){Plotly.relayout('plotDiv',{'title.text':'','margin.t':6});});}
+function savePNG(){var t=$('ttl').textContent,bg0=$('plotDiv')._fullLayout.paper_bgcolor;Promise.resolve(Plotly.relayout('plotDiv',{'title.text':t,'margin.t':50,paper_bgcolor:PNGBG()})).then(function(){return Plotly.downloadImage('plotDiv',{format:'png',filename:'drillhole_3d',width:1920,height:1080});}).then(function(){Plotly.relayout('plotDiv',{'title.text':'','margin.t':6,paper_bgcolor:bg0});});}
+/* latar 3D tembus pandang (gradasi di #stage): gambar PNG tetap berlatar padat */
+function PNGBG(){return $('darkMode').checked?'#1c1d22':'#ffffff';}
 function normAz(a){a=a%360;if(a<0)a+=360;return Math.round(a*10)/10;}
 function secGeom(){var m=$('sMode').value,zc=(G.z0+G.z1)/2;
   if(m==='H')return{m:'H',az:0,dip:0,n:[0,0,1],u:[0,1,0],w:[1,0,0],c:[0,0,0],seg:null};
@@ -1103,7 +1105,7 @@ function buildDH(c){var el=c.el,ei=elements.indexOf(el),th=c.th,pal=c.pal,classO
   /* label hole dibatasi (teks 3D sangat berat: 1.600 label = UI beku ±50 dtk). >LBMAX: label merata (setiap k hole),
      filter Hole ID / bench atau Penampang 2D tetap menampilkan label lengkap */
   if($('showCollar').checked){var LBMAX=200,lbOn=$('showLabel').checked,many=lbOn&&cl.length>LBMAX;window._lbCut=many?[LBMAX,cl.length]:null;
-    T.push({uid:'dhCollar',x:cx,y:cy,z:cz,mode:lbOn&&!many?'markers+text':'markers',type:'scatter3d',marker:{size:4,color:'red',symbol:'diamond'},text:cl,textposition:'top center',textfont:{color:dark?'#ddd':'#222',size:10},hoverinfo:'text',showlegend:false});
+    T.push({uid:'dhCollar',x:cx,y:cy,z:cz,mode:lbOn&&!many?'markers+text':'markers',type:'scatter3d',marker:{size:3,color:dark?'#b9bcc4':'#5b616b',symbol:'circle'},text:cl,textposition:'top center',textfont:{color:dark?'#ddd':'#222',size:10},hoverinfo:'text',showlegend:false});
     if(many){var st=cl.length/LBMAX,X=[],Y=[],Zz=[],L2=[];for(var q=0;q<LBMAX;q++){var ii=Math.floor(q*st);X.push(cx[ii]);Y.push(cy[ii]);Zz.push(cz[ii]);L2.push(cl[ii]);}
       T.push({uid:'dhLblHole',x:X,y:Y,z:Zz,mode:'text',type:'scatter3d',text:L2,textposition:'top center',textfont:{color:dark?'#ddd':'#222',size:10},hoverinfo:'skip',showlegend:false,name:'Label hole (sebagian)'});}}
   var avg=n?sum/n:0,wavg=wlen?wsum/wlen:0;
@@ -1143,7 +1145,7 @@ function updatePlot(){var T0=performance.now(),draft=DRAFT;
   else{var bx=g.c[0]+g.n[0]*pos,by=g.c[1]+g.n[1]*pos,bz=g.c[2]+g.n[2]*pos;$('secInfo').innerHTML='Strike: <b>'+normAz(g.az)+'&deg;</b> | Dip: <b>'+g.dip+'&deg;</b> ke '+normAz(g.az+90)+'&deg; &middot; Bidang lewat E '+(bx+offX).toFixed(1)+' N '+(by+offY).toFixed(1)+' Z '+bz.toFixed(1)+(g.seg?' &middot; Panjang P1-P2: '+g.seg.toFixed(1)+' m':'');}
   var useCls=$('clsMode').checked,light=$('lightMode').checked,wantHover=$('hoverOn').checked&&!draft;
   var th=($('thr').value||'').split(/[;, ]+/).map(parseFloat).filter(function(v){return !isNaN(v);}).sort(function(a,b){return a-b;}).slice(0,6);
-  var pal=['#2166ac','#4daf4a','#ffd92f','#fc8d59','#d7301f','#7a0177','#000000'];
+  var pal=['#8f9299','#41b06a','#e6c23c','#f0a030','#dc4a3c','#8e5bd0','#4a86dd'];
   var classOf=function(v){var i=0;while(i<th.length&&v>=th[i])i++;return i;};
   var cname=function(i){if(!th.length)return 'Semua';if(i===0)return '< '+th[0];if(i===th.length)return '>= '+th[th.length-1];return th[i-1]+' - '+th[i];};
   var LB=lblCfg(th,clip);if(draft)LB.on=false;
@@ -1169,7 +1171,7 @@ function updatePlot(){var T0=performance.now(),draft=DRAFT;
   var rx=rng(X),ry=rng(Y),rz=rng(Z);
   var traces=[],op=+$('ovOp').value;
   /* warna permukaan: seragam (bawaan, permintaan pemilik 9 Nov 2026) atau gradasi elevasi */
-  var ovW=(($('ovWarna')||{}).value||'seragam'),ovTc=(($('ovTopoCol')||{}).value||'#a7b58a'),ovPc=(($('ovPitCol')||{}).value||'#8ea4c8'),ovWk='|'+ovW+'|'+ovTc+'|'+ovPc+'|'+(($('ovShade')||{}).value||'kuat');
+  var ovW=(($('ovWarna')||{}).value||'seragam'),ovTc=(($('ovTopoCol')||{}).value||'#cdbd9b'),ovPc=(($('ovPitCol')||{}).value||'#8ea4c8'),ovWk='|'+ovW+'|'+ovTc+'|'+ovPc+'|'+(($('ovShade')||{}).value||'kuat');
   if(wTS)traces.push(ovCache('ts|'+crop+'|'+light+'|'+op+ovWk,function(){/* TIN resolusi penuh (tinhr.js); cadangan: mesh Delaunay Plotly dari titik terdesimasi */var tt=(window.TIN&&TIN.on&&!light)?TIN.trace(crop?OV.topoC:OV.topoF,{opacity:op,grad:ovW==='grad',color:ovTc,uid:'ovTopoS'}):null;if(tt)return tt;var t={type:'mesh3d',x:ms.x,y:ms.y,z:ms.z,delaunayaxis:'z',opacity:op,showscale:false,hoverinfo:'skip',flatshading:true,showlegend:false,lighting:((($('ovShade')||{}).value||'kuat')==='plotly'?{ambient:0.7,diffuse:0.6,specular:0.05,roughness:0.9}:{ambient:0.35,diffuse:0.95,specular:0.05,roughness:0.9})};if(ovW==='grad'){t.intensity=ms.z;t.colorscale='Earth';}else t.color=ovTc;return t;}));
   if(wTL)traces.push(ovCache('tl|'+crop,function(){return{x:tp.x,y:tp.y,z:tp.z,mode:'lines',type:'scatter3d',line:{color:'#8d6e63',width:2},hoverinfo:'none',showlegend:false};}));
   if(wPS)traces.push(ovCache('ps|'+crop+'|'+light+'|'+op+ovWk,function(){var tp2=(window.TIN&&TIN.on&&!light)?TIN.trace(TIN.rapat?TIN.rapat(crop?OV.pitC:OV.pitF,2):(crop?OV.pitC:OV.pitF),{opacity:Math.min(1,op+0.25),grad:ovW==='grad',colorscale:[[0,'#6b4f33'],[0.5,'#b8936a'],[1,'#ecd9b8']],color:ovPc,uid:'ovPitS',lighting:{ambient:0.6,diffuse:0.75,specular:0.1,roughness:0.8}}):null;if(tp2)return tp2;var t={type:'mesh3d',x:pm.x,y:pm.y,z:pm.z,delaunayaxis:'z',opacity:Math.min(1,op+0.25),showscale:false,hoverinfo:'skip',flatshading:true,showlegend:false,lighting:{ambient:0.6,diffuse:0.75,specular:0.1,roughness:0.8}};if(ovW==='grad'){t.intensity=pm.z;t.colorscale=[[0,'#6b4f33'],[0.5,'#b8936a'],[1,'#ecd9b8']];}else t.color=ovPc;return t;}));
@@ -1210,7 +1212,7 @@ function updatePlot(){var T0=performance.now(),draft=DRAFT;
      dataScale -> lapisan lain tidak diunggah ulang (glskip bisa melewatinya). Tanpa legenda, tanpa hover, bukan data. */
   if(!VIEW2D)traces.push({type:'scatter3d',mode:'markers',name:'_rentang',x:[fx[0],fx[1]],y:[fy[0],fy[1]],z:[fz[0],fz[1]],marker:{size:1,color:'rgba(0,0,0,0)'},opacity:0,hoverinfo:'skip',showlegend:false});
   var fg=dark?'#dbe3ec':'#1c2733',bg=dark?'#16202c':'#ffffff',sb=dark?'#111a24':'#f6f8fa',gr=dark?'#2a3746':'#d5dbe3';
-  var ax=function(t){return{title:{text:t},color:fg,gridcolor:gr,zerolinecolor:gr,backgroundcolor:sb,showbackground:true};};
+  var ax=function(t){return{title:{text:t},color:fg,gridcolor:gr,zerolinecolor:gr,backgroundcolor:sb,showbackground:true,visible:!(window.RUANG&&!RUANG.sumbu())};};
   var ttl=el+(bench!=='ALL'?' | Bench '+bench:'')+' ('+vis.length+' hole)'+(clip?(axN?' | Slice '+axN+' '+pos+' m +/- '+(thick/2):' | Sayatan Strike '+normAz(g.az)+' Dip '+g.dip+' off '+pos+' m +/- '+(thick/2)):'');
   $('ttl').textContent=(ZONE?ZONE+' \u00b7 ':'')+ttl;var layout={font:{color:fg,family:'Segoe UI,Roboto,Arial,sans-serif'},paper_bgcolor:bg,uirevision:'keep',legend:{font:{color:fg},title:{text:el},x:0.99,xanchor:'right',yref:'container',yanchor:'top',y:legY(),bgcolor:dark?'rgba(22,32,44,.85)':'rgba(255,255,255,.85)',bordercolor:gr,borderwidth:1},
     scene:{xaxis:Object.assign(ax('Easting (+'+offX+')'),AXF.x),yaxis:Object.assign(ax('Northing (+'+offY+')'),AXF.y),zaxis:Object.assign(ax('Elevation'),AXF.z),aspectmode:'manual',aspectratio:{x:xr/base,y:yr/base,z:(zr/base)*zex}},
@@ -1293,10 +1295,10 @@ function sec2dRender(traces,o){var g=o.g,F=p2fn(g),out=(window.bxTraces2D?bxTrac
   var lab=g.m==='H'?['Easting (m)','Northing (m)']:g.m==='X'?['Northing (m)','Elevasi (m)']:g.m==='Y'?['Easting (m)','Elevasi (m)']:['Jarak sepanjang strike '+normAz(g.az)+'\u00b0 (m)','Elevasi (m)'];
   var ax=function(t){return{title:{text:t},color:o.fg,gridcolor:o.gr,zerolinecolor:o.gr,showline:true,linecolor:o.gr,mirror:true,ticks:'outside'};};
   var L={font:{color:o.fg,family:'Segoe UI,Roboto,Arial,sans-serif'},paper_bgcolor:o.bg,plot_bgcolor:o.bg,margin:{l:70,r:20,t:10,b:55},xaxis:ax(lab[0]),yaxis:ax(lab[1]),
-    legend:{font:{color:o.fg},title:{text:o.el},x:0.99,xanchor:'right',yanchor:'top',y:legY(),bgcolor:o.dark?'rgba(22,32,44,.85)':'rgba(255,255,255,.85)',bordercolor:o.gr,borderwidth:1},
+    showlegend:!window.__sek,/* tab Split: legenda cukup satu, di sisi 3D */legend:{font:{color:o.fg,size:11},title:{text:o.el},x:0.99,xanchor:'right',yanchor:'top',y:legY(),bgcolor:o.dark?'rgba(24,25,30,.85)':'rgba(255,255,255,.85)',bordercolor:o.gr,borderwidth:1},
     uirevision:'2d|'+g.m+'|'+normAz(g.az)+'|'+g.dip+'|'+o.zex,hovermode:'closest',dragmode:'pan'};
   L.yaxis.scaleanchor='x';L.yaxis.scaleratio=(g.m==='H')?1:o.zex;
-  Plotly.react('plotDiv',out,L,{responsive:true,displaylogo:false,scrollZoom:true,doubleClick:(window.DG&&DG.on)?false:'reset+autosize'});}
+  Plotly.react(window.__sek||'plotDiv',out,L,{responsive:true,displaylogo:false,scrollZoom:true,doubleClick:(window.DG&&DG.on)?false:'reset+autosize'});}
 var DRW={on:false,cx:0,cy:0,s:1,a:null,b:null,drag:false,pan:null,img:null};
 function lineGet(){var e1=parseFloat($('p1e').value),n1=parseFloat($('p1n').value),e2=parseFloat($('p2e').value),n2=parseFloat($('p2n').value);
   if(isNaN(e1+n1+e2+n2)||(e1===e2&&n1===n2))return null;return{a:{x:e1-offX,y:n1-offY},b:{x:e2-offX,y:n2-offY}};}
@@ -1318,7 +1320,7 @@ function drawOrthoImg(){if(DRW.img||!window.ORT)return DRW.img;var m=ORT.m,cv=do
   var ctx=cv.getContext('2d'),im=ctx.createImageData(m.w,m.h),p=ORT.px,d=im.data;for(var i=0,j=0;i<p.length;i+=3,j+=4){d[j]=p[i];d[j+1]=p[i+1];d[j+2]=p[i+2];d[j+3]=255;}
   ctx.putImageData(im,0,0);DRW.img=cv;return cv;}
 function drawHoleCols(){var ei=elements.indexOf($('elementFilter').value),th=($('thr').value||'').split(/[;, ]+/).map(parseFloat).filter(function(v){return !isNaN(v);}).sort(function(a,b){return a-b;}),
-  pal=['#2166ac','#4daf4a','#ffd92f','#fc8d59','#d7301f','#7a0177','#000000'],o={};
+  pal=['#8f9299','#41b06a','#e6c23c','#f0a030','#dc4a3c','#8e5bd0','#4a86dd'],o={};
   visHoles().forEach(function(id){var mx=-Infinity;(groupedAssays[id]||[]).forEach(function(a){var v=a[4][ei];if(v!==null&&v>mx)mx=v;});var k=0;while(k<th.length&&mx>=th[k])k++;o[id]=isFinite(mx)?pal[k]:'#9e9e9e';});return o;}
 function drawRender(){if(!DRW.on)return;var c=$('drawCv'),x=c.getContext('2d'),d=DRW.dpr||1,W=c.clientWidth,H=c.clientHeight,dk=$('darkMode').checked;
   x.setTransform(d,0,0,d,0,0);x.fillStyle=dk?'#111a24':'#f6f8fa';x.fillRect(0,0,W,H);
@@ -2164,7 +2166,7 @@ function cpDraw(rt,us){var K=32,P=function(v){return [K*(v[0]*rt[0]+v[1]*rt[1]+v
   var e='',i;for(i=0;i<=48;i++){var a=i/48*2*Math.PI;e+=(i?'L':'M')+f(P([Math.sin(a),Math.cos(a),0]));}S('cpEll','d',e+'Z');
   var tk='';for(i=0;i<8;i++){var b=i/8*2*Math.PI,sn=Math.sin(b),cs=Math.cos(b),q=i%2?0.86:0.78;tk+='M'+f(P([sn*q,cs*q,0]))+'L'+f(P([sn,cs,0]));}S('cpTk','d',tk);
   S('cpNn','points',[P([0,0.98,0]),P([0.16,0,0]),P([0,0,0.03]),P([-0.16,0,0])].map(f).join(' '));S('cpSn','points',[P([0,-0.98,0]),P([0.16,0,0]),P([-0.16,0,0])].map(f).join(' '));
-  var L=function(id,v){var p=P(v);S(id,'x',p[0].toFixed(1));S(id,'y',(p[1]+3.5).toFixed(1));};L('cpLU',[0,1.3,0]);L('cpLT',[1.3,0,0]);L('cpLS',[0,-1.3,0]);L('cpLB',[-1.3,0,0]);
+  var L=function(id,v){var p=P(v);S(id,'x',p[0].toFixed(1));S(id,'y',(p[1]+3.5).toFixed(1));};(function(){var p=P([0,1,0]),r=Math.hypot(p[0],p[1]),k=r>0.5?59/r:0;S('cpLU','x',(p[0]*k).toFixed(1));S('cpLU','y',(p[1]*k+6).toFixed(1));})();L('cpLT',[1.3,0,0]);L('cpLS',[0,-1.3,0]);L('cpLB',[-1.3,0,0]);
   var z=P([0,0,1.05]),zl=Math.sqrt(z[0]*z[0]+z[1]*z[1]);if(zl>7){var ux=z[0]/zl,uy=z[1]/zl;S('cpZ','d','M0,0L'+f([z[0]-ux*5,z[1]-uy*5]));S('cpZh','points',[z,[z[0]-ux*7-uy*3.5,z[1]-uy*7+ux*3.5],[z[0]-ux*7+uy*3.5,z[1]-uy*7-ux*3.5]].map(f).join(' '));S('cpLZ','x',(z[0]+ux*7).toFixed(1));S('cpLZ','y',(z[1]+uy*7+3).toFixed(1));}
   else{S('cpZ','d','M-4,0a4,4 0 1,0 8,0a4,4 0 1,0 -8,0');S('cpZh','points','0,0 0,0 0,0');S('cpLZ','x','7');S('cpLZ','y','-6');}}
 /* 0.24.119: legenda Plotly mulai di bawah kompas (kompas + label 'Plan' menutup pojok kanan atas), bukan di bawah-menimpa. */
@@ -2373,7 +2375,7 @@ function mdTraces(T,o){mdStrTraces(T,o);MD.models.forEach(function(m){if(!m.vis)
       /* permukaan DTM (topo / pit / survey): hillshade per segitiga seperti topo & pit Data Spasial (web-src/tinhr.js); solid geologi tetap lampu 3D */
       if(m.jenis==='surf'&&window.TIN&&TIN.hillshade){var hm=TIN.shadeMode();if(hm!=='plotly'){var hk=hm+'|'+m.col+'|'+m.nt;if(m._hsK!==hk){var t0={};if(TIN.hillshade(t0,{x:m._x,y:m._y,z:m._z,i:m._i,j:m._j,k:m._k},{color:m.col},hm)){m._hsF=t0.facecolor;m._hsK=hk;}}
         if(m._hsK===hk){mt.facecolor=m._hsF;delete mt.color;mt.lighting={ambient:1,diffuse:0,specular:0,roughness:1,fresnel:0};}}}
-      T.push(mt);}
+      T.push(mt);if(m.jenis!=='surf'&&!o.clip){if(m._tepi===undefined||m._tepiX!==m._x){m._tepi=meshTepi([mt],30000,3);m._tepiX=m._x;}if(m._tepi)T.push(m._tepi);}}
     if(o.clip){var s=mdSection(m,o.K);if(s.x.length)T.push({type:'scatter3d',mode:'lines',x:s.x,y:s.y,z:s.z,name:m.name+' (sayatan)',line:{color:m.col,width:6},hoverinfo:'name',showlegend:true});}});
   MD.pts.forEach(function(p){if(!p.vis)return;var g={};
     for(var i=0;i<p.n;i++){var q={x:p.x[i]-offX,y:p.y[i]-offY,z:p.z[i]};if(o.clip&&!inK(o.K,q))continue;var c=p.by?String(p.cv[p.by][i]||'-'):'';var G2=g[c]||(g[c]={x:[],y:[],z:[],t:[],h:[]});
@@ -2405,7 +2407,7 @@ mdList();
 
 /* ================= BLOCK MODEL (menu Block Model) ================= */
 var BX={m:null,ver:0,sc:{},ui:null};
-var BXPAL=['#2166ac','#4daf4a','#ffd92f','#fc8d59','#d7301f','#7a0177','#1b1b1b','#35978f','#bf812d','#8073ac'];
+var BXPAL=['#8f9299','#41b06a','#e6c23c','#f0a030','#dc4a3c','#8e5bd0','#4a86dd','#35978f','#bf812d','#8073ac'];
 var BXCAT=['#e8590c','#2f9e44','#1971c2','#c2255c','#f08c00','#7048e8','#0c8599','#5c940d','#862e9c','#495057','#d6336c','#364fc7'];
 function bxE(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function bxDefUI(m){var nums=Object.keys(m.num),cats=Object.keys(m.cat),pref=nums.filter(function(n){return /^AU/i.test(n);})[0]||nums[0]||null;
@@ -2461,7 +2463,13 @@ function bxTraces(T,o){if(!BX.m||!$('bxShow')||!$('bxShow').checked||VIEW2D)retu
     for(t=0;t<n6;t++){if(cnt.get(FK[t])!==1)continue;var i2=FI[t],f2=t%6,a2=f2>>1,sg2=(f2&1)?1:-1,H=[m.sx[i2]/2,m.sy[i2]/2,m.sz[i2]/2],C=[m.x[i2]-offX,m.y[i2]-offY,m.z[i2]];C[a2]+=sg2*H[a2];var bb=(a2+1)%3,cc=(a2+2)%3,o4=qv*4;
       for(var v=0;v<4;v++){var p=C.slice();p[bb]+=PP[v][0]*H[bb];p[cc]+=PP[v][1]*H[cc];x[o4+v]=p[0];y[o4+v]=p[1];z[o4+v]=p[2];}I[qv*2]=o4;J[qv*2]=o4+1;K[qv*2]=o4+2;I[qv*2+1]=o4;J[qv*2+1]=o4+2;K[qv*2+1]=o4+3;qv++;}
     out.push({type:'mesh3d',x:x,y:y,z:z,i:I,j:J,k:K,color:ci.col,opacity:U.op,flatshading:true,name:nm,hoverinfo:'name',showlegend:true,lighting:{ambient:0.7,diffuse:0.6,specular:0.05}});});
+  var tepi=meshTepi(out,30000,4);if(tepi)out.push(tepi);
   BX.mc={k:ck,t:out,note:window._bxNote};out.forEach(function(t){T.push(t);});}
+/* 0.25: garis tepi tipis blok (langkah 4 titik per sisi) / segitiga wireframe, digabung satu lapisan. Di atas batas sisi tidak digambar (laptop tanpa kartu grafis). */
+function meshTepi(L,maks,q){var n=0;L.forEach(function(t){n+=q===4?t.x.length/4:t.i.length;});if(!n||n>maks)return null;var w=q===4?6:5,X=new Array(n*w),Y=new Array(n*w),Z=new Array(n*w),k=0;
+  var tk=function(t,a){X[k]=t.x[a];Y[k]=t.y[a];Z[k++]=t.z[a];};
+  L.forEach(function(t){var m=q===4?t.x.length/4:t.i.length;for(var f=0;f<m;f++){if(q===4){var o=f*4;tk(t,o);tk(t,o+1);tk(t,o+2);tk(t,o+3);tk(t,o);}else{tk(t,t.i[f]);tk(t,t.j[f]);tk(t,t.k[f]);tk(t,t.i[f]);}X[k]=Y[k]=Z[k]=null;k++;}});
+  return{type:'scatter3d',mode:'lines',x:X,y:Y,z:Z,name:'_tepi'+q,line:{color:'rgba(12,13,16,.55)',width:1},hoverinfo:'skip',showlegend:false};}
 function bxTraces2D(o,F){if(!BX.m||!$('bxShow')||!$('bxShow').checked)return[];var S=bxSel({clip:true,K:o.K}),m=BX.m,g=o.g,G={},out=[];
   var u=g.u||[1,0,0],st2=Math.max(1,Math.ceil(S.idx.length/150000));window._bxNote=st2>1?'block model di slab '+S.idx.length.toLocaleString('id-ID')+' blok: tampil 1 dari '+st2+' (tipiskan slab)':'';S.idx.forEach(function(i,j){if(j%st2)return;(G[S.cl[j]]=G[S.cl[j]]||[]).push(i);});
   Object.keys(G).map(Number).sort(function(a,b){return a-b;}).forEach(function(k){var L=G[k],ci=bxClassInfo(k),X=[],Y=[];
@@ -4798,7 +4806,7 @@ function vlCharts(){var R=VL.r,cf={displaylogo:false,responsive:true,displayMode
       var L2=vlLay('Kurva grade-tonase','Cut-off','Tonase (kt)',250);L2.xaxis.type='category';L2.yaxis2={overlaying:'y',side:'right',showgrid:false,title:{text:'Kadar'}};L2.margin.r=40;Plotly.react(el4,tr3,L2,cf);}}}
 /* validasi visual: warna kelas blok = warna kelas komposit (Warna Kadar), filter domain, penampang di sepanjang / memotong domain */
 function vlVisual(mode){var R=VL.r,o=vlO();if(!R||!o)return;var d=R.d,m=BX.m;if(R.el===o.el&&VL.thr0!=null){$('thr').value=VL.thr0;VL.thr0=null;}if(R.el!==o.el){if(VL.thr0==null)VL.thr0=$('thr').value;var so=R.sCompTc.sorted,rq=function(v){return +(+v).toPrecision(2);};$('thr').value=[0.25,0.5,0.75,0.9].map(function(q){return rq(pctl(so,q));}).filter(function(v,i,a){return a.indexOf(v)===i;}).join(',');}
-  var th=($('thr').value||'').split(/[;, ]+/).map(parseFloat).filter(function(v){return !isNaN(v);}).sort(function(a,b){return a-b;}).slice(0,6),pal=['#2166ac','#4daf4a','#ffd92f','#fc8d59','#d7301f','#7a0177','#000000'];
+  var th=($('thr').value||'').split(/[;, ]+/).map(parseFloat).filter(function(v){return !isNaN(v);}).sort(function(a,b){return a-b;}).slice(0,6),pal=['#8f9299','#41b06a','#e6c23c','#f0a030','#dc4a3c','#8e5bd0','#4a86dd'];
   if(!th.length)th=[0.5,1];var L=[{lo:null,hi:th[0],col:pal[0]}];for(var k=0;k<th.length;k++)L.push({lo:th[k],hi:k+1<th.length?th[k+1]:null,col:pal[k+1]});
   BX.ui.attr=R.est;BX.ui.cls[R.est]=L;BX.ui.fAttr='';BX.ui.fOp='none';var mk=new Uint8Array(m.n);R.idxA=R.idxA||vlDomBlocks(m,d,R.est).idx;R.idxA.forEach(function(i){mk[i]=1;});BX.rpMask=mk;BX.rpSrc='val';BX.rpVer=(BX.rpVer||0)+1;BX.rpOnly=true;var ro=rpO&&rpO();if(ro)ro.show=false;BX.sc={};try{bxPanel();}catch(e){}if($('bxShow'))$('bxShow').checked=true;
   $('clsMode').checked=true;if($('elementFilter'))$('elementFilter').value=R.el;

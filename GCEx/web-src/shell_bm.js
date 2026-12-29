@@ -66,7 +66,7 @@
     var bar = $('bmTb'); if (!bar) { bar = document.createElement('div'); bar.id = 'bmTb'; bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', 'Alat tampilan'); top.parentNode.insertBefore(bar, top.nextSibling); }
     if (tools.parentNode !== bar) bar.appendChild(tools);
     /* tombol yang dipasang modul lain langsung ke bilah atas (mis. layar penuh, wm.js) ikut turun */
-    [].slice.call(top.children).forEach(function (c) { if (c.matches('.brand,.dmWrap,#ttl,#mnBar,#mnRun,#mnKrig')) return; var p = pngBtn(tools); if (c.id === 'fsBtn' && p) tools.insertBefore(c, p.nextSibling); else tools.appendChild(c); });
+    [].slice.call(top.children).forEach(function (c) { if (c.matches('.brand,.dmWrap,#ttl,#mnBar,#mnRun,#mnKrig,#rgJudul,#rgNama')) return; var p = pngBtn(tools); if (c.id === 'fsBtn' && p) tools.insertBefore(c, p.nextSibling); else tools.appendChild(c); });
     if (!$('tbAll')) {
       var seg = tools.querySelector('.seg'), b = document.createElement('button'); b.type = 'button'; b.className = 'tb'; b.id = 'tbAll';
       b.title = 'Zoom ke seluruh data (arah pandang tetap)';
@@ -92,6 +92,8 @@
   /* layout.* untuk latar 3D (dipakai TP.pasca di Block Model; di Drillhole lewat Plotly.react / newPlot area 3D) */
   function warnai(layout) {
       var v = latarV();
+      /* DH 0.25: palet native + gelap memakai gradasi tipis di #stage (native_dh.css), jadi kanvas dibuat tembus pandang */
+      if (v === 'polos' && window.SHELL_APP === 'dh' && layout && document.body.dataset.palet === 'native' && document.body.classList.contains('dark')) { layout.paper_bgcolor = 'rgba(0,0,0,0)'; if (layout.scene) layout.scene.bgcolor = 'rgba(0,0,0,0)'; }
       if (v !== 'polos' && layout) {
         layout.paper_bgcolor = 'rgba(0,0,0,0)'; layout.plot_bgcolor = 'rgba(0,0,0,0)'; layout.scene = layout.scene || {}; layout.scene.bgcolor = 'rgba(0,0,0,0)';
         if (v === 'navy') {
@@ -188,7 +190,7 @@
   };
   var D = { pos: null };
   function posV() { var v = LS('gcex_bm_prop'); return v === 'kanan' || v === 'lepas' ? v : v || window.SHELL_APP !== 'dh' || innerWidth < 1360 ? 'kiri' : 'kanan'; }
-  function lebar() { var w = +LS('gcex_sideW'); return w > 0 ? w : 310; }
+  function lebar() { var w = +LS('gcex_sideW'); return w > 0 ? w : window.SHELL_APP === 'dh' ? 280 : 310; }
   function rsz() { try { if (window.uiResize) setTimeout(uiResize, 30); } catch (e) {} }
   function tombol() {
     var ph = $('ptPH'); if (!ph) return; var k = ph.querySelector('.pdk'), pos = D.pos || posV();

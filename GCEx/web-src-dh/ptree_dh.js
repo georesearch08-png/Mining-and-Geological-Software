@@ -192,7 +192,7 @@
     L.sort(function(a,b){var d=rk(a)-rk(b);return d||a._o-b._o;});
     L.forEach(function(n){delete n._o;if(STEP[n.id])n.step=STEP[n.id];});
     return L;}
-  PT.install({app:'dh',nodes:nodes,openDef:['sp','db','gm','bm']});
+  PT.install({app:'dh',nodes:nodes,openDef:['gs']});
   /* Versi block model dikelola di bagian Block model panel Data Spasial. Saat node versi di bawah
      Block Model dipilih, hanya bagian itu yang tampil (tab Topografi / Pit / Ortho disembunyikan), supaya
      panelnya milik node Block Model, bukan terbaca sebagai panel Data Spasial. */

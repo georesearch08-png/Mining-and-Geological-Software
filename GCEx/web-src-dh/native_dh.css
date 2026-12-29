@@ -76,6 +76,110 @@ body:not(.pt-propout) #lapis{display:none}
 :root.app-dh #status{font-size:11.5px}
 :root.app-dh button:focus-visible,:root.app-dh select:focus-visible,:root.app-dh input:focus-visible{outline:2px solid var(--nv-ak,var(--pr));outline-offset:1px}
 
+/* ---------- A5. susunan menurut gambar acuan pemilik (29 Des 2026) ---------- */
+.rg-x{display:none!important}
+:root.app-dh #top .gcxt{display:none!important}
+#rgJudul{font:600 13.5px/1 var(--ui-font);color:var(--toptx);margin:0 14px 0 6px;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:0 1 auto}
+#rgNama{margin-left:auto;padding-left:12px;font:400 12.5px/1 var(--ui-font);color:var(--toptx);opacity:.65;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#pjBtn #pjTime,#pjBtn #fpDot.fp-off,#pjBtn #fpDot.fp-ok,:root.app-dh #hdStep{display:none!important}
+#mnPop button[role=menuitemcheckbox]{padding-left:26px;position:relative}
+#mnPop button[aria-checked=true]::before{content:"✓";position:absolute;left:9px}
+:root.app-dh #bmTb label.tg:has(#ortho){height:28px;padding:0 12px;border:1px solid var(--bs-ln);border-radius:5px;box-sizing:border-box}
+:root.app-dh #bmTb label.tg:has(#ortho) input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+:root.app-dh #bmTb label.tg:has(#ortho:checked){background:var(--nv-ak,var(--pr));border-color:transparent;color:#fff}
+:root.app-dh #bmTb label.tg:has(#ortho:focus-visible){outline:2px solid var(--nv-ak,var(--pr));outline-offset:1px}
+:root.app-dh #bmTb :is(#gsBtn,#btnSecM) svg{display:none}
+:root.app-dh #bmTb :is(.tb,.seg button){padding:0 12px}
+
+#stageR{flex:1 1 auto;min-height:0;display:flex}
+#stageR>#stage{flex:1 1 0;min-width:0}
+#stage2{display:none;flex:1 1 0;min-width:0;border-left:1px solid var(--bd);position:relative;background:var(--sf)}
+body.rg-pisah #stage2{display:block}
+#plotDiv2{position:absolute;inset:0}
+#rgLog{display:none;position:relative;flex:0 0 auto;padding:9px 16px 9px 18px;background:var(--rg-log,var(--bg));border-bottom:1px solid var(--bd)}
+body.rg-log #rgLog{display:block}body.studio #rgLog,body.studio #vTab{display:none}
+.rgLh{all:unset;cursor:pointer;display:flex;align-items:center;gap:8px;font:650 11.5px/1 var(--ui-font);color:var(--rg-am,var(--pr))}
+.rgLh::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.rgLh:focus-visible{outline:2px solid var(--nv-ak,var(--pr));outline-offset:3px;border-radius:3px}
+.rgLi{height:43px;overflow:hidden;margin-top:6px;font-family:var(--num-font)}
+#rgLog.buka .rgLi{height:190px;overflow:auto}
+.rgL{display:flex;align-items:center;gap:8px;height:18px;font-size:12px;color:var(--mu);white-space:nowrap}
+.rgL:last-child{height:24px;font-size:14.5px;color:var(--tx)}
+.rgL b{flex:none;font:650 10px/1 var(--ui-font);padding:3px 5px;border-radius:3px}
+.rgL:last-child b{font-size:11px;padding:4px 6px}
+.rgL.gcex b{background:var(--acs);color:var(--rg-tg,var(--tx))}
+.rgL.geolog b{background:var(--prs);color:var(--pr2,var(--pr))}
+.rgL span{overflow:hidden;text-overflow:ellipsis}
+
+:root.app-dh #ptWrap .pth{height:36px!important;padding-left:14px}
+:root.app-dh #ptWrap .ptb{opacity:0}
+:root.app-dh #ptWrap:is(:hover,:focus-within,.rg-cari) .ptb{opacity:1}
+#ptWrap:not(.rg-cari) #ptCari{display:none}
+:root.app-dh #ptree{font-size:13px}
+#ptree .ptg{padding:12px 14px 6px;font:600 11px/1 var(--ui-font);color:var(--mu);text-transform:uppercase;letter-spacing:.06em}
+#ptree:has(.ptq-x) .ptg{display:none}
+:root.app-dh .ptr{height:28px!important;padding-left:calc(6px + var(--d,0)*14px)!important;padding-right:14px}
+:root.app-dh .ptr[data-id=proj]:not(.sel){display:none}
+:root.app-dh .ptr :is(.pti,.pts,.ptk.no){display:none}
+:root.app-dh .ptr .ptl{font-weight:400}
+:root.app-dh .ptr.dim .ptl,:root.app-dh .ptr:has(.ptk:not(.on):not(.no)) .ptl{opacity:.55}
+:root.app-dh .ptr :is(.ptk,.ptx){display:none}
+:root.app-dh .ptr:is(:hover,.sel,:focus-within) :is(.ptk:not(.no),.ptx){display:inline-flex}
+:root.app-dh .ptr .ptc{opacity:.8}
+:root.app-dh .ptr:hover .ptc{opacity:1}
+:root.app-dh #lapis h5{text-transform:uppercase;letter-spacing:.06em;margin-bottom:7px}
+:root.app-dh #lapis button{height:28px;font-size:13px}
+
+#rgTab{position:sticky;top:0;z-index:3;display:flex;gap:4px;height:38px;align-items:center;padding:0 10px;margin:0 -10px;background:var(--sf);border-bottom:1px solid var(--bd)}
+:root.app-dh #side #rgTab button{all:unset;box-sizing:border-box;cursor:pointer;height:23px;padding:0 9px;border-radius:4px;display:inline-flex;align-items:center;font:600 11px/1 var(--ui-font)!important;letter-spacing:.05em;text-transform:uppercase;color:var(--mu)!important;background:none!important}
+:root.app-dh #side #rgTab button[aria-selected=true]{background:var(--nv-tab,var(--prs))!important;color:var(--tx)!important}
+:root.app-dh #side #rgTab button:focus-visible{outline:2px solid var(--nv-ak,var(--pr))}
+:root.app-dh #ptPH{position:static!important;height:40px!important;padding-left:4px!important}
+:root.app-dh #ptPH :is(.pp:not(:only-child):not(:has(+.pdk)),.pi2){display:none}
+:root.app-dh #ptPH .pp{font:650 14.5px/1.2 var(--ui-font);letter-spacing:0;text-transform:none;color:var(--tx)}
+:root.app-dh #ptPH b{font:650 14.5px/1.2 var(--ui-font)!important;color:var(--tx)!important}
+:root.app-dh #ptPH .pdk{opacity:0}
+:root.app-dh #side:hover #ptPH .pdk,:root.app-dh #ptPH .pdk:focus-within,:root.app-dh #propF #ptPH .pdk{opacity:1}
+body.rg-data #side>*:not(#rgTab):not(#rgData){display:none!important}
+body:not(.rg-data) #rgData{display:none}
+#rgFakta:not(:empty){margin-bottom:14px}
+.rgF{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:31px;padding:0 4px;border-bottom:1px solid var(--bd);font:400 12.5px/1.25 var(--ui-font)}
+.rgF span{color:var(--mu);display:inline-flex;align-items:center;gap:8px;flex:0 0 auto;max-width:62%;overflow-wrap:anywhere}
+.rgF i{width:11px;height:11px;border-radius:2px;flex:none}
+.rgF b{font:400 12px/1.3 var(--num-font);color:var(--tx);text-align:right;flex:0 1 auto;min-width:0;overflow-wrap:anywhere}
+.rgG{margin:12px 0 0;padding:8px 10px 10px;background:var(--bg);border:1px solid var(--bd);border-radius:6px}
+.rgG svg{display:block;width:100%;fill:var(--mu);stroke:none;font:400 9.5px var(--num-font)}
+.rgG path{fill:none;stroke:var(--mu);stroke-width:1}.rgG path[class]{stroke-width:2}
+.rgG .v0{stroke:#f0a030}.rgG .v1{stroke:#4a86dd}.rgG .v2{stroke:#38b08a}
+.rgG figcaption{margin-top:4px;font:400 11.5px/1.3 var(--ui-font);color:var(--tx)}
+#rgData{padding:12px 4px;font:400 12.5px/1.7 var(--ui-font)}
+#rgData table{width:100%;margin-top:10px;border-collapse:collapse;font:400 11.5px/1 var(--num-font)}
+#rgData :is(th,td){padding:7px 2px;border-bottom:1px solid var(--bd);text-align:right}
+
+:root.app-dh #ptCard button:not(.btn-pri){background:var(--sf)!important;color:var(--tx)!important;border:1px solid var(--bs-ln)!important}
+@media(max-width:1500px){#rgNama{display:none}}
+
+body:not(.rg-ring) #statsCard{display:none!important}
+:root.app-dh .gxUkurB:not(.on){display:none!important}
+:root.app-dh .tplg{top:12px;bottom:auto;min-width:120px;border:1px solid var(--bd);box-shadow:none}
+:root.app-dh .tplg .tplg-t{background:none!important;border:0!important;padding:7px 10px 0}
+:root.app-dh .tplg .tplg-t b{font:650 12.5px/1.2 var(--ui-font);color:var(--tx)!important}
+:root.app-dh .tplg .tplg-t button{opacity:0;box-shadow:none!important}
+:root.app-dh .tplg:is(:hover,:focus-within,.tplg-min) .tplg-t button{opacity:1}
+:root.app-dh .tplg-h{font:600 12px/1.2 var(--ui-font);color:var(--mu)}
+:root.app-dh .tplg-s{width:11px;border:0}
+/* kompas datar: lingkaran, jarum, huruf Utara di luar lingkaran */
+:root.app-dh #cpBox{top:auto!important;bottom:22px;right:26px!important;width:72px}
+:root.app-dh #cpBox svg{width:72px;height:72px;overflow:visible}
+:root.app-dh #cpBox :is(.cpi,.cpt,.cpz,.cpzh,.cpL,.cpZt,.cpc){display:none}
+:root.app-dh #cpBox .cpo{fill:var(--rg-kp,var(--sf));stroke:var(--bd)}
+:root.app-dh #cpBox .cpn{fill:#e0483c;stroke:none}:root.app-dh #cpBox .cps{fill:#c9ccd3;stroke:none}
+:root.app-dh #cpBox .cpN{font:650 17px var(--ui-font);fill:var(--tx);text-anchor:middle}
+:root.app-dh #cpTxt{display:none}
+#status>.hint,#status>#sbVE,#status>#rtime,#status>#rtime+span{display:none!important}
+:root.app-dh #status>span{border-right:0!important}
+#sbTtl{min-width:0}#sbTtl #ttl{overflow:hidden;text-overflow:ellipsis;max-width:46vw}
+
 /* ---------- B. warna GC-Ex native ---------- */
 :root.app-dh body.dark[data-palet=native]{
   --nv-ak:#3f70c6;--nv-tab:#3a4053;
@@ -86,11 +190,13 @@ body:not(.pt-propout) #lapis{display:none}
   --bs-top:#15161b;--bs-btn:#292b31;--bs-btnhv:#32353d;--bs-btnon:#18191e;--bs-btnln:#373a42;--bs-btnbt:#373a42;
   --bs-face:#232429;--bs-facehv:#2f3239;--bs-ln:#3b3e47;--bs-lnbt:#3b3e47;--bs-hard:#101115;--bs-dis:#232429;--bs-distx:#74777f;--bs-pop:#3b3e47;--bs-thumb:#4b4f59;
   --ptfold:#6b5c32;--ptfoldln:#c9a24a;--ptsel:#2c3a51;--ptselln:#2c3a51;--pthov:#2c2e35;--ink:#3f70c6;
+  --rg-log:#101114;--rg-am:#f0a030;--rg-tg:#ffd9a0;--rg-kp:#18191e;
   background:var(--bg);color:var(--tx);color-scheme:dark}
 :root.app-dh body.dark[data-palet=native] #top{border-bottom:1px solid var(--bd)!important}
 :root.app-dh body.dark[data-palet=native] #bmTb .tb:not(.pri):not(.on),:root.app-dh body.dark[data-palet=native] #bmTb .seg button:not(.on){background:transparent!important;color:var(--tx)!important}
 :root.app-dh body.dark[data-palet=native] #bmTb .tb:not(.pri):not(.on):hover,:root.app-dh body.dark[data-palet=native] #bmTb .seg button:not(.on):hover{background:var(--bs-facehv)!important}
-:root.app-dh body.dark[data-palet=native] #stage{background:#1c1d22}
+:root.app-dh body.dark[data-palet=native] #stage:not([class*=bglat]){background:linear-gradient(#2a2b30,#1c1d21 60%)}
+:root.app-dh body.dark[data-palet=native] #stage2{background:#1c1d22}
 :root.app-dh body.dark[data-palet=native] #status{background:var(--top)!important;color:var(--mu)!important;border-top:1px solid var(--bd)!important}
 :root.app-dh body.dark[data-palet=native] #status>span{border-right-color:var(--bd)}
 :root.app-dh body.dark[data-palet=native] #status #secInfo,:root.app-dh body.dark[data-palet=native] #status #sbXY{color:var(--tx)}

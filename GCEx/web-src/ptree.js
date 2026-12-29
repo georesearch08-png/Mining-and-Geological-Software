@@ -81,7 +81,7 @@
     sp.addEventListener('dblclick',function(){LS('gcex_ptH','0');setH((col.getBoundingClientRect().height||600)*0.46);});
     window.addEventListener('resize',function(){var h=wrap.getBoundingClientRect().height;setH(h);});
     /* lebar bawaan kolom sedikit lebih lebar untuk tree */
-    try{if(!(+LS('gcex_sideW')>0)&&window.uiSideW&&uiSideW()<310)uiSideW(310);}catch(e){}
+    try{var w0=window.SHELL_APP==='dh'?280:310;if(!(+LS('gcex_sideW')>0)&&window.uiSideW&&uiSideW()!==w0)uiSideW(w0);}catch(e){}
     return true;}
   /* ---------- data ---------- */
   T.flatAll=function(L,out){out=out||[];(L||[]).forEach(function(n){out.push(n);if(n.kids)T.flatAll(n.kids,out);});return out;};
@@ -97,7 +97,7 @@
   /* ---------- gambar ---------- */
   function rowHtml(n,d){if(n.addRow)return '<div class="ptr ptadd" role="treeitem" aria-level="'+(d+1)+'" data-id="'+esc(n.id)+'" style="--d:'+d+'" title="'+esc(n.hint)+'"><span class="ptc no"></span><span class="ptk no"></span><span class="ptl">'+esc(n.t)+'</span></div>';
     var has=n.kids&&n.kids.length,op=has&&T.open[n.id],ck=n.chk===true||n.chk===false;
-    return '<div class="ptr'+(T.sel===n.id?' sel':'')+(n.dim?' dim':'')+(n.fold?' fold':'')+(n.info?' info':'')+'" role="treeitem" aria-level="'+(d+1)+'"'+(has?' aria-expanded="'+(op?'true':'false')+'"':'')+' data-id="'+esc(n.id)+'" style="--d:'+d+'" title="'+esc(n.hint||n.t)+'">'+
+    return (n.grup?'<div class="ptg" role="presentation">'+esc(n.grup)+'</div>':'')+'<div class="ptr'+(T.sel===n.id?' sel':'')+(n.dim?' dim':'')+(n.fold?' fold':'')+(n.info?' info':'')+'" role="treeitem" aria-level="'+(d+1)+'"'+(has?' aria-expanded="'+(op?'true':'false')+'"':'')+' data-id="'+esc(n.id)+'" style="--d:'+d+'" title="'+esc(n.hint||n.t)+'">'+
       '<span class="ptc'+(has?'':' no')+'">'+(has?(op?'&#9662;':'&#9656;'):'')+'</span>'+
       (ck?'<span class="ptk'+(n.chk?' on':'')+'" role="checkbox" aria-checked="'+(n.chk?'true':'false')+'" title="'+(n.chk?'Sembunyikan':'Tampilkan')+'"></span>':'<span class="ptk no"></span>')+
       (n.step?'<span class="pts'+(n.st?' '+n.st:'')+'" title="'+({done:'Selesai',next:'Langkah berikutnya',todo:'Belum dikerjakan',opt:'Opsional',part:'Sebagian'}[n.st]||'')+'"></span>':'')+'<span class="pti">'+(IC[n.ic]||IC.folder)+'</span><span class="ptl">'+esc(n.t)+'</span>'+(n.mark?'<span class="ptm">'+esc(n.mark)+'</span>':'')+(n.b!=null&&n.b!==''?'<span class="ptn">'+esc(n.b)+'</span>':'')+

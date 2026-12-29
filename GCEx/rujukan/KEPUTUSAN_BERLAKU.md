@@ -141,4 +141,8 @@ Butir di bawah berasal dari 7 November 2026 dan belum diperiksa ulang. Daftar te
 - Menu teks bilah atas ada lagi di Drill Hole (menggantikan keputusan 14 Nov 2026 "tidak ada menu kembar", khusus aplikasi ini).
   Setiap butirnya hanya membuka node Project Tree atau tombol yang sudah ada, tidak punya fungsi sendiri.
 - Properti bawaan di kanan; di bawah Project Tree ada Lapisan.
+- Enam gambar acuan pemilik (29 Des 2026, "mirip dengan Ore Works") menang untuk urusan rupa: bilah alat hanya memuat arah pandang,
+  Slicer, Ortho, Geostatistik, dan Studio Estimasi (alat lain pindah ke menu Tampilan / Alat); tab Split, Level plan, Penampang, 3D, Log;
+  strip Log sesi (GEOLOG = langkah pengguna, GC-EX = jawaban aplikasi, tidak ada AI di dalamnya); panel Properti | Data;
+  kompas datar; sumbu koordinat dan Kartu Ringkasan bawaan mati, dinyalakan dari menu Tampilan.
 - Versi native (Rust) dikerjakan sesudah desain HTML disetujui pemilik.

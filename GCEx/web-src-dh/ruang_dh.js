@@ -13,16 +13,25 @@
   var SEP = { sep: 1 };
 
   /* ---------- menu ---------- */
+  var LSg = function (k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
+  /* setelan tampilan milik komputer: kotak sumbu 3D, log sesi, kartu Ringkasan */
+  var saklar = function (k, bawaan) { var v = LSg('gcex_rg_' + k); return v == null ? bawaan : v === '1'; };
+  var ubah = function (k, bawaan) { LSg('gcex_rg_' + k, saklar(k, bawaan) ? '0' : '1'); kelas(); updatePlot(); };
+  function kelas() { var c = document.body.classList; c.toggle('rg-log', saklar('log', true)); c.toggle('rg-ring', saklar('ring', false)); }
+  var LATAR = function (v, t) { return { t: 'Latar 3D: ' + t, on: function () { return ($('tbBg') || {}).value === v; }, fn: function () { var s = $('tbBg'); s.value = v; s.onchange(); } }; };
   var MENU = [
-    ['Tampilan', [{ t: 'Semua data', fn: function () { SHELL.semua(); } }, { t: 'Slicer', fn: klik('btnSecM') }, { t: 'Layer', fn: klik('lyrBtn') }, SEP,
+    ['Tampilan', [{ t: 'Semua data', fn: function () { SHELL.semua(); } }, { t: 'Tegak lurus sayatan', fn: function () { viewSection(); } }, { t: 'Slicer', fn: klik('btnSecM') }, { t: 'Layer', fn: klik('lyrBtn') }, SEP,
+      { t: 'Mode gelap', on: function () { return $('darkMode').checked; }, fn: klik('darkMode') }, LATAR('polos', 'Polos'), LATAR('lembut', 'Gradasi lembut'), LATAR('navy', 'Gradasi navy'), SEP,
+      { t: 'Sumbu koordinat', on: function () { return saklar('sumbu', false); }, fn: function () { ubah('sumbu', false); } }, { t: 'Log sesi', on: function () { return saklar('log', true); }, fn: function () { ubah('log', true); setTimeout(uiResize, 60); } },
+      { t: 'Kartu Ringkasan', on: function () { return saklar('ring', false); }, fn: function () { ubah('ring', false); } }, SEP,
       node('set.v', 'Tampilan & performa'), node('set.o', 'Overlay'), { t: 'Layar penuh', fn: klik('fsBtn') }]],
-    ['Domain', [node('wf', 'Import Wireframe Geologi'), node('st', 'Struktur Geologi'), node('og', 'Ore Geometry'), node('gm', 'Geomodeller Vein System Deposit'), node('sl', 'Geomodeller Stratified-Laterite Deposit')]],
-    ['Variogram', [{ t: 'Komposit & top-cut', fn: function () { JLR.tahap('kom'); } }, { t: 'Variogram', fn: function () { JLR.tahap('var'); } }]],
-    ['Estimasi', [node('bm', 'Block Model'), node('me.2', 'Domain & parameter'), node('me.3', 'Jalankan'), node('me.4', 'Hasil'), SEP, node('val', 'Validasi BM'),
+    ['Domain', [node('wf', 'Import Wireframe Geologi'), node('dom', 'Domain Estimasi'), node('st', 'Struktur Geologi'), node('og', 'Ore Geometry'), node('gm', 'Geomodeller Vein System Deposit'), node('sl', 'Geomodeller Stratified-Laterite Deposit')]],
+    ['Variogram', [node('gs.kom', 'Komposit & top-cut'), node('gs.var', 'Model variogram')]],
+    ['Estimasi', [node('bm', 'Block Model'), node('me.2', 'Domain & parameter'), node('me.3', 'Jalankan'), node('me.4', 'Hasil'), SEP, node('rg.sor', 'Slope of regression'), node('rg.cls', 'Kelas keyakinan'), node('val', 'Validasi BM'),
       { t: 'Studio Estimasi', ada: function () { return document.body.classList.contains('jlr-fokus') && $('stBtn'); }, fn: klik('stBtn') }]],
     ['Laporan', [node('rep', 'Reporting BM'), node('bm.rl', 'Ringkasan seluruh model per RL'), SEP, node('out', 'Layout & Ekspor'), node('out.png', 'Simpan gambar PNG')]],
-    ['Alat', [{ t: 'Cari menu', fn: klik('cmdBtn') }, { t: 'Ukur jarak', ada: function () { return document.querySelector('.gxUkurB'); }, fn: function () { document.querySelector('.gxUkurB').click(); } },
-      node('db.vg', 'Validasi & edit tabel'), node('mp', 'Peta (Mapping)')]]
+    ['Alat', [{ t: 'Cari menu', fn: klik('cmdBtn') }, { t: 'Cari di Project Tree', fn: function () { cariPohon(true); } }, { t: 'Ukur jarak', ada: function () { return document.querySelector('.gxUkurB'); }, fn: function () { document.querySelector('.gxUkurB').click(); } },
+      node('db.vg', 'Validasi & edit tabel'), node('mp', 'Peta (Mapping)'), { t: 'Teks penjelas di panel', on: function () { return document.body.classList.contains('gxHintOn'); }, fn: klik('hintBtn') }]]
   ];
   var buka = null;
   function tutup() { var p = $('mnPop'); if (p) p.remove(); if (buka) buka.setAttribute('aria-expanded', 'false'); buka = null; }
@@ -32,7 +41,7 @@
     var p = document.createElement('div'); p.id = 'mnPop'; p.setAttribute('role', 'menu');
     L.forEach(function (o) {
       if (o.sep) { p.appendChild(document.createElement('hr')); return; }
-      var x = document.createElement('button'); x.type = 'button'; x.setAttribute('role', 'menuitem'); x.textContent = o.t;
+      var x = document.createElement('button'); x.type = 'button'; x.setAttribute('role', 'menuitem'); x.textContent = o.t; if (o.on) { var y = !!ok(o.on, false); x.setAttribute('role', 'menuitemcheckbox'); x.setAttribute('aria-checked', y ? 'true' : 'false'); }
       x.onclick = function () { tutup(); o.fn(); }; p.appendChild(x);
     });
     document.body.appendChild(p); var r = b.getBoundingClientRect();
@@ -49,15 +58,20 @@
   function tombol(id, t, title, fn) { var b = document.createElement('button'); b.type = 'button'; b.id = id; b.textContent = t; b.title = title; b.onclick = fn; return b; }
   function bilah() {
     var top = $('top'), ttl = $('ttl'); if (!top || !ttl || $('mnBar')) return;
-    var pj = $('pjWrap'), dm = $('dmBtn') && $('dmBtn').parentNode, bar = document.createElement('nav'); bar.id = 'mnBar'; bar.setAttribute('aria-label', 'Menu');
+    var dm = $('dmBtn') && $('dmBtn').parentNode, bar = document.createElement('nav'); bar.id = 'mnBar'; bar.setAttribute('aria-label', 'Menu');
     MENU.forEach(function (m) {
       var b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-haspopup', 'menu'); b.setAttribute('aria-expanded', 'false');
       b.textContent = m[0] + ' ▾'; b.onclick = function () { tampil(b, m[1]); }; bar.appendChild(b);
     });
-    var ref = pj || ttl;
+    var ref = ttl;
     top.insertBefore(tombol('mnRun', '+ Run baru', 'Buka parameter estimasi domain aktif', function () { PT.select('me.2'); }), ref);
     top.insertBefore(tombol('mnKrig', 'Jalankan kriging', '', function () { meRunAct(); }), ref);
-    top.insertBefore(bar, ttl); if (dm) top.insertBefore(dm, ttl);
+    top.insertBefore(bar, ttl);
+    if (dm) { top.insertBefore(dm, ttl); $('dmBtn').lastChild.textContent = 'Bantuan ▾'; $('dmBtn').title = 'Bantuan dan tur otomatis'; }
+    /* identitas di kiri: nama proyek + nomor run; info unsur / sayatan (#ttl) turun ke status bar */
+    var jd = document.createElement('span'); jd.id = 'rgJudul'; top.insertBefore(jd, $('mnRun'));
+    var kn = document.createElement('span'); kn.id = 'rgNama'; kn.textContent = 'Grade Control Excellence'; top.appendChild(kn);
+    var st = $('status'), w = document.createElement('span'); w.id = 'sbTtl'; w.appendChild(ttl); st.insertBefore(w, st.firstChild);
   }
 
   /* ---------- tab tampilan ---------- */
@@ -66,21 +80,37 @@
   var mendatar = function () { return ok(function () { return secGeom().m === 'H'; }, true); }, dip = 90;
   var tegak = function () { if (!mendatar()) return; if (!isFinite(parseFloat($('slX').value))) SLICER.pusat(CX + offX, CY + offY, (G.z0 + G.z1) / 2); SLICER.set(dip, null); };
   var datar = function () { if (mendatar()) return; dip = secGeom().dip || 90; SLICER.set(0, null); };
+  var pisah = false;
+  var setPisah = function (v) { if (pisah === v) return; pisah = v; document.body.classList.toggle('rg-pisah', v); if (!v) ok(function () { Plotly.purge('plotDiv2'); }); setTimeout(uiResize, 30); };
+  /* Split: 3D di kiri (tetap bisa diputar), sayatan aktif sebagai penampang di kanan. Digambar oleh updatePlot yang sama:
+     satu putaran 2D diarahkan ke #plotDiv2, lalu putaran 3D seperti biasa. Cache pilihan blok & rentang sumbu 3D dijaga. */
+  var _up = window.updatePlot;
+  window.updatePlot = updatePlot = function () {
+    if (pisah && !VIEW2D && !DRAFT && $('plotDiv2')) {
+      var rf = RNGFIX, sc = BX.sc; RNGFIX = { key: '' }; VIEW2D = true; window.__sek = 'plotDiv2';
+      try { _up.apply(this, arguments); } catch (e) { console.warn('[Split]', e); } finally { VIEW2D = false; window.__sek = null; RNGFIX = rf; BX.sc = sc; }
+    }
+    return _up.apply(this, arguments);
+  };
+  Object.keys(_up).forEach(function (k) { updatePlot[k] = _up[k]; });
   var TAB = [
-    ['3d', '3D', 'Tampilan 3D', function () { ke2D(false); }],
-    ['pen', 'Penampang', 'Sayatan aktif sebagai penampang 2D', function () { tegak(); ke2D(true); }],
+    ['split', 'Split', 'Tampilan 3D dan penampang berdampingan', function () { ke2D(false); tegak(); setPisah(true); updatePlot(); }],
     ['lev', 'Level plan', 'Sayatan mendatar pada satu elevasi', function () { datar(); ke2D(true); }],
-    ['peta', 'Peta', 'Peta (Mapping)', function () { PT.select('mp'); }],
-    ['log', 'Log', 'Data per lubang: collar, survey, assay, geologi', function () { HD.buka(); }]
+    ['pen', 'Penampang', 'Sayatan aktif sebagai penampang 2D', function () { tegak(); ke2D(true); }],
+    ['3d', '3D', 'Tampilan 3D', function () { ke2D(false); }],
+    ['log', 'Log', 'Data per lubang: collar, survey, assay, geologi', function () { HD.buka(); }],
+    ['peta', 'Peta', 'Peta (Mapping)', function () { PT.select('mp'); }]
   ];
   function tabUI() {
     var st = $('stage'); if (!st || $('vTab')) return;
     var w = document.createElement('div'); w.id = 'stageW'; st.parentNode.insertBefore(w, st);
     var t = document.createElement('div'); t.id = 'vTab'; t.setAttribute('role', 'tablist'); t.setAttribute('aria-label', 'Tampilan');
-    TAB.forEach(function (d) { var b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'tab'); b.dataset.v = d[0]; b.textContent = d[1]; b.title = d[2]; b.onclick = function () { d[3](); setTimeout(sinkron, 0); }; t.appendChild(b); });
-    w.appendChild(t); w.appendChild(st);
+    TAB.forEach(function (d) { var b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'tab'); b.dataset.v = d[0]; b.textContent = d[1]; b.title = d[2]; b.onclick = function () { if (d[0] !== 'split' && d[0] !== 'log') setPisah(false); d[3](); if (window.PNL) PNL.catat('Tampilan ' + d[1], 'geolog'); setTimeout(sinkron, 0); }; t.appendChild(b); });
+    w.appendChild(t); if (window.PNL) w.appendChild(PNL.log());
+    var br = document.createElement('div'); br.id = 'stageR'; w.appendChild(br); br.appendChild(st);
+    var s2 = document.createElement('div'); s2.id = 'stage2'; s2.innerHTML = '<div id="plotDiv2"></div>'; br.appendChild(s2);
   }
-  function aktif() { return ok(function () { return MAP.on; }, false) ? 'peta' : ok(function () { return VIEW2D; }, false) ? (mendatar() ? 'lev' : 'pen') : '3d'; }
+  function aktif() { return ok(function () { return MAP.on; }, false) ? 'peta' : ok(function () { return VIEW2D; }, false) ? (mendatar() ? 'lev' : 'pen') : pisah ? 'split' : '3d'; }
 
   /* ---------- lapisan ---------- */
   var LAP = [['sp.topo', 'Topografi', '#cdbd9b'], ['wf', 'Wireframe', '#4a86dd'], ['', 'Data bor', '#45b06a'], ['bm', 'Block model', '#e6c23c']];
@@ -100,6 +130,44 @@
     w.appendChild(d);
   }
 
+  /* ---------- Project Tree: kepala kelompok, baris Estimasi, pencarian lewat tombol ---------- */
+  var GRUP = [['Data', /^(sp|wf|db|mp)$/], ['Pemodelan', /^(st|dom|og|gm|sl)$/], ['Estimasi', /^(gs|bm|me|rg\.sor|rg\.cls|val|rep)$/], ['Keluaran', /^(out|set)$/]];
+  var atribut = function (re) { return ok(function () { return Object.keys(BX.m.num).concat(Object.keys(BX.m.cat)).filter(function (k) { return re.test(k); })[0]; }, '') || ''; };
+  var warnaBlok = function (a) { if ($('bxShow') && !$('bxShow').checked) $('bxShow').checked = true; if (BX.ui.attr !== a) { bxSet('attr', a); updatePlot(); } };
+  function pohon(L) {
+    if (L.some(function (n) { return n.id === 'rg.sor'; })) return L;
+    var gs = L.filter(function (n) { return n.id === 'gs'; })[0], P = ok(function () { return meParOf(gmDom(gmTopId(GM.act))); }, null), nV = ok(function () { return gmTops().filter(function (d) { return meParOf(d); }).length; }, 0);
+    if (gs) gs.kids = [{ id: 'gs.kom', t: 'Komposit & top-cut', ic: 'attr', b: P && +P.L ? P.L + ' m' : '', hint: 'Panjang komposit dan top-cut (panel Geostatistik)', go: function () { JLR.tahap('kom'); }, card: { acts: [{ t: 'Buka panel Geostatistik', fn: function () { JLR.tahap('kom'); } }] } },
+      { id: 'gs.var', t: 'Model variogram', ic: 'gs', b: nV || '', hint: 'Variogram eksperimental dan model (panel Geostatistik)', go: function () { JLR.tahap('var'); }, card: { acts: [{ t: 'Buka panel Geostatistik', fn: function () { JLR.tahap('var'); } }] } }].concat(gs.kids || []);
+    var im = L.map(function (n) { return n.id; }).indexOf('me'), sor = atribut(/^est_sor$/i), cls = atribut(/^klasifikasi$/i);
+    if (im >= 0) L.splice(im + 1, 0,
+      { id: 'rg.sor', t: 'Slope of regression', ic: 'chart', dim: !sor, tab: 'BM', sub: 'Warna', hint: sor ? 'Warnai block model menurut slope of regression' : 'Belum ada: jalankan estimasi dulu', go: function () { if (sor) warnaBlok(sor); } },
+      { id: 'rg.cls', t: 'Kelas keyakinan', ic: 'color', dim: !cls, tab: cls ? 'BM' : 'Rep', sub: cls ? 'Warna' : 'Hasil', hint: cls ? 'Warnai block model menurut kelas keyakinan' : 'Belum ada: hitung klasifikasi di Reporting BM', go: function () { if (cls) warnaBlok(cls); } });
+    var k = 0; L.forEach(function (n) { for (var g = k; g < GRUP.length; g++) if (GRUP[g][1].test(n.id)) { n.grup = GRUP[g][0]; k = g + 1; break; } });
+    return L;
+  }
+  function pohonUI() {
+    if (!window.PT || !PT.def || PT.def.nodes._rg) return; var f = PT.def.nodes;
+    PT.def.nodes = function () { var L = f.apply(this, arguments); return ok(function () { return pohon(L); }, L); };
+    Object.keys(f).forEach(function (k) { PT.def.nodes[k] = f[k]; }); PT.def.nodes._rg = 1; PT.render(true);
+  }
+  function cariPohon(v) { var w = $('ptWrap'), q = $('ptQ'); if (!w || !q) return; w.classList.toggle('rg-cari', v); if (v) q.focus(); else if (q.value) { q.value = ''; SHELL.cari(''); } }
+  function cariUI() {
+    var b = document.querySelector('#ptWrap .ptb'); if (!b || $('rgCari') || !$('ptCari')) return;
+    var c = document.createElement('button'); c.type = 'button'; c.id = 'rgCari'; c.title = 'Cari di Project Tree'; c.innerHTML = '&#9906;';
+    c.onclick = function () { cariPohon(!$('ptWrap').classList.contains('rg-cari')); }; b.insertBefore(c, b.firstChild);
+  }
+  /* ---------- bilah alat ringkas: tombol yang pintunya kini di menu tidak digambar dua kali ---------- */
+  function ringkas() {
+    /* tombol Proyek dibuat belakangan (saat proyek dibuka): menu pertama, bernama Berkas */
+    var pj = $('pjWrap'), mb = $('mnBar'); if (pj && mb && mb.previousElementSibling !== pj) { mb.parentNode.insertBefore(pj, mb); pj.querySelector('#pjBtn span').textContent = 'Berkas'; }
+    var t = document.querySelector('#bmTb .tools'); if (!t) return;
+    [].forEach.call(t.querySelectorAll('.tb,.seg button,label.tg,:scope>span'), function (e) {
+      var tetap = /^(btnSecM|gsBtn|stBtn|tutupBtn)$/.test(e.id) || (e.closest('.seg') && !/viewSection/.test(e.getAttribute('onclick') || '')) || !!e.querySelector('#ortho');
+      e.classList.toggle('rg-x', !tetap);
+    });
+    var j = $('rgJudul'); if (j) { var z = ok(function () { return ZONE; }, '') || ok(function () { return SA.pname; }, '') || '', n = ok(function () { return ME.store.runs.length; }, 0), x = z + (n ? ' · Run ' + n : ''); if (j.textContent !== x) { j.textContent = x; j.title = x; } }
+  }
   function sinkron() {
     var t = $('vTab'), a = aktif(); if (t) [].forEach.call(t.children, function (b) { b.setAttribute('aria-selected', b.dataset.v === a ? 'true' : 'false'); if (b.dataset.v === 'peta') b.hidden = !ok(function () { return PT.find('mp'); }, null); });
     var d = $('lapis'); if (d) [].forEach.call(d.querySelectorAll('button'), function (b) {
@@ -120,7 +188,7 @@
   /* mode Gelap milik komputer, bukan milik proyek */
   if (typeof dmRestore === 'function') { var _r = dmRestore; dmRestore = window.dmRestore = function (s) { if (s && s.v && window.TEMA_DH) s.v.darkMode = TEMA_DH.gelap(); return _r.apply(this, arguments); }; }
   if (window.TEMA_DH) TEMA_DH.pasang();
-  function jalan() { ok(bilah); ok(tabUI); ok(lapUI); ok(sinkron); }
-  window.RUANG = { jalan: jalan, sinkron: sinkron };
-  jalan(); setInterval(jalan, 1000);
+  function jalan() { ok(kelas); ok(bilah); ok(tabUI); ok(lapUI); ok(pohonUI); ok(cariUI); ok(ringkas); ok(sinkron); if (window.PNL) ok(PNL.sinkron); }
+  window.RUANG = { jalan: jalan, sinkron: sinkron, sumbu: function () { return saklar('sumbu', false); } };
+  jalan(); ok(function () { updatePlot(); }); setInterval(jalan, 1000);
 })();

@@ -30,13 +30,16 @@ with sync_playwright() as pw:
     pg.click("#slabBar > .gxX"); pg.wait_for_timeout(400); k1b = pg.evaluate(VIS, "#slabBar")
     pg.click("#btnSecM"); pg.wait_for_timeout(600); k1c = pg.evaluate(VIS, "#slabBar"); pg.keyboard.press("Escape"); pg.mouse.click(900, 500); pg.wait_for_timeout(300)
     cek(k1a and not k1b and k1c, "K1 bilah Sayatan: tampil+x %s, ditutup %s, Slicer dibuka -> tampil %s" % (k1a, not k1b, k1c))
+    # DH 0.25: Kartu Ringkasan bawaan mati; dinyalakan dari menu Tampilan, lalu diuji seperti semula
+    MENU = "(t)=>{document.querySelector('#mnBar button').click();[].filter.call(document.querySelectorAll('#mnPop button'),function(b){return b.textContent===t;})[0].click();}"
+    pg.evaluate(MENU, "Kartu Ringkasan"); pg.wait_for_timeout(400)
     pg.click("#statsCard > .gxX"); pg.wait_for_timeout(400)
     k2a = not pg.evaluate(VIS, "#statsCard"); t = pg.evaluate("(function(){var b=document.getElementById('tutupBtn');return b&&b.offsetWidth?b.textContent:null;})()")
     muat(pg, P, "window.collars && collars.length > 0"); k2b = not pg.evaluate(VIS, "#statsCard")
     pg.click("#tutupBtn"); pg.wait_for_timeout(400); k2c = pg.evaluate(VIS, "#statsCard") and not pg.evaluate(VIS, "#tutupBtn")
     cek(k2a and t == "Panel tersembunyi (1)" and k2b and k2c, "K2 Ringkasan: ditutup %s, tombol %r, tetap tertutup sesudah muat ulang %s, dibuka lagi %s" % (k2a, t, k2b, k2c))
     pg.evaluate("(function(){var el=document.querySelector('#ptree .ptr[data-id=\"ov\"] .ptl')||document.querySelector('#ptree .ptr[data-id=\"set\"] .ptl');if(el)el.click();})()"); pg.wait_for_timeout(800)
-    h0 = pg.evaluate(HINTS); pg.click("#hintBtn"); pg.wait_for_timeout(400); h1 = pg.evaluate(HINTS); pg.click("#hintBtn"); pg.wait_for_timeout(300)
+    h0 = pg.evaluate(HINTS); pg.evaluate("document.getElementById('hintBtn').click()"); pg.wait_for_timeout(400); h1 = pg.evaluate(HINTS); pg.evaluate("document.getElementById('hintBtn').click()"); pg.wait_for_timeout(300)
     cek(h0[0] == 0 and h1[0] > 0 and h0[1] == h1[1] and h0[1] >= 1, "K3 penjelas: bawaan %d tampil, tombol (i) -> %d; pesan status ber-id tetap %d" % (h0[0], h1[0], h0[1]))
     cek(not E, "DH tanpa galat halaman %s" % E[:2]); srv.terminate()
     ctx.close()
