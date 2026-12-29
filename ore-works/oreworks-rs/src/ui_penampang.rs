@@ -237,7 +237,7 @@ impl App {
 
     /// Tab Penampang / Peta level (atau separuh kanan pada mode Belah)
     pub(crate) fn kanvas_penampang(&mut self, ui: &mut egui::Ui, rect: Rect) {
-        if self.proj.is_none() {
+        if self.tab_vp != crate::TabVp::Studio && !self.dm.on && self.proj.as_deref().is_none_or(crate::ui_mulai::kosong) {
             return self.tab_tanpa_project(ui, rect, "Buka project untuk membuat penampang");
         }
         let sk = { let s = self.ue_skala(); (s.0, s.1) };

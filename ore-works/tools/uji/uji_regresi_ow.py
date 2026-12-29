@@ -12,6 +12,7 @@ Kasus (data sintetis dibuat di folder sementara; tidak ada data nyata):
   7. Ukuran font 90 % + legenda 3D di pojok kiri-atas: halaman tidak membeku             (bug 0.38-0.40.1.3 "Not Responding").
   8. Tema GC-Ex native bawaan, tema tersimpan tetap dipakai, warna penampang tidak dibalik (0.40.5).
   9. Layar mulai: tampil saat project kosong, impor lewat tombolnya, lalu hilang; ikut bahasa (0.40.5).
+  10. Tampilan ringkas: pita kadar di toolbar, kelompok kosong satu baris, status tanpa isian kosong, penampang tanpa data, tanpa garis tebal di sisi kiri kartu (0.40.6).
 
 Pakai : python tools/uji/uji_regresi_ow.py [--html path/ke/index.html]
 Perlu : playwright + chromium (python -m playwright install chromium).
@@ -276,6 +277,28 @@ async def k9_mulai(br, GC):
     return ok, {'awal': awal, 'tombol_mati': mati, 'nama': nama, 'tampil_sesudah_impor': akhir, 'en': en, 'galat': g[:3]}
 
 
+async def k10_ringkas(br, GC):
+    ctx = await br.new_context(viewport={'width': 1600, 'height': 900})
+    pg, er = await buka(ctx); await pg.wait_for_timeout(1000)
+    await pg.locator('#dtb [data-k="pen"]').click(); await pg.wait_for_timeout(700)
+    kosong = await pg.locator('#owKosong').is_visible(); pita0 = await pg.locator('#uelp').is_visible()
+    await pg.locator('#owKosong button').nth(1).click(); await pg.wait_for_timeout(500)
+    mulai = await pg.locator('#owMulai').is_visible() and not await pg.locator('#owKosong').is_visible()
+    pohon = await pg.evaluate("()=>({em:document.querySelectorAll('#ptb .em').length,ks:[...document.querySelectorAll('#ptb .ks .ct')].map(e=>e.textContent)})")
+    status = await pg.locator('#status').inner_text()
+    await impor(pg, GC, 'GC'); await pg.wait_for_timeout(1800)
+    pita = await pg.locator('#uelp').inner_text() if await pg.locator('#uelp').is_visible() else ''
+    padat = await pg.evaluate("()=>document.getElementById('otb').classList.contains('cmp')")
+    await pg.locator('#dtb [data-k="pen"]').click(); await pg.wait_for_timeout(700)
+    tutup = await pg.locator('#owKosong').is_visible()
+    # garis tebal berwarna di sisi kiri kartu/baris tidak dipakai lagi (permintaan pemilik 2026-12-29)
+    garis = await pg.evaluate("()=>[...document.querySelectorAll('body *')].filter(e=>{const c=getComputedStyle(e),l=parseFloat(c.borderLeftWidth);return (l>=2&&l>parseFloat(c.borderRightWidth)&&c.borderLeftColor!=='rgba(0, 0, 0, 0)')||/(^|\\) )[2-9]px 0px 0px 0px inset/.test(c.boxShadow);}).map(e=>e.id||e.className||e.tagName).slice(0,8)")
+    g = await galat(pg, er); await ctx.close()
+    ok = not garis and kosong and not pita0 and mulai and pohon['em'] == 0 and len(pohon['ks']) >= 4 and set(pohon['ks']) == {'kosong'} and 'Belum ada pesan' not in status and 'VE' not in status \
+        and '0,1' in pita and '3' in pita and not padat and not tutup and not g
+    return ok, {'garis': garis, 'kosong': kosong, 'pita0': pita0, 'mulai': mulai, 'pohon': pohon, 'status': status, 'pita': pita, 'padat': padat, 'tutup': tutup, 'galat': g[:3]}
+
+
 async def main():
     print(f'Uji regresi Ore Works: {HTML}')
     GC, EK = data_kampanye(); DR = data_drape(); BK = data_bukit()
@@ -290,7 +313,8 @@ async def main():
                  ('6 Layout: jejak bor tebal + warna kadar', lambda: k6_layout(ctx, GC)),
                  ('7 font 90 % + legenda kiri-atas tidak membeku', lambda: k7_zoom_legenda(br, GC)),
                  ('8 tema GC-Ex native bawaan, warna penampang asli', lambda: k8_tema(br, GC)),
-                 ('9 layar mulai project kosong', lambda: k9_mulai(br, GC))]
+                 ('9 layar mulai project kosong', lambda: k9_mulai(br, GC)),
+                 ('10 tampilan ringkas', lambda: k10_ringkas(br, GC))]
         for nm, fn in jalur:
             try:
                 r = await fn()

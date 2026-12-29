@@ -30,7 +30,7 @@ pub(crate) enum Aksi {
 type Isi = [Option<(String, String)>; 4];
 
 /// Project tanpa satu pun objek (layar mulai tampil).
-fn kosong(p: &Project) -> bool {
+pub(crate) fn kosong(p: &Project) -> bool {
     let l = &p.lap;
     p.permukaan.is_empty()
         && p.wireframe.is_empty()
