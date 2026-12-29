@@ -341,6 +341,14 @@ impl Gm {
         o["act"] = self.aktif.clone().into();
         o
     }
+    /// Pilihan panel (`GM.opt` di HTML).
+    pub fn opsi(&self, k: &str) -> &Value {
+        self.lain.get("opt").map_or(&Value::Null, |o| &o[k])
+    }
+    pub fn atur_opsi(&mut self, k: &str, v: impl Into<Value>) {
+        let o = self.lain.entry("opt").or_insert_with(|| json!({}));
+        o[k] = v.into();
+    }
     pub fn cari(&self, id: &str) -> Option<&Domain> {
         self.dom.iter().find(|d| d.id == id)
     }

@@ -14,7 +14,7 @@ fn judul(ui: &mut egui::Ui, t: &str) {
     ui.label(tema::tebal(t).size(12.0).color(tema::REDUP));
 }
 /// Satu baris pohon; `Err` di `ket` = belum bisa dipakai, beserta sebabnya.
-fn node(ui: &mut egui::Ui, t: &str, ket: Result<String, &str>, pilih: bool) -> bool {
+pub fn node(ui: &mut egui::Ui, t: &str, ket: Result<String, &str>, pilih: bool) -> bool {
     let (r, s) = ui.allocate_exact_size(vec2(ui.available_width(), 26.0), if ket.is_ok() { Sense::click() } else { Sense::hover() });
     let p = ui.painter();
     if pilih || (ket.is_ok() && s.hovered()) {
@@ -53,17 +53,26 @@ impl App {
                 Asal::Lapangan(Peran::Pit) => 1,
                 Asal::Model(_) => 2,
             };
-            for (i, t, w) in [(0, "Topografi", 0xCDBD9B), (1, "Desain pit", 0x8FA9C4), (2, "Wireframe", 0x4A86DD), (3, "Data bor", 0x45B06A), (4, "Block model", 0xE6C23C)] {
+            for (i, t, w) in [(0, "Topografi", 0xCDBD9B), (1, "Desain pit", 0x8FA9C4), (2, "Wireframe", 0x4A86DD), (3, "Data bor", 0x45B06A), (4, "Block model", 0xE6C23C), (5, "Solid domain", 0xE8590C), (6, "Ore Geometry", 0x4DB8FF)] {
                 let isi: Vec<usize> = (0..k.muka.len()).filter(|&j| kel(k.muka[j].asal) == i).collect();
                 let bm = k.bm.as_ref().filter(|_| i == 4).map(|b| b.tampak);
-                let nyala = if i == 3 { k.tampil_bor } else if let Some(b) = bm { b } else { isi.iter().any(|&j| k.muka[j].muka.tampak) };
-                let ada = i == 3 || bm.is_some() || !isi.is_empty();
+                let m = &k.model;
+                let nyala = if i == 3 { k.tampil_bor } else if i == 5 { m.tampil_solid } else if i == 6 { m.og_tampil } else if let Some(b) = bm { b } else { isi.iter().any(|&j| k.muka[j].muka.tampak) };
+                let ada = i == 3 || (i == 5 && m.jadi().next().is_some()) || (i == 6 && (m.ore.is_some() || !m.shell.is_empty() || !m.sumbu.is_empty())) || bm.is_some() || !isi.is_empty();
                 let tampil = if nyala { "tampil" } else { "sembunyi" }.to_string();
                 let y = ui.cursor().top() + 13.0;
                 let x = ui.max_rect().left();
                 if node(ui, &format!("     {t}"), if ada { Ok(tampil) } else { Err("Belum ada di proyek ini.") }, false) {
                     if i == 3 {
                         k.tampil_bor = !k.tampil_bor;
+                    }
+                    if i == 5 {
+                        k.model.tampil_solid = !nyala;
+                        k.versi_muka += 1;
+                    }
+                    if i == 6 {
+                        k.model.og_tampil = !nyala;
+                        k.og_berganti(false);
                     }
                     isi.iter().for_each(|&j| k.tampakkan(j, !nyala));
                     if let Some(b) = k.bm.as_mut().filter(|_| i == 4) {
@@ -109,6 +118,19 @@ impl App {
                             }
                             continue;
                         }
+                        let m = &k.model;
+                        let isi = match *t {
+                            "Domain Estimasi" => Some(("dom", format!("{} domain", m.gm.dom.len()))),
+                            "Ore Geometry" => Some(("og", m.ore.as_ref().map_or(String::new(), |o| format!("{} intercept", bulat(o.0.h.iter().map(|h| h.ic.len()).sum()))))),
+                            _ => None,
+                        };
+                        if let Some((id, ket)) = isi {
+                            if node(ui, t, Ok(ket), k.pilih == id) {
+                                k.pilih = id;
+                                self.panel_data = false;
+                            }
+                            continue;
+                        }
                         node(ui, t, Err(TAHAP), false);
                     }
                 }
@@ -128,17 +150,22 @@ impl App {
         });
         ui.separator();
         let data = self.panel_data;
-        let (mut minta, mut minta_bm) = (None, false);
+        let (mut minta, mut minta_bm, mut minta_model) = (None, false, None);
         let Some(k) = &mut self.kerja else { return };
         egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| match (data, k.pilih) {
             (false, "spasial") => minta = k.ui_spasial(ui),
             (false, "wf") => minta = k.ui_wireframe(ui),
             (false, "bm") => minta_bm = k.ui_blok(ui),
+            (false, "dom") => minta_model = k.ui_domain(ui),
+            (false, "og") => minta_model = k.ui_ore(ui),
             (true, _) => k.ui_data(ui),
             (_, "val") => k.ui_temuan(ui),
             _ => k.ui_bor(ui),
         });
         let ctx = ui.ctx().clone();
+        if let Some(m) = minta_model {
+            self.layani(m);
+        }
         match minta {
             Some(Asal::Lapangan(p)) => self.pilih_lapangan(p, &ctx),
             Some(Asal::Model(_)) => self.pilih_wireframe(&ctx),
@@ -183,7 +210,7 @@ impl Kerja {
         let minta = r.clicked().then_some(Asal::Model(0));
         ui.label(tema::redup("DXF 3DFACE, DTM beserta STR-nya, OBJ, atau MSH Leapfrog."));
         ui.separator();
-        let mut hapus = None;
+        let (mut hapus, mut domain) = (None, None);
         for i in 0..self.muka.len() {
             let t = &self.muka[i];
             if !matches!(t.asal, Asal::Model(_)) {
@@ -204,6 +231,12 @@ impl Kerja {
                 });
             });
             ui.label(tema::redup(format!("{} segitiga", bulat(n))).size(11.5));
+            if !self.model.gm.dom.iter().any(|d| d.wfx.as_ref() == Some(&nama)) && ui.button("Jadikan domain").on_hover_text("Batas domain persis wireframe ini, dan interval bor di dalamnya diberi flag").clicked() {
+                domain = Some(i);
+            }
+        }
+        if let Some(i) = domain {
+            self.domain_dari_wireframe(i);
         }
         if let Some(i) = hapus {
             self.hapus_model(i);

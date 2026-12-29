@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, channel};
 
 type Adegan = (&'static str, fn(&mut App));
-const ADEGAN: [Adegan; 17] = [
+const ADEGAN: [Adegan; 25] = [
     ("1-mulai", |_| {}),
     ("2-3d", |a| a.buka(crate::awal::baca_latihan(Jalur::Nol).unwrap())),
     ("3-penampang", |a| {
@@ -66,6 +66,51 @@ const ADEGAN: [Adegan; 17] = [
         a.ke_tab(Tab::TigaD);
         a.minta(crate::simpanan::Lalu::Baru, &Default::default());
     }),
+    ("18-domain-3d", |a| {
+        a.meja.tanya = None;
+        a.buka(crate::awal::baca_latihan(Jalur::Nol).unwrap());
+        let k = a.kerja.as_mut().unwrap();
+        k.pilih = "dom";
+        let l = k.kolom_kode();
+        let (d, b, p) = (k.proyek.data.clone(), k.bor.clone(), k.model.isian.peta.clone());
+        let i = k.model.isian.kolom.unwrap();
+        k.ubah_gm(false, |g| g.dari_kolom(&d, &b, &l[i], &p, 0.0));
+        a.arah([-1.0, 1.0, 0.35]);
+    }),
+    ("19-domain-penampang", |a| {
+        a.ke_tab(Tab::Penampang);
+        a.kerja.as_mut().unwrap().setel_arah(90.0, 225.0);
+    }),
+    ("20-domain-denah", |a| a.ke_tab(Tab::Denah)),
+    ("21-ore-long-section", |a| {
+        let k = a.kerja.as_mut().unwrap();
+        k.pilih = "og";
+        k.hitung_ore();
+        a.ke_tab(Tab::Long);
+    }),
+    ("22-ore-shoot", |a| {
+        let k = a.kerja.as_mut().unwrap();
+        let (s, r) = dh_core::oregeo::usul_sumbu(&k.model.ore.as_ref().unwrap().0).unwrap();
+        k.tambah_sumbu(s, true, Some(r));
+    }),
+    ("23-ore-3d", |a| {
+        a.ke_tab(Tab::TigaD);
+        a.kerja.as_mut().unwrap().model.tampil_solid = false;
+        a.arah([-1.0, 1.0, 0.35]);
+        a.kerja.as_mut().unwrap().tampil_bor = false;
+        a.semua();
+    }),
+    ("24-grade-shell", |a| {
+        let k = a.kerja.as_mut().unwrap();
+        k.model.og["show3d"] = false.into();
+        k.hitung_shell(&Default::default());
+    }),
+    ("25-semua-split", |a| {
+        let k = a.kerja.as_mut().unwrap();
+        (k.model.tampil_solid, k.tampil_bor) = (true, true);
+        k.versi_muka += 1;
+        a.ke_tab(Tab::Split);
+    }),
 ];
 fn contoh(n: &str) -> Vec<PathBuf> {
     vec![PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/tutorial-gcex/data")).join(n)]
@@ -95,7 +140,7 @@ impl Potret {
             }
             return;
         }
-        if self.bingkai > 0 && a.ket_sibuk().is_some() {
+        if self.bingkai > 0 && (a.ket_sibuk().is_some() || a.kerja.as_ref().is_some_and(crate::Kerja::model_sibuk)) {
             return;
         }
         self.bingkai += 1;

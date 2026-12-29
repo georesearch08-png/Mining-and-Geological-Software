@@ -377,3 +377,145 @@ fn skala_dan_kompas_bisa_digeser() {
     }
     assert_eq!(m.a.kerja.as_ref().unwrap().g.kam, kamera);
 }
+
+impl Meja {
+    fn tunggu_model(&mut self) {
+        let t = Instant::now();
+        while self.a.kerja.as_ref().unwrap().model_sibuk() {
+            assert!(t.elapsed() < Duration::from_secs(120), "hitungan tidak selesai");
+            std::thread::sleep(Duration::from_millis(20));
+            self.lukis(vec![]);
+        }
+    }
+    fn simpan_buka(&mut self, n: &str) -> Meja {
+        let f = std::env::temp_dir().join(format!("dhui_{}_{n}.prj", std::process::id()));
+        self.a.simpan_ke(f.clone(), &self.ctx.clone());
+        self.tunggu_baca();
+        let mut m = Meja::baru();
+        m.a.minta(crate::simpanan::Lalu::Buka(f.clone()), &m.ctx.clone());
+        m.tunggu_baca();
+        m.tunggu_model();
+        std::fs::remove_file(f).unwrap();
+        m
+    }
+}
+
+/// Domain dari kode geologi, solidnya, garis di penampang, ekspor, urung, simpan, dan buka lagi.
+#[test]
+fn domain_sampai_solid() {
+    let mut m = Meja::latihan();
+    m.ukuran.y = 1500.0;
+    m.klik("Domain Estimasi");
+    m.klik("Buat domain dari kode");
+    m.tunggu_model();
+    m.lukis(vec![]);
+    let k = m.a.kerja.as_mut().unwrap();
+    let (n, volume): (usize, f64) = k.model.jadi().fold((0, 0.0), |a, s| (a.0 + 1, a.1 + s.1.r.volume));
+    assert!(n > 0 && volume > 1000.0, "{n} solid: {:?}", k.model.solid.values().map(|s| s.1.as_ref().err()).collect::<Vec<_>>());
+    let segitiga: usize = k.model.jadi().map(|s| s.1.m.t.len()).sum();
+    assert_eq!(k.isi_muka().1.len(), segitiga * 3);
+    k.tab = Tab::Denah;
+    assert!(k.garis_muka(&k.slab()).len() > 4 * n);
+    // berkas ekspor memuat solid yang sama
+    let obj = k.berkas_solid("obj");
+    let baca = dh_core::mesh::baca(&obj.iter().map(|f| (f.0.clone(), f.1.clone().into_bytes())).collect::<Vec<_>>(), true).unwrap().0;
+    let v: f64 = baca.iter().map(|m| dh_core::solid::volume(m).abs()).sum();
+    assert_eq!(baca.len(), n);
+    assert!((v - volume).abs() < 0.01 * volume, "{v} {volume}");
+    assert_eq!((k.berkas_solid("dxf").len(), k.berkas_solid("str").len()), (n, 2 * n));
+
+    let id = k.model.gm.aktif.clone().unwrap();
+    m.klik("String kontrol HW dan FW");
+    m.klik("Semua penampang");
+    assert!(m.a.kerja.as_ref().unwrap().model.gm.untai.iter().any(|s| s.dom == id));
+    m.tunggu_model();
+    let n = m.simpan_buka("domain");
+    let [x, y] = [&m, &n].map(|m| m.a.kerja.as_ref().unwrap());
+    assert_eq!(x.proyek.work["gm"], y.proyek.work["gm"]);
+    let v = |k: &crate::Kerja| k.model.jadi().map(|s| s.1.r.volume).sum::<f64>();
+    assert!((v(x) - v(y)).abs() < 1e-6, "{} {}", v(x), v(y));
+
+    m.klik("Urungkan");
+    assert!(m.a.kerja.as_ref().unwrap().model.gm.untai.is_empty());
+    m.klik("Urungkan");
+    m.tunggu_model();
+    let k = m.a.kerja.as_ref().unwrap();
+    assert!(k.model.gm.dom.is_empty() && k.model.solid.is_empty());
+}
+
+/// Wireframe menjadi domain berbatas persis; hilangnya wireframe dilaporkan.
+#[test]
+fn domain_dari_wireframe() {
+    let mut m = Meja::excel("Lanjutkan dari Surpac / Leapfrog");
+    m.a.impor_wireframe(vec![data("mini_wf.obj")], &m.ctx.clone());
+    m.tunggu_baca();
+    m.klik("Jadikan domain");
+    m.tunggu_model();
+    let k = m.a.kerja.as_ref().unwrap();
+    let w = dh_core::solid::volume(&k.muka[0].muka.m).abs();
+    assert_eq!(k.model.jadi().map(|s| s.1.r.volume).collect::<Vec<_>>(), [w]);
+    assert_eq!(k.pilih, "dom");
+    m.a.kerja.as_mut().unwrap().hapus_model(0);
+    m.tunggu_model();
+    assert!(m.a.kerja.as_ref().unwrap().model.jadi().next().is_none());
+    assert!(m.ada("Wireframe mini_wf tidak ada lagi di proyek."));
+}
+
+/// Intercept, long section, sumbu shoot yang digambar dan diusulkan, grade shell, simpan dan buka lagi.
+#[test]
+fn ore_geometry_di_jendela() {
+    let mut m = Meja::latihan();
+    m.ukuran.y = 1500.0;
+    m.klik("Ore Geometry");
+    m.klik("Hitung intercept");
+    m.tunggu_model();
+    m.lukis(vec![]);
+    let k = m.a.kerja.as_ref().unwrap();
+    assert_eq!(k.tab, Tab::Long);
+    let (h, l) = k.model.ore.clone().unwrap();
+    assert_eq!((h.a.cut, crate::pemodelan::num(&k.model.og["cut"], 0.0)), (1.0, 1.0));
+    assert!(h.kena() > 5 && l.is_some() && k.model.gt.is_some());
+    assert!(!k.model.isi_gt().is_empty());
+    m.klik("Usulkan otomatis");
+    m.klik("Gambar sumbu");
+    let c = m.a.layar.center();
+    m.klik_di(c + egui::vec2(-60.0, -40.0));
+    m.klik_di(c + egui::vec2(60.0, 40.0));
+    let s = m.a.kerja.as_ref().unwrap().model.shoot();
+    assert_eq!(s.iter().map(|s| s.nama.as_str()).collect::<Vec<_>>(), ["Usulan otomatis", "Shoot 1"]);
+    assert!(s[1].s.plunge > 1.0);
+    // kelas dan warna: gambar sebesar grid yang diperhalus, dan tidak semuanya kosong
+    let g = crate::longsec::gambar_gt(l.as_ref().unwrap(), &[0.5, 1.0]);
+    assert!(g.pixels().iter().any(|c| c.a() == 255) && g.pixels().iter().any(|c| c.a() == 0));
+
+    m.klik("Grade shell");
+    let ctx = m.ctx.clone();
+    let k = m.a.kerja.as_mut().unwrap();
+    k.model.og["gs"]["cuts"] = "1".into();
+    k.model.og["gs"]["res"] = 8.into();
+    k.hitung_shell(&ctx);
+    m.tunggu_model();
+    let k = m.a.kerja.as_mut().unwrap();
+    assert!(k.model.galat_shell.is_none() && k.model.shell.len() == 1 && k.model.shell[0].0.volume > 0.0, "{:?}", k.model.galat_shell);
+    assert_eq!(k.berkas_shell("dxf").len(), 1);
+    k.og_berganti(false);
+    let n = m.simpan_buka("ore");
+    let [x, y] = [&m, &n].map(|m| m.a.kerja.as_ref().unwrap());
+    assert_eq!((&x.proyek.work["og"], x.model.shoot().len()), (&y.proyek.work["og"], y.model.shoot().len()));
+}
+
+#[test]
+fn flag_csv_salah_tidak_mengubah_domain() {
+    let mut m = Meja::latihan();
+    let f = std::env::temp_dir().join(format!("dhui_{}_flag.csv", std::process::id()));
+    std::fs::write(&f, "a,b\n1,2\n").unwrap();
+    m.a.impor_flag(&f);
+    assert!(m.a.meja.galat.as_ref().unwrap().contains("HoleID"));
+    m.klik("Tutup pesan");
+    let id = m.a.kerja.as_ref().unwrap().bor.lubang[0].id.clone();
+    std::fs::write(&f, format!("Hole,From,To,Domain\n{id},1,3,QV_1\n")).unwrap();
+    m.a.impor_flag(&f);
+    let g = &m.a.kerja.as_ref().unwrap().model.gm;
+    assert_eq!((g.dom.len(), g.dom[0].nama.as_str(), g.flag[&id].len()), (1, "QV_1", 1));
+    std::fs::remove_file(f).unwrap();
+}

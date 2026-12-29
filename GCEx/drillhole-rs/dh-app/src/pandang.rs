@@ -3,6 +3,7 @@ use crate::kamera::{Kamera, P3, Pandang2, Proyeksi};
 use crate::render3d::{Gambar, Ruas, Titik};
 use crate::{App, Kerja, Tab, tema};
 use dh_core::bor::Bor;
+use dh_core::mesh::Mesh;
 use dh_core::blok::irisan;
 use dh_core::sayatan::{Bidang, Slab};
 use dh_core::spasial::{iris, terang};
@@ -61,11 +62,11 @@ fn nomor_baru() -> u64 {
     static N: AtomicU64 = AtomicU64::new(1);
     N.fetch_add(1, Ordering::Relaxed)
 }
-fn langkah(kasar: f64) -> f64 {
+pub fn langkah(kasar: f64) -> f64 {
     let p = 10f64.powf(kasar.max(1e-6).log10().floor());
     [1.0, 2.0, 5.0].into_iter().map(|k| k * p).find(|v| *v >= kasar).unwrap_or(10.0 * p)
 }
-fn tanda(lo: f64, hi: f64, l: f64) -> impl Iterator<Item = f64> {
+pub fn tanda(lo: f64, hi: f64, l: f64) -> impl Iterator<Item = f64> {
     ((lo / l).ceil() as i64..=(hi / l).floor() as i64).take(200).map(move |k| k as f64 * l)
 }
 pub fn warna_kelas(i: usize) -> Color32 {
@@ -187,9 +188,12 @@ impl Kerja {
             if slab {
                 isi.extend(self.garis_muka(&s));
             }
+            let s = slab.then_some(&s);
             if self.tampil_bor {
-                isi.extend(susun_ruas(&self.bor, self.unsur, &self.kelas, slab.then_some(&s), self.lubang));
+                isi.extend(self.model.pita(&self.bor, s));
+                isi.extend(susun_ruas(&self.bor, self.unsur, &self.kelas, s, self.lubang));
             }
+            isi.extend(self.model.garis(s));
             self.g.versi_ruas[area] = nomor_baru();
             self.g.ruas[area] = Simpan { kunci: k, isi: Arc::new(isi) };
         }
@@ -207,26 +211,26 @@ impl Kerja {
     }
     /// Garis potong topografi dan wireframe dengan bidang tengah sayatan.
     pub fn garis_muka(&self, s: &Slab) -> Vec<Ruas> {
-        let tampak = self.muka.iter().filter(|t| t.muka.tampak);
-        tampak.flat_map(|t| {
-            let [r, g, b] = t.muka.warna;
-            iris(&t.muka.m, self.bor.offset, s).into_iter().map(move |[a, c]| Ruas { a: f3(a), b: f3(c), warna: [r, g, b, 255], tebal: 1.8 })
-        }).collect()
+        self.permukaan().into_iter().flat_map(|(m, [r, g, b], _)| iris(m, self.bor.offset, s).into_iter().map(move |[a, c]| Ruas { a: f3(a), b: f3(c), warna: [r, g, b, 255], tebal: 1.8 })).collect()
     }
-    /// Segitiga topografi dan wireframe untuk 3D.
+    /// Semua permukaan yang tampak: topografi, pit, wireframe, solid domain, grade shell.
+    fn permukaan(&self) -> Vec<(&Mesh, [u8; 3], f64)> {
+        self.muka.iter().filter(|t| t.muka.tampak).map(|t| (&*t.muka.m, t.muka.warna, t.muka.op)).chain(self.model.muka()).collect()
+    }
+    /// Segitiga semua permukaan untuk 3D.
     pub fn isi_muka(&mut self) -> (u64, Arc<Vec<Titik>>) {
         if self.g.muka.0 != self.versi_muka {
             let o = self.bor.offset;
-            let isi = self.muka.iter().filter(|t| t.muka.tampak).flat_map(|t| {
-                let m = &t.muka;
-                m.m.t.iter().zip(terang(&m.m)).flat_map(move |(s, k)| {
-                    let w = m.warna.map(|c| (c as f64 * k) as u8);
+            let mut isi: Vec<Titik> = self.permukaan().into_iter().flat_map(|(m, warna, op)| {
+                m.t.iter().zip(terang(m)).flat_map(move |(s, k)| {
+                    let w = warna.map(|c| (c as f64 * k) as u8);
                     s.map(|i| {
-                        let p = m.m.v[i as usize];
-                        Titik { pos: f3([p[0] - o[0], p[1] - o[1], p[2]]), warna: [w[0], w[1], w[2], (m.op * 255.0) as u8] }
+                        let p = m.v[i as usize];
+                        Titik { pos: f3([p[0] - o[0], p[1] - o[1], p[2]]), warna: [w[0], w[1], w[2], (op * 255.0) as u8] }
                     })
                 })
             }).collect();
+            isi.extend(self.model.isi_gt());
             self.g.muka = (self.versi_muka, nomor_baru(), Arc::new(isi));
         }
         (self.g.muka.1, self.g.muka.2.clone())
@@ -248,7 +252,7 @@ impl Kerja {
     }
 }
 
-fn kotak(ui: &egui::Ui, id: &str, di: Pos2, a: Align2, isi: impl FnOnce(&mut egui::Ui)) -> Rect {
+pub fn kotak(ui: &egui::Ui, id: &str, di: Pos2, a: Align2, isi: impl FnOnce(&mut egui::Ui)) -> Rect {
     egui::Area::new(egui::Id::unique(id)).fixed_pos(di).pivot(a).constrain(false).show(ui.ctx(), |ui| {
         egui::Frame::new().fill(tema::ATAS.gamma_multiply(0.94)).stroke(Stroke::new(1.0, tema::GARIS)).corner_radius(6).inner_margin(egui::Margin::symmetric(10, 7)).show(ui, isi);
     }).response.rect
@@ -270,7 +274,7 @@ fn tulis_bayang(ui: &mut egui::Ui, t: &str, f: FontId, w: Color32) {
     let (r, _) = ui.allocate_exact_size(g.size(), Sense::hover());
     bayang(ui.painter(), r.min, g);
 }
-fn bayang(p: &egui::Painter, di: Pos2, g: Arc<egui::Galley>) {
+pub fn bayang(p: &egui::Painter, di: Pos2, g: Arc<egui::Galley>) {
     for d in [vec2(-1.0, 0.0), vec2(1.0, 0.0), vec2(0.0, -1.0), vec2(0.0, 1.0)] {
         p.add(egui::epaint::TextShape::new(di + d, g.clone(), tema::DASAR).with_override_text_color(tema::DASAR));
     }
@@ -281,7 +285,7 @@ fn kecilkan(ui: &mut egui::Ui, t: &str, h: &str) -> bool {
     ui.add(egui::Button::new(t).small().fill(Color32::TRANSPARENT).stroke(Stroke::NONE)).on_hover_text(h).clicked()
 }
 /// Kepala kotak dengan tombol kecilkan; `false` = tinggal tombolnya.
-fn kepala(ui: &mut egui::Ui, judul: &str, buka: &mut bool) -> bool {
+pub fn kepala(ui: &mut egui::Ui, judul: &str, buka: &mut bool) -> bool {
     let tombol = |ui: &mut egui::Ui, t: &str, h: String| ui.add(egui::Button::new(t).small().fill(Color32::TRANSPARENT).stroke(Stroke::NONE)).on_hover_text(h).clicked();
     ui.spacing_mut().interact_size.y = 16.0;
     ui.horizontal(|ui| {
@@ -322,6 +326,9 @@ impl App {
         k.g.kursor = None;
         if k.tab == Tab::Log {
             return self.ui_strip(ui);
+        }
+        if k.tab == Tab::Long {
+            return self.ui_long(ui);
         }
         let tab = k.tab;
         let bilah = tab != Tab::TigaD || k.potong;
@@ -399,6 +406,13 @@ impl App {
         // Slicer: permukaan tampak sebagai garis potongnya
         let muka = if k.potong { Default::default() } else { k.isi_muka() };
         p.add(egui_wgpu::Callback::new_paint_callback(l, Gambar { area: 0, mvp: pr.mvp.as_mat4(), layar: l.size().into(), versi, ruas, segitiga, muka, padat, dua_d: false }));
+        if k.model.og_tampil && !k.potong {
+            for x in k.model.shoot() {
+                if let Some(q) = pr.titik(x.s.p[1]) {
+                    bayang(&p, q + vec2(6.0, -7.0), p.layout_no_wrap(format!("{} {}", x.nama, tunjam(&x.s)), FontId::proportional(11.5), tema::TX));
+                }
+            }
+        }
         let s = k.potong.then(|| k.slab());
         self.sentuh(ui, &r, s.as_ref(), |q| titik_layar(&pr, q));
     }
@@ -513,7 +527,13 @@ impl App {
         }
         let b = k.bor.clone();
         let (u, kelas) = (k.unsur, k.kelas.clone());
-        r.clone().on_hover_ui_at_pointer(|ui| keterangan(ui, &b, &h, u, &kelas));
+        let dom = k.model.gm.di(&b.lubang[h.lubang].id, h.dalam).map(|i| k.model.gm.dom[i].nama.clone());
+        r.clone().on_hover_ui_at_pointer(|ui| {
+            keterangan(ui, &b, &h, u, &kelas);
+            if let Some(d) = dom {
+                ui.label(format!("Domain: {d}"));
+            }
+        });
         true
     }
 
@@ -526,6 +546,7 @@ impl App {
                 return;
             }
             k.legenda_blok(ui);
+            k.legenda_model(ui);
             let Some(s) = &*st else { return drop(ui.label(tema::redup("Tidak ada data assay"))) };
             ui.spacing_mut().interact_size.y = 16.0;
             ui.spacing_mut().item_spacing.y = 4.0;
@@ -734,10 +755,14 @@ impl App {
     }
 }
 
+/// "35° → 120°"
+pub fn tunjam(s: &dh_core::oregeo::Sumbu) -> String {
+    format!("{}° → {:03}°", tema::angka(s.plunge, 0), s.trend.round() as i64 % 360)
+}
 fn titik_layar(p: &Proyeksi, q: P3) -> Option<Pos2> {
     p.titik(q)
 }
-fn gulir(ui: &egui::Ui, r: &egui::Response) -> Option<f64> {
+pub fn gulir(ui: &egui::Ui, r: &egui::Response) -> Option<f64> {
     if !r.hovered() {
         return None;
     }
@@ -754,7 +779,7 @@ fn baca_angka(s: &str) -> Option<f64> {
     let s = s.trim().replace('−', "-");
     if s.contains(',') { s.replace('.', "").replace(',', ".").parse().ok() } else { s.parse().ok() }
 }
-fn mata_angin(az: f64) -> &'static str {
+pub fn mata_angin(az: f64) -> &'static str {
     ["U", "TL", "T", "TG", "S", "BD", "B", "BL"][((az.rem_euclid(360.0) + 22.5) / 45.0) as usize % 8]
 }
 fn keterangan(ui: &mut egui::Ui, b: &Bor, h: &Kena, unsur: usize, kelas: &Kelas) {

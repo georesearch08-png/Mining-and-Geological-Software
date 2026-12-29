@@ -910,15 +910,3 @@ pub fn gabungan(l: &[(&Mesh, f64)], off: [f64; 2]) -> [f64; 3] {
     }
     [jumlah, tumpang, (jumlah - tumpang).max(0.0)]
 }
-
-/// Berkas OBJ satu mesh seperti `imFiles('obj')`.
-pub fn obj(nama: &str, m: &Mesh, ket: &str) -> String {
-    let mut o = format!("# {ket}\r\no {nama}\r\n");
-    for p in &m.v {
-        o += &format!("v {} {} {}\r\n", js::to_fixed(p[0], 3), js::to_fixed(p[1], 3), js::to_fixed(p[2], 3));
-    }
-    for t in &m.t {
-        o += &format!("f {} {} {}\r\n", t[0] + 1, t[1] + 1, t[2] + 1);
-    }
-    o
-}

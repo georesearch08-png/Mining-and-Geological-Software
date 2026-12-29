@@ -276,6 +276,33 @@ pub fn long(h: &Hasil, a: &AturanLs) -> Option<Long> {
     let z = Rbf { titik: &iso, nilai: &nilai, putar, pusat, asal, n, res, k: 20, alpha: 3.0, nugget: a.nugget, jepit: None }.penuh();
     Some(Long { b, p, asal, n, res, r, z: z.into_iter().map(|v| (v as f64).exp() - 1.0).map(|v| if v < 0.0 { 0.0 } else { v }).collect() })
 }
+/// `ogIdx`: nilai GT menjadi indeks kelas kontinu; batas kelas tepat di bilangan bulat.
+pub fn indeks_gt(v: f64, b: &[f64]) -> f64 {
+    if v <= b[0] {
+        return v / b[0];
+    }
+    match b.windows(2).position(|w| v <= w[1]) {
+        Some(i) => 1.0 + i as f64 + (v - b[i]) / (b[i + 1] - b[i]),
+        None => b.len() as f64 + ((v - b[b.len() - 1]) / b[b.len() - 1]).min(1.0),
+    }
+}
+/// Warna `OGCS` untuk pecahan 0 sampai 1.
+pub fn warna_gt(f: f64) -> [u8; 3] {
+    const W: [(f64, [u8; 3]); 7] = [(0.0, [0x2b, 0x3a, 0x8c]), (0.2, [0x2c, 0x7b, 0xb6]), (0.4, [0xab, 0xd9, 0xe9]), (0.55, [0xff, 0xff, 0xbf]), (0.75, [0xfd, 0xae, 0x61]), (0.9, [0xe8, 0x59, 0x0c]), (1.0, [0xb2, 0x18, 0x2b])];
+    let f = f.clamp(0.0, 1.0);
+    let i = W.windows(2).position(|w| f <= w[1].0).unwrap_or(5);
+    let t = (f - W[i].0) / (W[i + 1].0 - W[i].0);
+    [0, 1, 2].map(|k| (W[i].1[k] as f64 + (W[i + 1].1[k] as f64 - W[i].1[k] as f64) * t).round() as u8)
+}
+/// Angka positif dari teks "0,5; 1; 2" atau "0.5, 1, 2", dari kecil ke besar.
+pub fn daftar_angka(t: &str) -> Vec<f64> {
+    // koma desimal hanya bila pemisahnya titik koma; selain itu koma = pemisah seperti di HTML
+    let t = if t.contains(';') { t.replace(',', ".") } else { t.replace(',', " ") };
+    let mut o: Vec<f64> = t.split(|c: char| c == ';' || c.is_whitespace()).filter_map(|x| x.parse().ok()).filter(|v: &f64| v.is_finite() && *v > 0.0).collect();
+    o.sort_by(f64::total_cmp);
+    o.dedup();
+    o
+}
 /// `ogCls` tanpa kelas ketikan: batas kelas GT, paling banyak enam.
 pub fn kelas_gt(maks: f64) -> Vec<f64> {
     let b: Vec<f64> = [0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0, 200.0, 500.0, 1000.0].into_iter().filter(|v| *v < maks).collect();
@@ -475,6 +502,16 @@ pub fn shell(b: &Bor, a: &AturanShell) -> Result<(Vec<Shell>, f64), String> {
     }
     Ok((o, res))
 }
+/// `ogAxCsv`: sumbu shoot, `(nama, dip dan dip azimuth vein, sumbu)`.
+pub fn csv_sumbu(b: &Bor, l: &[(String, [f64; 2], Sumbu)]) -> String {
+    let f = js::to_fixed;
+    let mut o = vec!["No,X,Y,Z,Dip,Dip_Azimuth,Plunge,Trend,Pitch,Keterangan".to_string()];
+    for (i, (n, v, s)) in l.iter().enumerate() {
+        let c = [0, 1, 2].map(|k| (s.p[0][k] + s.p[1][k]) / 2.0 + if k < 2 { b.offset[k] } else { 0.0 });
+        o.push(format!("{},{},{},{},{},{},{},{},{},\"Ore Geometry: {}\"", i + 1, f(c[0], 2), f(c[1], 2), f(c[2], 2), f(v[0], 1), f(v[1], 1), f(s.plunge, 1), f(s.trend, 1), f(s.pitch, 1), n.replace('"', "'")));
+    }
+    "\u{feff}".to_string() + &o.join("\r\n")
+}
 /// `ogIcCsv`
 pub fn csv(b: &Bor, h: &Hasil) -> String {
     let f = js::to_fixed;
@@ -491,4 +528,16 @@ pub fn csv(b: &Bor, h: &Hasil) -> String {
         }));
     }
     "\u{feff}".to_string() + &o.join("\r\n")
+}
+
+#[cfg(test)]
+mod uji {
+    use super::*;
+    #[test]
+    fn kelas_dan_warna() {
+        assert_eq!((daftar_angka("0.5, 1, 2"), daftar_angka("2; 0,5; x; -1")), (vec![0.5, 1.0, 2.0], vec![0.5, 2.0]));
+        assert_eq!(kelas_gt(3.0), [0.5, 1.0, 2.0]);
+        assert_eq!([0.25, 0.5, 1.5, 4.0].map(|v| indeks_gt(v, &[0.5, 1.0, 2.0])), [0.5, 1.0, 2.5, 4.0]);
+        assert_eq!([warna_gt(0.0), warna_gt(0.1), warna_gt(1.0)], [[0x2b, 0x3a, 0x8c], [0x2c, 0x5b, 0xa1], [0xb2, 0x18, 0x2b]]);
+    }
 }
