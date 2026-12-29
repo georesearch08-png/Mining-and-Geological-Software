@@ -195,9 +195,12 @@ body:not(.rg-ring) #statsCard{display:none!important}
 :root.app-dh #cpBox{top:auto!important;bottom:22px;right:26px!important;width:72px}
 :root.app-dh #cpBox svg{width:72px;height:72px;overflow:visible}
 :root.app-dh #cpBox :is(.cpi,.cpt,.cpz,.cpzh,.cpL,.cpZt,.cpc){display:none}
-:root.app-dh #cpBox .cpo{fill:var(--rg-kp,var(--sf));stroke:var(--bd)}
+:root.app-dh #cpBox .cpo,:root.app-dh #cpBox:hover .cpo{fill:transparent;stroke:none}
+/* pemilik 29 Des 2026: skala dan kompas tanpa latar dan border, bisa digeser (ruang_dh.js) */
+:root.app-dh :is(#cpBox,.gxSkala){cursor:grab;pointer-events:auto;touch-action:none;user-select:none;background:transparent;border:0;box-shadow:none}
+:root.app-dh :is(#cpBox,.gxSkala).geser{cursor:grabbing}
 :root.app-dh #cpBox .cpn{fill:#e0483c;stroke:none}:root.app-dh #cpBox .cps{fill:#c9ccd3;stroke:none}
-:root.app-dh #cpBox .cpN{font:650 17px var(--ui-font);fill:var(--tx);text-anchor:middle}
+:root.app-dh #cpBox .cpN{font:650 17px var(--ui-font);fill:var(--tx);text-anchor:middle;paint-order:stroke;stroke:var(--sf);stroke-width:3px}
 :root.app-dh #cpTxt{display:none}
 #status>.hint,#status>#sbVE,#status>#rtime,#status>#rtime+span{display:none!important}
 :root.app-dh #status>span{border-right:0!important}

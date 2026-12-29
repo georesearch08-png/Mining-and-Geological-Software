@@ -15,9 +15,10 @@
   N14 Demo mengikuti jalan masuk: Lanjutkan tanpa langkah pembuatan solid, Mulai dari nol tanpa langkah wireframe impor.
   N15 Studio Estimasi terbuka di jalur Mulai dari nol; tahap Domain membuka Geomodeller.
   N16 logo dua baris GC-Ex / DRILL HOLE ULTIMATE seperti semula, tanpa ikon segitiga.
+  N17 skala dan kompas tanpa latar dan border, bisa digeser tanpa memutar gambar, tidak keluar area, klik dua kali kembali.
   N7 teks utama terbaca (kontras >= 4,5:1) dan tidak ada galat halaman.
 Pakai: python tools/uji/uji_native_dh.py"""
-import sys
+import json, sys
 sys.argv = ['x', 'app-dh']
 from pathlib import Path
 exec(open(Path(__file__).resolve().parent / 'uji_palet.py', encoding='utf-8').read().split('with sync_playwright() as pw:')[0])
@@ -84,6 +85,19 @@ with sync_playwright() as pw:
     cek(z[0] and str(z[1]).startswith('gm') and z[2] == 'dom' and z[3] and z[4] > 300 and not z2 and any('Uji_Nol' in q for q in z3), "N15 Studio di Mulai dari nol %s; domain baru %s" % (z, z3))
     z = pg.evaluate("(()=>{var w=document.querySelector('#top .gcxw'),a=w.querySelector('.gcx').getBoundingClientRect(),b=w.querySelector('.gcxm').getBoundingClientRect(),t=document.getElementById('top').getBoundingClientRect();return [getComputedStyle(w,'::before').content,b.top>=a.bottom-1,b.bottom<=t.bottom&&a.top>=t.top,w.textContent]})()")
     cek(z[0] in ('none', 'normal') and z[1] and z[2] and z[3].upper() == 'GC-EXDRILL HOLE ULTIMATE', "N16 logo %s" % z)
+    POS = "(s)=>{var r=document.querySelector(s).getBoundingClientRect(),p=document.getElementById('plotDiv').getBoundingClientRect();return [Math.round(r.left),Math.round(r.top),r.left>=p.left-1&&r.top>=p.top-1&&r.right<=p.right+1&&r.bottom<=p.bottom+1,r.width,r.height]}"
+    KAM = "JSON.stringify((e=>({x:+e.x.toFixed(3),y:+e.y.toFixed(3),z:+e.z.toFixed(3)}))(document.getElementById('plotDiv')._fullLayout.scene._scene.getCamera().eye))"; G = []
+    def geser(q, dx, dy):
+        r = pg.evaluate(POS, q); x = r[0] + r[3] / 2; y = r[1] + r[4] / 2
+        pg.mouse.move(x, y); pg.mouse.down(); pg.mouse.move(x + dx / 2, y + dy / 2); pg.mouse.move(x + dx, y + dy); pg.mouse.up(); pg.wait_for_timeout(500)
+    pg.evaluate(TAB, '3d'); pg.wait_for_timeout(1500); pg.evaluate("setCam(1.5,-1.5,1)"); pg.wait_for_timeout(1000); PL = pg.evaluate("[].map.call(document.querySelectorAll('#cpBox,#cpBox .cpo,#plotDiv>.gxSkala'),e=>{var c=getComputedStyle(e);return e.tagName=='circle'?c.fill+c.stroke:c.backgroundColor+c.borderTopWidth+c.boxShadow})")
+    for q in ('#cpBox', '#plotDiv>.gxSkala'):
+        k0 = pg.evaluate(KAM); a = pg.evaluate(POS, q); s = -1 if q == '#cpBox' else 1; geser(q, s * 200, -150); c = pg.evaluate(POS, q); pg.evaluate("SKL.upd(document.getElementById('plotDiv'))"); c2 = pg.evaluate(POS, q)
+        if q == '#cpBox': pg.screenshot(path='/tmp/uji_geser_1.png')
+        geser(q, -3000, -3000); d = pg.evaluate(POS, q); k1 = pg.evaluate(KAM); pg.mouse.dblclick(d[0] + d[3] / 2, d[1] + d[4] / 2); pg.wait_for_timeout(500); e = pg.evaluate(POS, q)
+        G.append([abs(c[0] - a[0] - s * 200) <= 1 and abs(c[1] - a[1] + 150) <= 1, c2[:2] == c[:2], d[2], e[:2] == a[:2], k0 == k1 == pg.evaluate(KAM)])
+    pg.click('#cpBox svg'); pg.wait_for_timeout(900); ut = json.loads(pg.evaluate(KAM))
+    cek(PL == ['rgba(0, 0, 0, 0)0pxnone', 'rgba(0, 0, 0, 0)0pxnone', 'rgba(0, 0, 0, 0)none'] and all(all(x) for x in G) and abs(ut['x']) < 0.02 and ut['y'] < -1 and ut['z'] > 0, "N17 [bergeser, tetap saat digambar ulang, di dalam area, kembali, gambar diam] kompas, skala: %s; gaya %s; klik -> Utara %s" % (G, PL, ut))
     KT = """(()=>{var o=[];document.querySelectorAll('#top button,#bmTb button,#vTab button,#lapis button,#ptree .ptl,#side label,#side button,#status span').forEach(function(e){if(!e.offsetWidth||e.disabled||!e.textContent.trim())return;
       var c=getComputedStyle(e),bg='';for(var p=e;p;p=p.parentElement){var g=getComputedStyle(p).backgroundColor,m=g.match(/[\\d.]+/g);if(m&&(m.length<4||+m[3]>=0.9)){bg=g;break;}}o.push([e.textContent.trim().slice(0,30),c.color,bg]);});return o;})()"""
     K = [(t, round(kontras(rgb(a), rgb(g)), 2)) for t, a, g in pg.evaluate(KT) if rgb(a) and rgb(g)]
