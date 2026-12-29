@@ -34,6 +34,7 @@ pub mod sayatan;
 pub mod setelan;
 pub mod spasial;
 pub mod strdb;
+pub mod subblok;
 pub mod sumber;
 pub mod tin;
 pub mod tonase;

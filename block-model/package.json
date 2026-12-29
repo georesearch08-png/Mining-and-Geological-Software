@@ -1,7 +1,7 @@
 {
   "name": "gcex-blockmodel-ha",
   "productName": "GC-Ex HA",
-  "version": "0.24.128",
+  "version": "0.24.129",
   "description": "GC-Ex Grade Control Excellence - aplikasi desktop (Block Model)",
   "main": "electron/main.js",
   "author": "Habil Abdillah",

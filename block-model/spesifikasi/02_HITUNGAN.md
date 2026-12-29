@@ -116,7 +116,7 @@ proporsi 0. Urutannya wajib sama karena jumlah blok terbuang per alasan ditampil
 - Berkas `.dtm` / 3DFACE dipakai apa adanya. **Untuk hasil setara Surpac pakai `.dtm` yang sama dengan Surpac** lewat Data Referensi (03 bagian 8).
 - Dari string: dirapatkan tiap 2 m, titik < 1 mm disatukan, Delaunay, segitiga dengan sisi > 8 × median dibuang (untuk string hanya dari tepi luar).
 - Titik sebaran tanpa segitiga: IDW `1/d²`, sel 10 m, radius 1–3 sel, minimum 3 titik.
-- Cache permukaan 0,5 m: kelemahan 4b di 03.
+- Ukuran sub-blok minimum: isian pemakai, lalu header `.mdl`, lalu blok terkecil di berkas, lalu blok terkecil yang dimuat (03 bagian 4a).
 
 ## 8. Model berotasi
 - Bearing = azimut sumbu X blok, searah jarum jam dari utara; **90 = tidak diputar**. Anggapan ini belum dibuktikan (uji B).

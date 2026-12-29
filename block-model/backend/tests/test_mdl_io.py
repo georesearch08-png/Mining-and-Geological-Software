@@ -259,3 +259,12 @@ def test_bench_summary_blok_induk_dibagi_per_irisan(cache_env):
         assert got[k]["vol"] == pytest.approx(v, rel=1e-12)
         assert got[k]["n"] == nh[k]
     assert r["total"]["n"] == z.size and r["total"]["vol"] == pytest.approx(vol.sum(), rel=1e-12)
+    # P08 4a: ukuran dari aplikasi (header .mdl / isian pemakai) didahulukan; blok 10 m dibagi empat irisan 2,5 m
+    halus = {int(round(q["bot"] / 2.5)): q["vol"] for q in M.bench_summary(f, 2.5, 0, ["au"], sub_min=[mn, mn, 2.5])["rows"]}
+    harap = {}
+    for i in range(z.size):
+        nz = int(round(sz[i] / 2.5))
+        for q in range(nz):
+            k = int(np.ceil((z[i] - sz[i] / 2 + (q + .5) * 2.5) / 2.5 - 1e-9) - 1)
+            harap[k] = harap.get(k, 0.0) + vol[i] / nz
+    assert halus == pytest.approx(harap, rel=1e-12)

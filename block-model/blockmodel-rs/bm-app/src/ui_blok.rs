@@ -7,6 +7,7 @@ use bm_core::elemen;
 use bm_core::js;
 use bm_core::model::Model;
 use bm_core::pilih::{Atur, hex, rgb};
+use bm_core::subblok::{AsalSub, SubMin};
 pub use bm_core::ukur::id;
 use eframe::egui;
 use serde_json::json;
@@ -127,6 +128,7 @@ impl App {
         egui::CollapsingHeader::new(tr("Warna & kelas")).default_open(true).show(ui, |ui| ubah |= self.ui_kelas(ui, &m));
         egui::CollapsingHeader::new(tr("Filter & SG")).default_open(true).show(ui, |ui| {
             ubah |= self.ui_filter(ui, &m);
+            ubah |= self.ui_sub_blok(ui, &m);
             self.ui_batas_blok(ui);
         });
         egui::CollapsingHeader::new(tr("Statistik")).default_open(true).show(ui, |ui| ubah |= self.ui_statistik(ui, &m));
@@ -299,6 +301,39 @@ impl App {
                     }
                 }
             }
+        }
+        ubah
+    }
+
+    /// Ukuran sub-blok minimum untuk Reporting dan ringkasan per RL (`rpSubUi`)
+    fn ui_sub_blok(&mut self, ui: &mut egui::Ui, m: &Model) -> bool {
+        // model tanpa ukuran di berkasnya harus dipindai, jadi hasilnya disimpan per model
+        let k = egui::Id::unique(("sub_blok", self.v.kunci_model().0));
+        let oto = ui.data(|d| d.get_temp::<SubMin>(k)).unwrap_or_else(|| SubMin::otomatis(m));
+        ui.data_mut(|d| d.insert_temp(k, oto));
+        let u = &mut self.v.atur;
+        let mut i = u.sub_isian();
+        let mut ubah = false;
+        ui.label(tr("Sub-blok minimum (m)"));
+        ui.horizontal(|ui| {
+            for (k, n) in ["X", "Y", "Z"].iter().enumerate() {
+                ui.label(*n);
+                ubah |= crate::ui_dig::angka_boleh(ui, ("sub_blok", k), &mut i[k], &js::angka(oto.oto[k]), 44.0);
+            }
+        });
+        let s = oto.dengan_isian(u);
+        ui.label(egui::RichText::new(tr(format!("Dipakai Reporting dan ringkasan per RL: {}. Kosongkan untuk otomatis.", s.teks()))).small().color(tema::redup()));
+        if let Some(t) = s.awas() {
+            ui.colored_label(tema::awas(), tr(t));
+        }
+        if let Some(b) = s.berkas.filter(|_| s.asal != AsalSub::Isi)
+            && ui.button(tr("Pakai blok terkecil di berkas")).clicked()
+        {
+            i = b.map(Some);
+            ubah = true;
+        }
+        if ubah {
+            u.setel_sub_isian(i);
         }
         ubah
     }

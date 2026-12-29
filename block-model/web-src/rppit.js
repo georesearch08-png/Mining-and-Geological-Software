@@ -113,7 +113,7 @@
     try { rpRun(); } finally { o.surf = s0; o.atts = a0; o.show = sh0; RP.ovr = null; RP.sec = sec0; }
     var R = RP.res;
     if (!R) throw new Error('Perhitungan tidak menghasilkan apa pun.');
-    return { lab: lab, res: JSON.parse(JSON.stringify({ rows: R.rows, cuts: R.cuts, atts: R.atts, unit: R.unit, nb: R.nb, nOut: R.nOut, lab: R.lab, grp: R.grp, bh: R.bh, br: R.br || 0, frac: R.frac || '', sg: R.sg, bm: R.bm })) };
+    return { lab: lab, res: JSON.parse(JSON.stringify({ rows: R.rows, cuts: R.cuts, atts: R.atts, unit: R.unit, nb: R.nb, nOut: R.nOut, lab: R.lab, grp: R.grp, bh: R.bh, br: R.br || 0, frac: R.frac || '', cara: R.sub ? RP.api.cara(R) : '', sg: R.sg, bm: R.bm })) };
   }
 
   RPX.run = function () {
@@ -190,6 +190,7 @@
     var L = ['# Reporting ' + (X.mode === 'pit' ? 'per desain pit (topografi sama: ' + X.topo + ')' : 'progres topo-ke-topo (' + X.atas + ' → ' + X.bawah + ')'),
              '# Block model: ' + X.rows[0].res.bm, '# Cut-off: >= ' + X.rows[0].res.cuts[ci], '# Batasan lain: ' + (X.rows[0].res.lab || '-') + ' · ' + (X.rows[0].res.sg || ''),
              '# Tanggal: ' + X.date];
+    if (X.rows[0].res.cara) L.splice(4, 0, '# ' + X.rows[0].res.cara);
     L.push(['TARGET', 'BLOK', 'VOLUME_M3', 'TONASE_T'].concat(at.map(function (a) { return a + '_' + (un[a] || 'g/t').replace('/', '_'); }), at.map(function (a) { return 'LOGAM_' + a + '_' + metU(un[a]).toUpperCase(); })).join(','));
     X.rows.forEach(function (r) {
       var T = rowTot(r, ci);
@@ -268,7 +269,7 @@
     if (X) {
       var R0 = X.rows[0].res;
       h += '<h4 style="margin-top:10px">Hasil</h4><div class="box gmstate rpsum"><small>' + E(X.mode === 'pit' ? 'Topografi: ' + X.topo : 'Atas: ' + X.atas + ' · bawah: ' + X.bawah) +
-        '<br>' + E([R0.lab, R0.sg, R0.frac].filter(Boolean).join(' · ')) + '<br>' + E(X.date) + '</small></div>';
+        '<br>' + E([R0.lab, R0.sg, R0.frac, R0.cara].filter(Boolean).join(' · ')) + '<br>' + E(X.date) + '</small></div>';
       if (R0.cuts.length > 1) h += '<div class="g2 f"><label style="align-self:center">Cut-off ' + E(R0.gr || '') + '</label>' + sel(R0.cuts.map(function (c, i) { return [i, '≥ ' + c]; }), RPX.ci || 0, "RPX.set('ci',+this.value)") + '</div>';
       h += tabel() + grupTabel();
       h += '<div class="g2 f" style="margin-top:8px"><button class=btn-pri onclick="RPX.csv()">&#8681; Export CSV</button><button onclick="RP.sec=\'2\';rpPanel()">Laporan rinci terakhir</button></div>';

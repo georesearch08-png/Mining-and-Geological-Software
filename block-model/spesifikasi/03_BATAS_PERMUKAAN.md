@@ -49,6 +49,10 @@ Bila tidak, aturan di aplikasi harus mengikuti angka Surpac, bukan sebaliknya.
 
 ## 4. Kelemahan versi asli yang wajib diperbaiki
 
+**Status: 4a sampai 4d diperbaiki di installer 0.24.129 dan native 0.13.0 (P08).** Tiap butir punya kasus uji di
+`uji_emas/permukaan/jawaban_p08.json` (dihitung `buat_p08.py` tanpa kode GC-Ex) yang gagal di 0.24.128 / 0.12.0 dan lulus sesudahnya.
+Yang masih terbuka: header `.mdl` asli Surpac belum diperiksa (05 butir A10).
+
 ### 4a. Ukuran minimum diambil dari blok yang kebetulan termuat — **terbukti salah (S4)**
 `rpSubMin` mencari blok terkecil di antara blok yang **dimuat**. Bila yang termuat hanya blok induk (model terfilter area / RL, atau daerah
 seragam), ukuran induk dianggap ukuran minimum, sehingga induk tidak dipecah dan M1 berubah menjadi M2.
@@ -62,6 +66,8 @@ Aturan baru, menurut urutan:
 
 Butir 2 berlaku pada berkas buatan GC-Ex. Pada `.mdl` asli Surpac belum diperiksa: bila butir 2 lebih kecil dari butir 3, tampilkan keduanya
 dan minta pemakai memilih, jangan diam-diam memakai salah satu.
+Yang dikerjakan: header dipakai lebih dulu (S4 menuntutnya), kedua ukuran ditampilkan di panel Block Model dan di hasil laporan, dengan tombol
+*Pakai blok terkecil di berkas*.
 Nilai yang dipakai disimpan di proyek dan dicetak di laporan.
 
 ### 4b. Nilai permukaan disimpan per 0,5 m
@@ -71,6 +77,8 @@ sub-blok ≥ 0,5 m. Pada sub-blok di bawah 0,5 m, ketinggiannya bisa meleset. Pe
 ### 4c. Filter area saat membaca `.mdl` memakai pusat blok induk
 Induk 48 m yang pusatnya sedikit di luar area hilang utuh, padahal sebagian sub-bloknya di dalam. Perbaikan: pertahankan induk bila **kotaknya**
 menyentuh area; pemotongan tepat dilakukan di laporan.
+Blok induk = blok yang lebih besar dari ukuran minimum menurut header; blok berukuran minimum tetap dinilai dari pusatnya. Akibatnya jumlah blok
+yang dimuat dengan filter area sedikit bertambah di tepi area.
 
 ### 4d. Blok sangat besar
 Bila satu blok akan menjadi lebih dari 65.536 sub-blok, jumlah pecahannya dibagi dua per sumbu. Hasilnya bukan lagi M1. Perbaikan: hitung per kolom
@@ -100,7 +108,8 @@ Atribut proporsi di dalam model (mis. `sb_frac` dari Drill Hole, terhadap **soli
 
     python uji_emas/permukaan/uji_permukaan_app.py app/index.html --ketat
 
-Tanpa `--ketat` S4 hanya diberi tanda BEDA. Dengan `--ketat` S4 wajib lulus. Versi 0.24.128 **gagal** dengan `--ketat`; versi sesudah P08 harus lulus.
+Tanpa `--ketat` S4 hanya diberi tanda BEDA. Dengan `--ketat` S4 wajib lulus. Versi 0.24.128 **gagal** dengan `--ketat`; sejak 0.24.129 lulus
+(ikut dijalankan `tools/uji/uji_regresi_bm.py`). Untuk native: `cargo test -p bm-core --test batas_permukaan` di `blockmodel-rs/`.
 Untuk membuat ulang kunci jawaban: `python uji_emas/permukaan/buat.py` (perlu numpy dan scipy, ±10 detik).
 
 ## 8. Khusus Block Model
@@ -108,8 +117,7 @@ Untuk membuat ulang kunci jawaban: `python uji_emas/permukaan/buat.py` (perlu nu
 - **DTM persis hanya lewat Data Referensi.** Menu Data Spasial (Topografi, Desain pit) menerima `.str`, `.dxf`, dan `.csv`; string dirangkai ulang
   menjadi segitiga, jadi permukaannya bisa berbeda dari DTM Surpac. Untuk hasil setara Surpac: impor `.dtm` di **Data Referensi**, lalu pasang
   di Reporting › *Batas DTM tambahan* (di bawah topografi, di atas desain). Uji S1 sampai S5 memakai jalan ini.
-- **Tiga salinan rumus:** `web-src/rpsub.js`, `backend/gcex_backend/laporan.py`, `blockmodel-rs/bm-core/src/reporting.rs` (`SubMin`). Kelemahan 4a, 4b, dan 4d
-  ada di ketiganya. Pengecualian: Ringkasan per RL native yang membaca langsung dari `.mdl` sudah memakai blok terkecil di berkas
-  (`ringkas.rs`). Uji permukaan untuk native belum ada; ditambahkan di P08.
+- **Tiga salinan rumus:** `web-src/rpsub.js`, `backend/gcex_backend/laporan.py`, `blockmodel-rs/bm-core/src/subblok.rs` (dipakai `reporting.rs` dan
+  `ringkas.rs`). Ketiganya diadu dengan jawaban yang sama (`jawaban_p08.json`); ubah ketiganya bersama-sama.
 - **Flitch dan as-mined tidak memakai aturan sub-blok ini.** Cara Surpac di sana menilai blok yang tersimpan apa adanya: utuh bila pusatnya di
   dalam. Pada model octree hasilnya bisa berbeda dari Reporting: 74.750 m³ dan 73.250 m³ untuk poligon dan RL yang sama (05 butir A6).

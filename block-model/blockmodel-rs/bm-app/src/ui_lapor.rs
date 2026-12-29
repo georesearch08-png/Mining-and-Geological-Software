@@ -10,6 +10,7 @@ use crate::{App, tema};
 use bm_core::reporting::{self as rp, Asal, Banding, Batas, Domain, Gaya, Hasil, Kelompok, Tabel};
 use bm_core::satuan::el_f;
 use bm_core::{js, topopit as tp, waktu};
+use bm_core::subblok::SubMin;
 use eframe::egui::{self, Align2, Color32, FontId, Rect, Sense, Stroke, pos2, vec2};
 
 pub const BATAS_BLOK: [(&str, &str); 3] = [("", "Semua blok"), ("bawah", "Di bawah topo × pit (sisa in-situ)"), ("pit", "Di antara topo & pit (yang akan ditambang)")];
@@ -18,6 +19,15 @@ const JINGGA: Color32 = Color32::from_rgb(0xe8, 0x59, 0x0c);
 
 fn awas(ui: &mut egui::Ui, t: impl Into<String>) {
     ui.add(egui::Label::new(egui::RichText::new(tr(t)).small().color(tema::awas())).wrap());
+}
+/// Ukuran sub-blok minimum yang dipakai hasil ini, dan peringatannya bila meragukan
+fn ui_sub(ui: &mut egui::Ui, s: Option<SubMin>, t: Option<String>) {
+    if let Some(t) = t {
+        catatan(ui, t);
+    }
+    if let Some(t) = s.and_then(|s| s.awas()) {
+        awas(ui, t);
+    }
 }
 fn judul(ui: &mut egui::Ui, t: &str) {
     ui.label(tema::judul_seksi(t));
@@ -526,6 +536,7 @@ impl App {
         self.ui_hasil_basi(ui, 0);
         ui.label(tema::tebal(format!("{} dari {} blok memenuhi constraint", js::ribuan(h.n[0]), js::ribuan(h.n[1]))));
         catatan(ui, format!("{} · {}", h.deskripsi(), waktu::tampil(jam)));
+        ui_sub(ui, h.sub, h.cara());
         catatan(ui, format!("Dikeluarkan: {}", h.dikeluarkan()));
         judul(ui, "Grade × tonase per cut-off");
         tabel(ui, "rep_t", &h.tabel_cutoff(), 1);
@@ -689,6 +700,7 @@ impl App {
         let Some(Jadi { h, .. }) = &self.lp.ringkas else { return };
         let h = h.clone();
         self.ui_hasil_basi(ui, 3);
+        ui_sub(ui, Some(h.sub), Some(h.sub.teks()));
         let batas: Vec<&str> = [(h.atur.pit, "di dalam desain pit"), (h.atur.topo, "di bawah topografi")].iter().filter(|x| x.0).map(|x| x.1).collect();
         if !batas.is_empty() {
             catatan(ui, format!("Batas: {} (titik tengah blok, cara Surpac) · {} blok diperiksa, {} masuk", batas.join(" + "), js::ribuan(h.n), js::ribuan(h.total.n)));

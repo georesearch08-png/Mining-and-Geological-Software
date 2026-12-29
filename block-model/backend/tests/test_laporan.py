@@ -259,3 +259,32 @@ def test_paritas_dengan_javascript():
                     assert qp["tw"] / qp["w"] == pytest.approx(qj["tw"] / qj["w"], rel=1e-9,
                                                                abs=1e-9), \
                         "%s/%s/%s: kadar %s" % (ks["nama"], rj["c"], g, at)
+
+
+EMAS = Path(__file__).resolve().parents[2] / "uji_emas" / "permukaan" / "jawaban_p08.json"
+
+
+@pytest.mark.parametrize("no", range(len(json.loads(EMAS.read_text(encoding="utf-8"))["kasus"])))
+def test_batas_permukaan_p08(no):
+    """P08 (4a, 4b, 4d) lawan jawaban yang dihitung tanpa kode GC-Ex; angkanya sama dengan yang diuji di JavaScript
+    (tools/uji/uji_regresi_bm.py) dan Rust (bm-core/tests/batas_permukaan.rs). Pemilihan ukuran dan filter impor ada di aplikasi."""
+    J = json.loads(EMAS.read_text(encoding="utf-8"))
+    k = J["kasus"][no]
+    h, L = k["harap"], k["lapor"]
+    B = J["blok"][k["model"]]
+    if k["lo"] is not None:
+        B = [b for b in B if b[2] + b[5] / 2 > k["lo"]]
+    kol = {n: [b[i] for b in B] for i, n in enumerate(("x", "y", "z", "sx", "sy", "sz"))}
+    o = {"gr": "au", "atts": ["au"], "cuts": [0], "sg": J["sg"], "grp": "bench" if L["bh"] else "none", "bh": L["bh"],
+         "z1": L.get("z1", ""), "poly": [L["poly"]] if L.get("poly") else None, "subMin": h["ukuran"]}
+    if L.get("topo"):
+        (x0, y0, _), (a, b, c) = J["asal"], L["topo"]
+        v = [[x0 + p, y0 + q, a + b * p + c * q] for p, q in ((-10, -10), (300, -10), (300, 300), (-10, 300))]
+        o["surf"] = {"atas": {"tin": {"v": sum(v, []), "t": [0, 1, 2, 0, 2, 3]}}}
+    G = laporan.run({"blocks": kol, "off": [x0, y0] if L.get("topo") else [0, 0], "num": {"au": [b[6] for b in B]}, "opsi": o})["rows"][0]["G"]
+    T = {q: sum(g[q] for g in G.values()) for q in "nvt"}
+    assert T["n"] == h["blok"]
+    assert (T["v"], T["t"]) == (pytest.approx(h["volume"], rel=1e-12), pytest.approx(h["ton"], rel=1e-12))
+    assert sum(g["s"]["au"]["tw"] for g in G.values()) / T["t"] == pytest.approx(h["au"], rel=1e-12)
+    if "bench" in h:
+        assert {q: g["v"] for q, g in G.items()} == pytest.approx(h["bench"], rel=1e-12)

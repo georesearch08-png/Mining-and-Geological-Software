@@ -9,10 +9,12 @@ use crate::poligon::P2;
 use crate::rujukan::{Muka, Rujukan};
 use crate::satuan::el_unit;
 use crate::spasial::{Garis, TopoZ, rapat};
+use crate::subblok::{self, BEBAS, SubMin, Syarat};
 use crate::tin::{tinz, tinz_tri};
 use indexmap::IndexMap;
 use regex::Regex;
 use std::collections::{BTreeMap, HashMap};
+use std::rc::Rc;
 use std::sync::{Arc, LazyLock, Mutex};
 
 /// Z permukaan di koordinat lokal; `None` = di luar jangkauannya.
@@ -297,27 +299,6 @@ fn di_poligon(c: &[(Vec<P2>, [f64; 4])], x: f64, y: f64) -> bool {
     })
 }
 
-// ---------- blok induk octree ----------
-/// `rpSubMin`: ukuran sub-blok terkecil per sumbu
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct SubMin(pub [f64; 3]);
-impl SubMin {
-    pub fn dari(m: &Model) -> SubMin {
-        SubMin([&m.sx, &m.sy, &m.sz].map(|s| s.iter().map(|&v| v as f64).filter(|v| *v > 0.0).fold(f64::INFINITY, f64::min)))
-    }
-    /// `rpSubN`: banyak sub-blok per sumbu, paling banyak 65.536 per blok
-    pub fn bagi(&self, s: [f64; 3]) -> [usize; 3] {
-        let mut n: [usize; 3] = std::array::from_fn(|k| {
-            let r = (s[k] / self.0[k] + 0.5).floor();
-            if r.is_finite() && r > 1.0 { r as usize } else { 1 }
-        });
-        while n[0] * n[1] * n[2] > 65536 {
-            n = n.map(|k| k.div_ceil(2));
-        }
-        n
-    }
-}
-
 // ---------- setelan ----------
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Batas {
@@ -535,12 +516,48 @@ pub struct Hasil {
     /// blok sebagian karena `sb_frac`, dan karena permukaan
     pub sebagian: [usize; 2],
     pub n_induk: usize,
+    /// ukuran sub-blok minimum yang dipakai; `None` = tidak ada batas yang bergantung letak
+    pub sub: Option<SubMin>,
+    /// blok di batas ditimbang proporsi permukaan (cara GC-Ex)
+    pub proporsi: bool,
     pub topeng: Vec<bool>,
     /// permukaan yang bukan DTM
     pub bukan_dtm: Vec<&'static str>,
 }
 pub type Ganti = (Option<Fz>, Option<Fz>);
 
+/// Nilai permukaan satu kolom XY [z bawah, z atas]; `None` = di luar jangkauan permukaannya
+type Kolom = Rc<[Option<[f64; 2]>]>;
+/// Cara satu permukaan membatasi pusat sub-blok
+#[derive(Clone, Copy)]
+enum Sisi {
+    /// tidak di atas topografi
+    Atas,
+    /// tidak di bawah desain pit
+    Bawah,
+    /// di atas DTM tambahan
+    DiAtas,
+    /// di bawah DTM tambahan
+    DiBawah,
+}
+impl Sisi {
+    fn buang(self, z: f64, r: [f64; 2]) -> bool {
+        match self {
+            Sisi::Atas => z > r[1],
+            Sisi::Bawah => z < r[0],
+            Sisi::DiAtas => z <= r[0],
+            Sisi::DiBawah => z >= r[1],
+        }
+    }
+    fn sempitkan(self, s: &mut Syarat, r: [f64; 2]) {
+        match self {
+            Sisi::Atas => s.hi = s.hi.min(r[1]),
+            Sisi::Bawah => s.lo = s.lo.max(r[0]),
+            Sisi::DiAtas => s.lo_ketat = s.lo_ketat.max(r[0]),
+            Sisi::DiBawah => s.hi_ketat = s.hi_ketat.min(r[1]),
+        }
+    }
+}
 enum Nasib {
     Buang(Alasan),
     Lolos(f64),
@@ -599,10 +616,40 @@ pub fn hitung(m: &Model, u: &AturBlok, o: &Atur, src: &Sumber, ganti: Option<&Ga
     let kat = (o.grup == Kelompok::Kategori).then(|| m.kat.get(&o.kat_attr)).flatten();
     let fr = m.num.get("sb_frac").filter(|_| o.frac);
 
-    let mut memo: HashMap<(i64, i64), (Option<f64>, Option<f64>)> = HashMap::new();
-    let mut memo_sx: Vec<HashMap<(i64, i64), Option<[f64; 2]>>> = vec![HashMap::new(); sx.len()];
-    let bulat = |v: f64| (v + 0.5).floor() as i64;
-    let mut nasib = |i: usize, [x, y, z]: P3, w: P2, s: P3| -> Nasib {
+    // Nilai permukaan satu kolom XY menurut urutan `sisi`; kuncinya koordinat pusat yang sebenarnya, tidak dibulatkan
+    let mut sisi: Vec<Sisi> = vec![];
+    if tz.is_some() {
+        sisi.push(Sisi::Atas);
+        sisi.extend(pz.as_ref().map(|_| Sisi::Bawah));
+    }
+    sisi.extend(sx.iter().map(|q| if q.1 { Sisi::DiAtas } else { Sisi::DiBawah }));
+    let mut memo: HashMap<[u64; 2], Kolom> = HashMap::new();
+    let mut kolom = |[x, y]: P2, w: P2| -> Kolom {
+        if memo.len() > 4_000_000 {
+            memo.clear();
+        }
+        memo.entry([x.to_bits(), y.to_bits()])
+            .or_insert_with(|| {
+                let polos = |f: &Option<Fz>| f.as_ref().map(|f| f(x, y).map(|z| [z, z]));
+                let a = polos(&tz);
+                let b = a.and_then(|_| polos(&pz));
+                a.into_iter().chain(b).chain(sx.iter().map(|q| q.0.z(w[0], w[1]))).collect()
+            })
+            .clone()
+    };
+    let saring = |i: usize| {
+        fa.is_none_or(|a| {
+            let v = a[i] as f64;
+            let gagal = match o.f_op {
+                Banding::Ge => v < fv,
+                Banding::Le => v > fv,
+                Banding::Eq => (v - fv).abs() > 1e-9,
+            };
+            v.is_finite() && !gagal
+        })
+    };
+    let berkadar = |i: usize| (g[i] as f64).is_finite() && g[i] as f64 > -90.0;
+    let mut nasib = |i: usize, [x, y, z]: P3, w: P2, s: P3, kolom: &mut dyn FnMut(P2, P2) -> Kolom| -> Nasib {
         use Nasib::*;
         if z < z0 || z > z1 {
             return Buang(Alasan::Elevasi);
@@ -612,16 +659,8 @@ pub fn hitung(m: &Model, u: &AturBlok, o: &Atur, src: &Sumber, ganti: Option<&Ga
         {
             return Buang(Alasan::Poligon);
         }
-        if let Some(a) = fa {
-            let v = a[i] as f64;
-            let gagal = match o.f_op {
-                Banding::Ge => v < fv,
-                Banding::Le => v > fv,
-                Banding::Eq => (v - fv).abs() > 1e-9,
-            };
-            if !v.is_finite() || gagal {
-                return Buang(Alasan::Saring);
-            }
+        if !saring(i) {
+            return Buang(Alasan::Saring);
         }
         let mut f = 1.0;
         if let Some(p) = &mut sf {
@@ -630,27 +669,11 @@ pub fn hitung(m: &Model, u: &AturBlok, o: &Atur, src: &Sumber, ganti: Option<&Ga
                 return Buang(if luar { Alasan::LuarDtm } else { Alasan::Permukaan });
             }
             f = b;
-        } else {
-            let k = (bulat(x * 2.0), bulat(y * 2.0));
-            if let Some(t) = &tz {
-                let c = *memo.entry(k).or_insert_with(|| (t(x, y), pz.as_ref().and_then(|p| p(x, y))));
-                match c.0 {
+        } else if !sisi.is_empty() {
+            for (s, r) in sisi.iter().zip(kolom([x, y], w).iter()) {
+                match r {
                     None => return Buang(Alasan::LuarDtm),
-                    Some(t) if z > t => return Buang(Alasan::Permukaan),
-                    _ => {}
-                }
-                if pz.is_some() {
-                    match c.1 {
-                        None => return Buang(Alasan::LuarDtm),
-                        Some(p) if z < p => return Buang(Alasan::Permukaan),
-                        _ => {}
-                    }
-                }
-            }
-            for ((q, atas), c) in sx.iter().zip(&mut memo_sx) {
-                match c.entry(k).or_insert_with(|| q.z(w[0], w[1])) {
-                    None => return Buang(Alasan::LuarDtm),
-                    Some(r) if (if *atas { z <= r[0] } else { z >= r[1] }) => return Buang(Alasan::Permukaan),
+                    Some(r) if s.buang(z, *r) => return Buang(Alasan::Permukaan),
                     _ => {}
                 }
             }
@@ -658,8 +681,7 @@ pub fn hitung(m: &Model, u: &AturBlok, o: &Atur, src: &Sumber, ganti: Option<&Ga
         if dalam.as_ref().is_some_and(|d| !d(i, x, y, z)) {
             return Buang(Alasan::Domain);
         }
-        let v = g[i] as f64;
-        if !v.is_finite() || v <= -90.0 { Buang(Alasan::KadarKosong) } else { Lolos(f) }
+        if berkadar(i) { Lolos(f) } else { Buang(Alasan::KadarKosong) }
     };
     // SG dan sb_frac, sama untuk semua sub-blok
     let milik = |i: usize| -> Result<(f64, f64), Alasan> {
@@ -670,13 +692,16 @@ pub fn hitung(m: &Model, u: &AturBlok, o: &Atur, src: &Sumber, ganti: Option<&Ga
         let f = fr.map_or(1.0, |a| Some(a[i] as f64).filter(|f| (0.0..=1.0).contains(f)).unwrap_or(1.0));
         if f <= 0.0 { Err(Alasan::Frac) } else { Ok((s, f)) }
     };
+    let bench = |z: f64| ((z - acuan) / tinggi + 1e-9).floor() as i64;
     let kunci = |i: usize, z: f64| match o.grup {
-        Kelompok::Bench => Grup::Bench(((z - acuan) / tinggi + 1e-9).floor() as i64),
+        Kelompok::Bench => Grup::Bench(bench(z)),
         Kelompok::Kategori => Grup::Kat(kat.filter(|c| c.kode[i] != KOSONG).map_or("(kosong)", |c| c.kamus[c.kode[i] as usize].as_str()).into()),
         Kelompok::Tanpa => Grup::Total,
     };
     let perlu = z0.is_finite() || z1.is_finite() || poli.is_some() || ada_batas || o.domain_membatasi(m) || o.grup == Kelompok::Bench;
-    let sub = perlu.then(|| SubMin::dari(m));
+    let sub = perlu.then(|| SubMin::dari(m, u));
+    let solid = matches!(o.domain, Domain::Solid(_));
+    let (per_xy, mut n_kolom) = (cincin.is_some() || !sisi.is_empty() || solid, 0);
     // bagian terlapor: (blok, grup, ton, proporsi, dihitung sebagai blok)
     let mut l: Vec<(u32, u32, f64, f64, bool)> = vec![];
     let mut grup: IndexMap<Grup, ()> = IndexMap::new();
@@ -686,34 +711,110 @@ pub fn hitung(m: &Model, u: &AturBlok, o: &Atur, src: &Sumber, ganti: Option<&Ga
         let b = [m.sx[i], m.sy[i], m.sz[i]].map(f64::from);
         let c = [m.x[i], m.y[i], m.z[i]];
         let vol = b[0] * b[1] * b[2];
-        let n = sub.map_or([1; 3], |s| s.bagi(b));
+        let mut n = sub.map_or([1; 3], |s| s.bagi(b));
+        n_induk += (n != [1; 3]) as usize;
+        if o.proporsi && ada_batas {
+            n = subblok::batas(n);
+        } else if !per_xy {
+            // hanya letak tegaknya yang menentukan
+            (n[0], n[1]) = (1, 1);
+        }
         let nc = n[0] * n[1] * n[2];
-        n_induk += (nc > 1) as usize;
         let d: P3 = std::array::from_fn(|k| b[k] / n[k] as f64);
         let asal: P3 = std::array::from_fn(|k| c[k] - b[k] / 2.0 + d[k] / 2.0);
         let di = |k: usize, j: usize| if n[k] > 1 { asal[k] + j as f64 * d[k] } else { c[k] };
         // bagian volume yang lolos per grup; alasan sub-blok pertama bila tidak ada yang lolos
         let mut lolos: Vec<(Grup, f64)> = vec![];
         let (mut alasan, mut punya, mut potong) = (None, None, false);
-        for a in 0..n[0] {
-            let xw = di(0, a);
-            for q in 0..n[1] {
-                let yw = di(1, q);
-                for e in 0..n[2] {
-                    let z = di(2, e);
-                    match nasib(i, [xw - src.off[0], yw - src.off[1], z], [xw, yw], d) {
-                        Nasib::Buang(r) => drop(alasan.get_or_insert(r)),
-                        Nasib::Lolos(f) => match *punya.get_or_insert_with(|| milik(i)) {
-                            Err(r) => drop(alasan.get_or_insert(r)),
-                            Ok(_) => {
-                                potong |= f < 1.0;
-                                let k = kunci(i, z);
-                                match lolos.iter_mut().find(|g| g.0 == k) {
-                                    Some(g) => g.1 += f,
-                                    None => lolos.push((k, f)),
-                                }
+        if !(o.proporsi && ada_batas) {
+            // Per kolom XY: batas RL dan permukaan menjadi satu rentang Z, banyaknya pusat sub-blok di dalamnya dihitung langsung
+            if let Some(s) = &sub {
+                n_kolom += n[0] * n[1];
+                s.jaga(n_kolom)?;
+            }
+            let w = [di(0, 0), di(1, 0)];
+            let pertama = nasib(i, [w[0] - src.off[0], w[1] - src.off[1], di(2, 0)], w, d, &mut kolom);
+            // syarat milik blok (filter, kadar, kategori) sama untuk semua sub-blok
+            let layak = saring(i) && berkadar(i) && (solid || dalam.as_ref().is_none_or(|d| d(i, 0.0, 0.0, 0.0)));
+            match pertama {
+                Nasib::Buang(r) => alasan = Some(r),
+                Nasib::Lolos(_) if nc == 1 => {
+                    punya = Some(milik(i));
+                    match punya {
+                        Some(Err(r)) => alasan = Some(r),
+                        _ => lolos.push((kunci(i, di(2, 0)), 1.0)),
+                    }
+                }
+                Nasib::Lolos(_) => {}
+            }
+            if layak && nc > 1 {
+                punya = Some(milik(i));
+                if let Some(Err(r)) = punya {
+                    alasan = alasan.or(Some(r));
+                }
+            }
+            if layak && nc > 1 && punya.is_some_and(|p| p.is_ok()) {
+                let zc = |c: usize| di(2, 0) + c as f64 * d[2];
+                let mut tambah = |k: Grup, j: usize| match lolos.iter_mut().find(|g| g.0 == k) {
+                    Some(g) => g.1 += j as f64,
+                    None => lolos.push((k, j as f64)),
+                };
+                for a in 0..n[0] {
+                    let xw = di(0, a);
+                    for q in 0..n[1] {
+                        let yw = di(1, q);
+                        let [x, y] = [xw - src.off[0], yw - src.off[1]];
+                        if cincin.as_ref().is_some_and(|c| di_poligon(c, x, y) == o.poli_luar) {
+                            continue;
+                        }
+                        let mut s = BEBAS;
+                        if z0.is_finite() {
+                            s.lo = z0;
+                        }
+                        if z1.is_finite() {
+                            s.hi = z1;
+                        }
+                        if !sisi.is_empty() {
+                            let k = kolom([x, y], [xw, yw]);
+                            if k.iter().any(Option::is_none) {
+                                continue;
                             }
-                        },
+                            sisi.iter().zip(k.iter().flatten()).for_each(|(q, r)| q.sempitkan(&mut s, *r));
+                        }
+                        let [c0, c1] = s.rentang(di(2, 0), d[2], n[2]);
+                        if solid {
+                            for z in (c0..c1).map(zc).filter(|&z| dalam.as_ref().unwrap()(i, x, y, z)) {
+                                tambah(kunci(i, z), 1);
+                            }
+                        } else if o.grup == Kelompok::Bench {
+                            subblok::ruas(c0, c1, |c| bench(zc(c)), |k, j| tambah(Grup::Bench(k), j));
+                        } else if c1 > c0 {
+                            tambah(kunci(i, zc(c0)), c1 - c0);
+                        }
+                    }
+                }
+            }
+        } else {
+            for a in 0..n[0] {
+                let xw = di(0, a);
+                for q in 0..n[1] {
+                    let yw = di(1, q);
+                    for e in 0..n[2] {
+                        let z = di(2, e);
+                        match nasib(i, [xw - src.off[0], yw - src.off[1], z], [xw, yw], d, &mut kolom) {
+                            Nasib::Buang(r) => drop(alasan.get_or_insert(r)),
+                            Nasib::Lolos(f) => match *punya.get_or_insert_with(|| milik(i)) {
+                                Err(r) => drop(alasan.get_or_insert(r)),
+                                Ok(_) => {
+                                    potong |= f < 1.0;
+                                    let k = kunci(i, z);
+                                    match lolos.iter_mut().find(|g| g.0 == k) {
+                                        Some(g) => g.1 += f,
+                                        None => lolos.push((k, f)),
+                                    }
+                                }
+                            },
+                        }
                     }
                 }
             }
@@ -769,7 +870,7 @@ pub fn hitung(m: &Model, u: &AturBlok, o: &Atur, src: &Sumber, ganti: Option<&Ga
         frac.push(format!("proporsi volume terhadap permukaan, kolom {kol}×{kol}: {} blok sebagian", rn(sebagian[1])));
     }
     if n_induk > 0 {
-        let s = sub.unwrap().0.map(|v| js::ribuan_id(v, 2).trim_end_matches(",00").to_string());
+        let s = sub.unwrap().u.map(|v| js::ribuan_id(v, 2).trim_end_matches(",00").to_string());
         frac.push(format!("{} blok induk dipecah ke sub-blok minimum {} m", rn(n_induk), s.join("×")));
     }
     // uraian mengikuti isian; permukaan dari luar tidak disebut di sini
@@ -818,6 +919,8 @@ pub fn hitung(m: &Model, u: &AturBlok, o: &Atur, src: &Sumber, ganti: Option<&Ga
         frac: frac.join(" · "),
         sebagian,
         n_induk,
+        sub,
+        proporsi: o.proporsi && ada_batas,
         topeng,
         bukan_dtm,
     })
@@ -989,9 +1092,20 @@ impl Hasil {
     fn kepala_logam(&self) -> impl Iterator<Item = String> + '_ {
         self.atribut.iter().zip(&self.satuan).map(|(a, u)| format!("LOGAM_{a}_{}", satuan_logam(u).to_uppercase()))
     }
+    /// `rpCara`: cara menilai blok di batas dan ukuran sub-blok minimum
+    pub fn cara(&self) -> Option<String> {
+        self.sub.map(|s| format!("Blok di batas: {} · {}", if self.proporsi { "proporsi GC-Ex" } else { "pusat sub-blok minimum" }, s.teks()))
+    }
+    fn baris_cara(&self, l: &mut Vec<String>, i: usize) {
+        l.extend(self.cara().map(|c| format!("# {c}")));
+        if self.sub.is_some() {
+            l[i..].rotate_right(1);
+        }
+    }
     /// `rpCsv`. `jam` = waktu lokal gaya Indonesia, `tgl` = yyyy-mm-dd.
     pub fn csv(&self, jam: &str, tgl: &str) -> (String, String) {
         let mut l = vec!["# Reporting block model GC-Ex Block Model".into(), format!("# Block model: {}", self.bm), format!("# Constraint: {}", self.deskripsi()), format!("# Tanggal: {jam}")];
+        self.baris_cara(&mut l, 3);
         l.push(["CUTOFF", "GRUP", "BLOK", "VOLUME_M3", "TONASE_T"].map(String::from).into_iter().chain(self.kepala_kadar()).chain(self.kepala_logam()).collect::<Vec<_>>().join(","));
         for (c, (ci, g)) in self.cut.iter().zip(self.baris.iter().enumerate()) {
             let mut b = |n: String, i: &Isi| l.push([js::angka(*c), n, i.n.to_string(), js::to_fixed(i.vol, 1), js::to_fixed(i.ton, 1)].into_iter().chain(self.csv_kadar(i)).collect::<Vec<_>>().join(","));
@@ -1092,6 +1206,7 @@ impl Metode {
             "# Cara Surpac (bawaan, audit) = blok dihitung utuh menurut titik pusatnya".into(),
             format!("# Cara GC-Ex = blok perbatasan ditimbang proporsi volume: {}", self.cara_gcex()),
         ];
+        s.baris_cara(&mut l, 3);
         if self.gcex.is_none() {
             l.push("# CATATAN: tidak ada sb_frac maupun batas permukaan, jadi kedua metode identik.".into());
         }
@@ -1214,6 +1329,7 @@ impl HasilPit {
             format!("# Batasan lain: {} · {}", if r.label.is_empty() { "-" } else { &r.label }, r.sg),
             format!("# Tanggal: {jam}"),
         ];
+        r.baris_cara(&mut l, 4);
         l.push(["TARGET", "BLOK", "VOLUME_M3", "TONASE_T"].map(String::from).into_iter().chain(r.kepala_kadar()).chain(r.kepala_logam()).collect::<Vec<_>>().join(","));
         for (n, h) in &self.baris {
             let t = self.total(h, ci);

@@ -719,6 +719,10 @@ fn hitung(e: &Eks, r: &dyn Fn(&str) -> Nilai) -> Nilai {
 
 // ---------------------------------------------------------------- isi
 impl KepalaMdl {
+    /// banyaknya tingkat octree menurut header; 0 = tidak terbaca
+    pub fn tingkat(&self) -> usize {
+        crate::subblok::tingkat_kepala(&self.mentah, self.nm.1)
+    }
     /// ukuran sisi blok per level: x, y, z
     pub fn sisi(&self) -> [[f64; 32]; 3] {
         self.root.map(|r| std::array::from_fn(|l| r * 2f64.powi(-(l as i32))))
@@ -902,14 +906,20 @@ pub fn baca_mdl(f: &mut (impl Read + std::io::Seek), k: &KepalaMdl, opsi: &OpsiM
     let mut hist: Vec<usize> = vec![];
     let mut n_lolos = 0usize;
     let disimpan = std::cell::Cell::new(0);
+    // blok INDUK (tingkat di atas sub-blok minimum) dipertahankan bila KOTAKNYA menyentuh area pit / topografi, bukan hanya pusatnya;
+    // pemotongan tepat dilakukan di laporan
+    let lv_min = match k.tingkat() { 0 => 99, l => l };
+    let mut maks_f = 0usize;
     let mut simpan = |lvl: usize, [cx, cy, cz]: [f64; 3], nilai: &[(f32, i32)]| {
-        let hz = lz[lvl] / 2.0;
+        let (hx, hy, hz) = (lx[lvl] / 2.0, ly[lvl] / 2.0, lz[lvl] / 2.0);
+        maks_f = maks_f.max(lvl);
         if cz + hz <= z_lo || cz - hz >= z_hi {
             n_z += 1;
             return;
         }
         if let Some(g) = opsi.pit
             && !(g.z(cx, cy) < cz + hz)
+            && !(lvl < lv_min && g.kotak(cx, cy, hx, hy, f64::NEG_INFINITY, cz + hz))
         {
             n_pit += 1;
             return;
@@ -918,7 +928,7 @@ pub fn baca_mdl(f: &mut (impl Read + std::io::Seek), k: &KepalaMdl, opsi: &OpsiM
             let zt = g.z(cx, cy);
             if zt.is_nan() {
                 luar_topo += 1;
-            } else if cz - hz >= zt {
+            } else if cz - hz >= zt && !(lvl < lv_min && g.kotak(cx, cy, hx, hy, cz - hz, f64::INFINITY)) {
                 n_topo += 1;
                 return;
             }
@@ -1053,7 +1063,7 @@ pub fn baca_mdl(f: &mut (impl Read + std::io::Seek), k: &KepalaMdl, opsi: &OpsiM
         "notes": catatan, "ms": waktu::sekarang() - t0, "nRead": n_baca, "flt": saring.join(" · "),
         "hraw": crate::model::ta("Uint8Array", &k.mentah), "nmA": k.nm.0, "nmB": k.nm.1,
         "st": st.iter().map(|a| json!({"name": a.nama, "type": a.tipe, "def": bawaan(a)})).collect::<Vec<_>>(),
-        "maxL": maks_l, "drop": {"rl": n_z, "pit": n_pit, "topo": n_topo}, "topoOut": luar_topo, "file": k.berkas, "size": n_berkas, "over": 0, "hist": null
+        "maxL": maks_l, "maxF": maks_f, "drop": {"rl": n_z, "pit": n_pit, "topo": n_topo}, "topoOut": luar_topo, "file": k.berkas, "size": n_berkas, "over": 0, "hist": null
     });
     Ok(m)
 }

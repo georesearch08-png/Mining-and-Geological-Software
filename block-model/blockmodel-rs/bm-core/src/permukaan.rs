@@ -54,6 +54,15 @@ impl Grid {
         self.v[j as usize * self.nx + i as usize] as f64
     }
 
+    /// `SA.surfKotak`: ada sel ber-Z di antara `lo` dan `hi` (tidak termasuk batasnya) di bawah telapak blok berpusat (x, y), setengah sisi `hx`, `hy`
+    pub fn kotak(&self, x: f64, y: f64, hx: f64, hy: f64, lo: f64, hi: f64) -> bool {
+        let r = |c: f64, h: f64, o: f64, n: usize| ((c - h - o) / self.c).floor().max(0.0) as usize..(((c + h - o) / self.c).ceil().max(0.0) as usize).min(n);
+        r(y, hy, self.y0, self.ny).any(|j| r(x, hx, self.x0, self.nx).any(|i| {
+            let z = self.v[j * self.nx + i] as f64;
+            z > lo && z < hi
+        }))
+    }
+
     pub fn dari(segs: &[Vec<P3>], mode: Cakupan) -> Option<Grid> {
         let semua = || segs.iter().flatten();
         semua().next()?;

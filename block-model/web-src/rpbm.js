@@ -90,7 +90,7 @@ function rpSurfList(){return(window.MD&&MD.models||[]).map(function(w,i){return[
 function rpRun(){var m=BX.m,o=rpO();if(!m||!o)return;RP.note='';var t0=performance.now(),msg=$('rpMsg');
   try{var cuts=String(o.cuts).split(/[;, ]+/).map(function(s){return parseFloat(String(s).replace(',','.'));}).filter(isFinite).sort(function(a,b){return a-b;});if(!cuts.length)cuts=[0];
     var G=m.num[o.gr];if(!G)throw new Error('Pilih atribut kadar untuk cut-off.');var atts=o.atts.filter(function(a){return m.num[a];});if(atts.indexOf(o.gr)<0)atts.unshift(o.gr);
-    var D=rpDomFn(o,m),tz=null,pz=null,tzT=false,pzT=false,cache={},offx=window.offX||0,offy=window.offY||0;
+    var D=rpDomFn(o,m),tz=null,pz=null,tzT=false,pzT=false,offx=window.offX||0,offy=window.offY||0;
     if(o.surf==='topo'||o.surf==='pit'){if(!(OV.topoF&&OV.topoF.x&&OV.topoF.x.length))throw new Error('Topografi belum ada (Data Spasial › Topografi).');tz=rpSurf(OV.topoF);}
     if(o.surf==='pit'){if(!(OV.pitF&&OV.pitF.x&&OV.pitF.x.length))throw new Error('Desain pit belum ada (Data Spasial › Desain pit).');pz=rpSurf(OV.pitF);}
     /* RP.ovr: permukaan atas / bawah ditentukan dari luar (rppit.js -- laporan per desain pit dan
@@ -98,7 +98,7 @@ function rpRun(){var m=BX.m,o=rpO();if(!m||!o)return;RP.note='';var t0=performan
     if(RP.ovr){tz=RP.ovr.tz||null;pz=RP.ovr.pz||null;tzT=!!RP.ovr.tzT;pzT=!!RP.ovr.pzT;}
     /* 0.24.68: blok di luar jangkauan permukaan TIDAK dilaporkan (seperti Surpac), apa pun sumber permukaannya */
     tzT=true;pzT=true;
-    var SX=(o.sx||[]).map(function(q){var w=MD.models[+String(q.k).slice(3)],fn=w&&rpTinFn(w);if(!fn)throw new Error('Batas DTM tambahan tidak ditemukan. Hapus barisnya atau import ulang.');return{fn:fn,n:w.name,side:q.side,c:{}};});
+    var SX=(o.sx||[]).map(function(q){var w=MD.models[+String(q.k).slice(3)],fn=w&&rpTinFn(w);if(!fn)throw new Error('Batas DTM tambahan tidak ditemukan. Hapus barisnya atau import ulang.');return{fn:fn,n:w.name,side:q.side};});
     var z0=parseFloat(o.z0),z1=parseFloat(o.z1),PL=o.poly?rpPoly(o.poly):null,FA=o.fA&&m.num[o.fA]?m.num[o.fA]:null,fv=parseFloat(o.fV),U=BX.ui||{},SGA=U.sgCol&&m.num[U.sgCol]?m.num[U.sgCol]:null;
     if(o.poly&&!PL)throw new Error('Poligon area tidak ditemukan.');
     /* cara GC-Ex: proporsi volume blok terhadap permukaan (bawaan mati = cara Surpac, titik pusat blok) */
@@ -110,6 +110,11 @@ function rpRun(){var m=BX.m,o=rpO();if(!m||!o)return;RP.note='';var t0=performan
        laporan Drill Hole untuk block model yang sama -- justru dilusi batas yang sudah diukur jadi hilang. */
     var FRA=(o.frac===true&&m.num['sb_frac'])?m.num['sb_frac']:null,FR=[],nPart=0;
     var n=m.n,mask=new Uint8Array(n),T=[],I=[],Kg=[],NB=[],nb=0,nOut={dom:0,surf:0,ext:0,z:0,poly:0,f:0,nan:0,sg:0},pOut=!!o.polyOut;
+    /* nilai permukaan per kolom XY [topo, pit, DTM tambahan...]. 0.24.129 (P08 4b): kuncinya koordinat pusat yang sebenarnya; dulu
+       dibulatkan 0,5 m sehingga sub-blok di bawah 0,5 m memakai ketinggian kolom tetangganya */
+    var KOL=new Map(),nKol=0,kolom=function(x,y,xw,yw){var M=KOL.get(x);if(!M)KOL.set(x,M=new Map());var c=M.get(y);if(c)return c;
+      c=[tz?tz(x,y):null,tz&&pz?pz(x,y):null];for(var s=0;s<SX.length;s++)c.push(SX[s].fn(xw,yw));
+      if(++nKol>4e6){KOL.clear();KOL.set(x,M=new Map());nKol=1;}M.set(y,c);return c;};
     /* uji satu titik (pusat blok, atau pusat sub-blok blok induk): hasil = alasan terbuang (string) atau proporsi permukaan fs > 0.
        x,y lokal; xw,yw dunia (batas DTM tambahan); sx,sy,sz ukuran sel yang diuji (dipakai proporsi permukaan). */
     var why=function(i,x,y,z,xw,yw,sx,sy,sz){
@@ -117,11 +122,10 @@ function rpRun(){var m=BX.m,o=rpO();if(!m||!o)return;RP.note='';var t0=performan
       if(PL&&PL.f(x,y)===pOut)return 'poly';
       if(FA){var fa=FA[i];if(!isFinite(fa)||(o.fOp==='ge'?fa<fv:o.fOp==='le'?fa>fv:o.fOp==='eq'?Math.abs(fa-fv)>1e-9:false))return 'f';}
       var fs=1;if(SF){var sfr=SF(x,y,z,sx,sy,sz);if(!(sfr.f>0))return sfr.ext?'ext':'surf';fs=sfr.f;}else{
-      var ck=Math.round(x*2)+'|'+Math.round(y*2);
-      if(tz){var c=cache[ck];if(!c)c=cache[ck]=[tz(x,y),pz?pz(x,y):null];
-        if(c[0]===null){if(tzT)return 'ext';}else if(z>c[0])return 'surf';
+      var c=tz||SX.length?kolom(x,y,xw,yw):null;
+      if(tz){if(c[0]===null){if(tzT)return 'ext';}else if(z>c[0])return 'surf';
         if(pz){if(c[1]===null){if(pzT)return 'ext';return 'surf';}if(z<c[1])return 'surf';}}
-      if(SX.length){for(var s2=0;s2<SX.length;s2++){var S2=SX[s2],r2=S2.c[ck];if(r2===undefined)r2=S2.c[ck]=S2.fn(xw,yw);if(r2===null)return 'ext';if(S2.side==='above'?z<=r2[0]:z>=r2[1])return 'surf';}}
+      if(SX.length){for(var s2=0;s2<SX.length;s2++){var S2=SX[s2],r2=c[2+s2];if(r2===null)return 'ext';if(S2.side==='above'?z<=r2[0]:z>=r2[1])return 'surf';}}
       }
       if(D.f&&!D.f(i,x,y,z))return 'dom';
       var g=G[i];if(!isFinite(g)||g<=-90)return 'nan';
@@ -130,20 +134,43 @@ function rpRun(){var m=BX.m,o=rpO();if(!m||!o)return;RP.note='';var t0=performan
     var post=function(i){var sg=window.bxSGv?bxSGv(SGA?SGA[i]:NaN):(+U.sg||2.6);if(!(sg>=0))return 'sg';/* 0.24.70: SG 0 tetap dilaporkan -- volume ada, tonase 0 (seperti Surpac) */
       var fr=1;if(FRA){var fv2=FRA[i];fr=(isFinite(fv2)&&fv2>=0&&fv2<=1)?fv2:1;if(fr<=0)return 'frac';}return [sg,fr];};
     var key=function(i,z){return grp==='bench'?Math.floor((z-br)/bh+1e-9):grp==='cat'?(GC&&GC.codes[i]!==65535?GC.dict[GC.codes[i]]:'(kosong)'):'Total';};
+    var lolosBlok=function(i){if(FA){var fa=FA[i];if(!isFinite(fa)||(o.fOp==='ge'?fa<fv:o.fOp==='le'?fa>fv:o.fOp==='eq'?Math.abs(fa-fv)>1e-9:false))return false;}
+      if(D.f&&!solid&&!D.f(i))return false;var g=G[i];return isFinite(g)&&g>-90;};
     var out=function(k){nOut[k]=(nOut[k]||0)+1;};
     /* 0.24.125: blok INDUK octree dipecah ke sub-blok minimum (web-src/rpsub.js). Hanya perlu bila ada batas yang bergantung
        posisi (RL, poligon, permukaan, DTM, domain) atau grup per bench; tanpa itu semua sub-blok bernasib sama. */
-    var SUBm=(z0===z0||z1===z1||PL||tz||pz||SX.length||D.f||grp==='bench')&&window.rpSubMin?rpSubMin(m):null,nPar=0;
-    for(var i=0;i<n;i++){var N=SUBm?rpSubN(SUBm,m.sx[i],m.sy[i],m.sz[i]):null;
+    var SUBm=(z0===z0||z1===z1||PL||tz||pz||SX.length||D.f||grp==='bench')?rpSubMin(m):null,nPar=0,nKolom=0;
+    var perXY=!!(PL||tz||SX.length),solid=D.f&&String(o.dom).indexOf('wf:')===0;
+    for(var i=0;i<n;i++){var N=SUBm?rpSubN(SUBm,m.sx[i],m.sy[i],m.sz[i]):null;if(N&&SF)N=rpSubBatas(N);
       if(!N||N[0]*N[1]*N[2]===1){var x=m.x[i]-offx,y=m.y[i]-offy,z=m.z[i],r=why(i,x,y,z,m.x[i],m.y[i],m.sx[i],m.sy[i],m.sz[i]);
         if(typeof r==='string'){out(r);continue;}var P=post(i);if(typeof P==='string'){out(P);continue;}
         var sg=P[0],fr=P[1];if(FRA&&fr<0.999)nPart++;if(r<1){fr*=r;nSf++;}
         mask[i]=1;T.push(m.sx[i]*m.sy[i]*m.sz[i]*sg*fr);I.push(i);FR.push(fr);NB.push(1);Kg.push(key(i,z));nb++;continue;}
       /* blok induk: tiap sub-blok dinilai dari pusatnya; bench dari pusat sub-blok; SG / kadar / kategori milik blok induk.
          Bila tidak ada sub-blok yang lolos, blok dicatat dengan alasan sub-blok PERTAMA. Jumlah blok dihitung sekali per blok. */
-      nPar++;var nx=N[0],ny=N[1],nz=N[2],bx=m.sx[i],by=m.sy[i],bz=m.sz[i],dx=bx/nx,dy=by/ny,dz=bz/nz,
+      nPar++;if(!SF&&!perXY&&!solid)N=[1,1,N[2]];/* hanya letak tegaknya yang menentukan */
+      var nx=N[0],ny=N[1],nz=N[2],bx=m.sx[i],by=m.sy[i],bz=m.sz[i],dx=bx/nx,dy=by/ny,dz=bz/nz,
         X0=m.x[i]-bx/2+dx/2,Y0=m.y[i]-by/2+dy/2,Z0=m.z[i]-bz/2+dz/2,first=null,P2=null,acc={},ks=[],sf=false;
-      for(var a=0;a<nx;a++){var xw=nx>1?X0+a*dx:m.x[i],xl=xw-offx;
+      if(!SF){
+        /* 0.24.129 (P08 4d): per kolom XY. Batas RL dan permukaan menjadi satu rentang Z, banyaknya pusat sub-blok di dalamnya dihitung
+           langsung; tanpa batas 65.536 sub-blok yang dulu membuat pecahannya bukan lagi sub-blok minimum */
+        rpSubJaga(nKolom+=nx*ny,SUBm);if(nz===1)Z0=m.z[i];var xa=nx>1?X0:m.x[i],ya=ny>1?Y0:m.y[i];
+        first=why(i,xa-offx,ya-offy,Z0,xa,ya,dx,dy,dz);
+        var kz=function(c){return key(i,Z0+c*dz);},tambah=function(k,j){if(acc[k]===undefined){acc[k]=0;ks.push(k);}acc[k]+=j;};
+        /* syarat milik blok (filter, kadar, kategori) sama untuk semua sub-blok */
+        if(first==='f'||first==='nan'||!lolosBlok(i)){out(first);continue;}
+        P2=post(i);
+        if(typeof P2!=='string')for(var a1=0;a1<nx;a1++){var xw1=nx>1?X0+a1*dx:m.x[i],x1=xw1-offx;
+          for(var b1=0;b1<ny;b1++){var yw1=ny>1?Y0+b1*dy:m.y[i],y1=yw1-offy;if(PL&&PL.f(x1,y1)===pOut)continue;
+            var loI=z0===z0?z0:-Infinity,hiI=z1===z1?z1:Infinity,loE=-Infinity,hiE=Infinity,luar=false;
+            if(tz||SX.length){var c1=kolom(x1,y1,xw1,yw1);
+              if(tz){if(c1[0]===null||pz&&c1[1]===null)continue;hiI=Math.min(hiI,c1[0]);if(pz)loI=Math.max(loI,c1[1]);}
+              for(var s1=0;s1<SX.length;s1++){var r1=c1[2+s1];if(r1===null){luar=true;break;}if(SX[s1].side==='above')loE=Math.max(loE,r1[0]);else hiE=Math.min(hiE,r1[1]);}
+              if(luar)continue;}
+            var rz=rpRentang(Z0,dz,nz,loI,loE,hiI,hiE);
+            if(solid){for(var c4=rz[0];c4<rz[1];c4++)if(D.f(i,x1,y1,Z0+c4*dz))tambah(kz(c4),1);}else rpRuas(rz[0],rz[1],kz,tambah);}}
+        if(!ks.length){out(typeof first==='string'?first:P2);continue;}
+      }else for(var a=0;a<nx;a++){var xw=nx>1?X0+a*dx:m.x[i],xl=xw-offx;
         for(var b=0;b<ny;b++){var yw=ny>1?Y0+b*dy:m.y[i],yl=yw-offy;
           for(var c3=0;c3<nz;c3++){var zc=nz>1?Z0+c3*dz:m.z[i],r3=why(i,xl,yl,zc,xw,yw,dx,dy,dz);
             if(typeof r3==='string'){if(first===null)first=r3;continue;}
@@ -159,8 +186,9 @@ function rpRun(){var m=BX.m,o=rpO();if(!m||!o)return;RP.note='';var t0=performan
     var big=m.mdl&&m.mdl.via==='backend';
     RP.res={dtmW:(function(){var w=rpDtmCek(o);return /Perhatian/.test(w)?w:'';})(),rows:rows,cuts:cuts,atts:atts,unit:Object.assign({},o.unit),nb:nb,nOut:nOut,lab:D.lab,ms:Math.round(performance.now()-t0),grp:grp,bh:bh,br:br,surf:o.surf,
       sxD:SX.map(function(q){return(q.side==='above'?'di atas ':'di bawah ')+q.n;}),poly:PL&&((pOut?'di luar ':'di dalam ')+PL.name),z0:o.z0,z1:o.z1,f:FA?o.fA+' '+{ge:'≥',le:'≤',eq:'='}[o.fOp]+' '+o.fV:'',gr:o.gr,
-      frac:[FRA?('proporsi volume sub-blok (sb_frac): '+rpN(nPart)+' blok sebagian'):(m.num['sb_frac']?'sb_frac tidak dipakai (cara Surpac)':''),SF?('proporsi volume terhadap permukaan, kolom '+(+o.sfN||4)+'×'+(+o.sfN||4)+': '+rpN(nSf)+' blok sebagian'):'',nPar?(rpN(nPar)+' blok induk dipecah ke sub-blok minimum '+[SUBm.x,SUBm.y,SUBm.z].map(function(v){return rpN(v,2).replace(/,00$/,'');}).join('×')+' m'):''].filter(Boolean).join(' · '),nPar:nPar,nPart:nPart,nSf:nSf,sfrac:!!SF,
+      frac:[FRA?('proporsi volume sub-blok (sb_frac): '+rpN(nPart)+' blok sebagian'):(m.num['sb_frac']?'sb_frac tidak dipakai (cara Surpac)':''),SF?('proporsi volume terhadap permukaan, kolom '+(+o.sfN||4)+'×'+(+o.sfN||4)+': '+rpN(nSf)+' blok sebagian'):'',nPar?(rpN(nPar)+' blok induk dipecah ke sub-blok minimum '+[SUBm.x,SUBm.y,SUBm.z].map(function(v){return rpN(v,2).replace(/,00$/,'');}).join('×')+' m'):''].filter(Boolean).join(' · '),nPar:nPar,sub:SUBm,nPart:nPart,nSf:nSf,sfrac:!!SF,
       sg:SGA?'SG kolom '+U.sgCol:'SG '+(+U.sg||2.6),date:new Date().toLocaleString('id-ID'),bm:m.name,big:big,nTot:n};
+    if(SUBm)U.subPakai=[SUBm.x,SUBm.y,SUBm.z,SUBm.asal];/* ikut tersimpan di proyek */
     RP.sec='2';RP.ci=Math.min(RP.ci||0,rows.length-1);if(o.show){BX.rpOnly=true;BX.sc={};updatePlot();}rpPanel();}
   catch(e){console.error(e);if(msg)msg.innerHTML='<span class=warn>'+rpE(e.message)+'</span>';else alert(e.message);}}
 function rpMetal(a,t,g,u){if(u==='%')return t*g/100;if(u==='ppb')return t*g/1000;return t*g;}
@@ -183,7 +211,9 @@ function rpChart(){var R=RP.res,el=$('rpGT');if(!R||!el||!window.Plotly)return;v
   Plotly.react(el,[{type:'bar',x:X.map(String),y:Tn,name:'Tonase (kt)',marker:{color:'#233a7e'},hovertemplate:'≥ %{x}: %{y:,.1f} kt<extra></extra>'},{type:'scatter',mode:'lines+markers',x:X.map(String),y:Gr,name:'Kadar '+g,yaxis:'y2',line:{color:'#e8590c',width:2.5},hovertemplate:'≥ %{x}: %{y:.3f}<extra></extra>'}],
     {height:240,margin:{l:48,r:46,t:30,b:40},paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font:{size:10,color:fg},xaxis:{title:{text:'Cut-off '+g},type:'category',gridcolor:gr},yaxis:{title:{text:'Tonase (kt)'},gridcolor:gr},yaxis2:{title:{text:'Kadar'},overlaying:'y',side:'right',showgrid:false},legend:{orientation:'h',x:0,y:1.18}},{displaylogo:false,responsive:true,displayModeBar:false});}
 function rpDesc(){var R=RP.res;if(!R)return '';return [R.lab,R.surf==='topo'?'di bawah topografi (sisa)':R.surf==='pit'?'di dalam desain pit & di bawah topografi':'',(R.sxD||[]).join(', '),(R.z0!==''||R.z1!=='')?'RL '+(R.z0||'…')+' – '+(R.z1||'…'):'',R.poly?'poligon '+R.poly:'',R.f,R.sg,R.frac].filter(Boolean).join(' · ');}
-function rpCsv(){var R=RP.res;if(!R)return;var at=R.atts,L=['# Reporting block model GC-Ex Block Model','# Block model: '+R.bm,'# Constraint: '+rpDesc(),'# Tanggal: '+R.date];
+/* cara menilai blok di batas dan ukuran sub-blok minimum; ikut di judul hasil dan CSV */
+function rpCara(R){return 'Blok di batas: '+(R.sfrac?'proporsi GC-Ex':'pusat sub-blok minimum')+' · '+rpSubTeks(R.sub);}
+function rpCsv(){var R=RP.res;if(!R)return;var at=R.atts,L=['# Reporting block model GC-Ex Block Model','# Block model: '+R.bm,'# Constraint: '+rpDesc(),'# Tanggal: '+R.date];if(R.sub)L.splice(3,0,'# '+rpCara(R));
   L.push(['CUTOFF','GRUP','BLOK','VOLUME_M3','TONASE_T'].concat(at.map(function(a){return a+'_'+(R.unit[a]||'g/t').replace('/','_');}),at.map(function(a){return 'LOGAM_'+a+'_'+(R.unit[a]==='%'?'T':'G');})).join(','));
   R.rows.forEach(function(r){var ks=Object.keys(r.G).sort(function(a,b){return R.grp==='bench'?(+b)-(+a):String(a).localeCompare(String(b));});ks.forEach(function(k){var g=r.G[k];L.push([r.c,'"'+(R.grp==='bench'?rpBenchLab(R,+k):k)+'"',g.n,g.v.toFixed(1),g.t.toFixed(1)].concat(at.map(function(a){var q=g.s[a];return q&&q.w?(q.tw/q.w).toFixed(4):'';}),at.map(function(a){var q=g.s[a];return q&&q.w?rpMetal(a,g.t,q.tw/q.w,R.unit[a]).toFixed(2):'';})).join(','));});
     var T=rpTot(r.G);L.push([r.c,'TOTAL',T.n,T.v.toFixed(1),T.t.toFixed(1)].concat(at.map(function(a){var q=T.s[a];return q&&q.w?(q.tw/q.w).toFixed(4):'';}),at.map(function(a){var q=T.s[a];return q&&q.w?rpMetal(a,T.t,q.tw/q.w,R.unit[a]).toFixed(2):'';})).join(','));});
@@ -228,7 +258,7 @@ function rpPanel(){var b=$('rpBody');if(!b)return;var m=window.BX&&BX.m;if(!m){b
     h+='<label class=sw style="margin-top:6px"><input type=checkbox '+(o.show?'checked':'')+' onchange="RP.o.show=this.checked"> Tampilkan hanya blok terlapor</label>';
     h+='<button class=btn-pri id=rpGo style="width:100%;height:32px;margin-top:8px" onclick="rpRun()">&#9654; Hitung reporting</button><div id=rpMsg class=hint></div>';}
   else{var R=RP.res;if(!R){h+='<div class="box gmstate">Belum ada hasil. Atur atribut &amp; constraint lalu klik <b>Hitung reporting</b>.</div><button class=btn-pri style="width:100%" onclick="RP.sec=\'c\';rpPanel()">Ke constraint</button>';}
-    else{h+='<div class="box gmstate rpsum"><b>'+rpN(R.nb)+' dari '+rpN(R.nTot)+' blok</b> memenuhi constraint ('+R.ms+' ms)<br><small>'+rpE(rpDesc())+'</small><br><small>Dikeluarkan: '+([['dom','domain'],['surf','permukaan'],['ext','di luar DTM'],['z','elevasi'],['poly','poligon'],['f','filter'],['nan','kadar kosong'],['sg','SG 0']].filter(function(p){return R.nOut[p[0]];}).map(function(p){return p[1]+' '+rpN(R.nOut[p[0]]);}).join(' · ')||'—')+'</small></div>';if(R.dtmW)h+=R.dtmW;
+    else{h+='<div class="box gmstate rpsum"><b>'+rpN(R.nb)+' dari '+rpN(R.nTot)+' blok</b> memenuhi constraint ('+R.ms+' ms)<br><small>'+rpE(rpDesc())+'</small><br><small>Dikeluarkan: '+([['dom','domain'],['surf','permukaan'],['ext','di luar DTM'],['z','elevasi'],['poly','poligon'],['f','filter'],['nan','kadar kosong'],['sg','SG 0']].filter(function(p){return R.nOut[p[0]];}).map(function(p){return p[1]+' '+rpN(R.nOut[p[0]]);}).join(' · ')||'—')+'</small></div>';if(R.sub)h+='<div class=hint style="color:var(--mu)">'+rpE(rpCara(R))+'</div>'+rpSubPilih(R.sub,true);if(R.dtmW)h+=R.dtmW;
       h+='<h4>Grade × tonase per cut-off</h4>'+rpTable()+'<div id=rpGT class=rpchart></div>';
       if(R.grp!=='none')h+='<h4>'+(R.grp==='bench'?'Ringkasan per RL':'Per kategori')+'</h4><div class="g2 f"><label style="align-self:center">Cut-off</label>'+sel('rpCi',R.rows.map(function(r,i){return[i,'≥ '+r.c];}),RP.ci||0,"RP.ci=+this.value;rpPanel()")+'</div>'+rpGroupTable(RP.ci||0);
       h+='<div class="g2 f" style="margin-top:8px"><button class=btn-pri onclick="rpCsv()">&#8681; Export CSV</button><button onclick="rpShow('+(BX.rpOnly?0:1)+')">'+(BX.rpOnly?'Tampilkan semua blok':'&#128065; Hanya blok terlapor')+'</button></div>';}}
@@ -246,7 +276,7 @@ if(typeof bxSel==='function'){var _s=bxSel;window.bxSel=bxSel=function(o){var k=
     '#pRep .rptabs{display:flex;gap:3px}#pRep .rptabs button{flex:1}#pRep .rptabs button.on{background:var(--mj,#f0c047);border-color:var(--mjln,#d6a12b);color:#1d2b5e;font-weight:700}';
   document.head.appendChild(css);
   var _bp=window.bxPanel;if(_bp)window.bxPanel=bxPanel=function(){var r=_bp.apply(this,arguments);try{if(!s.hidden)rpPanel();}catch(e){}return r;};})();
-RP.api={surf:rpSurf,tin:rpTinFn,tot:rpTot,metal:rpMetal};   /* dipakai rppit.js (per pit & topo-ke-topo) */
+RP.api={cara:rpCara,surf:rpSurf,tin:rpTinFn,tot:rpTot,metal:rpMetal};   /* dipakai rppit.js (per pit & topo-ke-topo) */
 Object.assign(window,{rpRun:rpRun,rpPanel:rpPanel,rpSet:rpSet,rpAtt:rpAtt,rpSx:rpSx,rpShow:rpShow,rpCsv:rpCsv,rpImpWf:rpImpWf,rpImpStr:rpImpStr,rpFlNow:rpFlNow,rpO:rpO});
 })();
 /* watermark hak cipta di setiap halaman PDF (dig plan, layout as-mined, report rekonsiliasi) */

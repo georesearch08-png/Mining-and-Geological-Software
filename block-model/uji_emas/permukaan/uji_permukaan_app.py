@@ -39,7 +39,7 @@ with sync_playwright() as pw:
             ok = len(J[S5]) == len(r['bench']) and all(max(abs(v[0] - r['bench'][k][0]), abs(v[1] - r['bench'][k][1])) < 1e-2 for k, v in ((str(int(q[3:].split('-')[0]) // 5), v) for q, v in J[S5].items()))
             print('  %-6s %s' % ('ok' if ok else 'GAGAL', S5)); gagal += [] if ok else [S5]
             for n in (4, 8): cek('S2 cara GC-Ex %dx%d kolom vs volume sebenarnya (toleransi 1%%)' % (n, n), J[S2][M4], L(surf='pit', sf=n), tol=.01)
-        else: cek(S4, J[S4][M1], L(surf='pit'), wajib='--ketat' in sys.argv)      # lihat 03_BATAS_PERMUKAAN.md: diketahui BEDA di versi asli 0.24.128; WAJIB lulus di hasil kloning (--ketat)
+        else: cek(S4, J[S4][M1], L(surf='pit'), wajib='--ketat' in sys.argv)      # lihat 03_BATAS_PERMUKAAN.md: BEDA di versi asli 0.24.128; WAJIB lulus sejak 0.24.129 (--ketat)
     b.close()
 srv.terminate()
 if err: gagal.append('galat halaman: %s' % err[:2])
