@@ -325,6 +325,18 @@ impl Atur {
         let v = self.lain.get("sgRep").and_then(|v| v.as_f64().or_else(|| v.as_str().map(js::parse_float)));
         v.filter(|r| *r > 0.0).unwrap_or(self.sg)
     }
+    /// `subMin`: isian pemakai untuk ukuran sub-blok minimum per sumbu; kosong = otomatis
+    pub fn sub_isian(&self) -> [Option<f64>; 3] {
+        let l = self.lain.get("subMin").and_then(Value::as_array);
+        std::array::from_fn(|k| l.and_then(|l| l.get(k)?.as_f64()).filter(|v| *v > 0.0))
+    }
+    pub fn setel_sub_isian(&mut self, i: [Option<f64>; 3]) {
+        if i.iter().all(Option::is_none) {
+            self.lain.remove("subMin");
+        } else {
+            self.lain.insert("subMin".into(), i.map(|v| v.map_or(Value::Null, js::nilai)).to_vec().into());
+        }
+    }
     pub fn setel_sg_cara(&mut self, c: &str) {
         self.lain.insert("sgZero".into(), json!(c));
     }

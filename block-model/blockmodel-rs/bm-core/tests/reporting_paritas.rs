@@ -95,6 +95,10 @@ const JAM: &str = "24/12/2025, 03.04.05";
 const TGL: &str = "2025-12-24";
 fn sama_csv(ket: &str, (n, t): (String, String), k: &Value) {
     assert_eq!(n, k[0].as_str().unwrap(), "{ket}");
+    // Beda yang disengaja (P08 4a): ukuran sub-blok minimum dan asalnya dicetak di satu baris tambahan. Sisanya tetap sama per bita.
+    let (baru, t): (Vec<&str>, Vec<&str>) = t.split("\r\n").partition(|b| b.starts_with("# Blok di batas: ") || b.starts_with("\"Blok dinilai dari pusat sub-blok; "));
+    assert!(baru.len() <= 1 && baru.iter().all(|b| b.trim_end_matches('"').ends_with("sub-blok minimum 4×4×2 m (blok terkecil di berkas)")), "{ket} {baru:?}");
+    let t = t.join("\r\n");
     for (i, (a, b)) in t.split("\r\n").zip(k[1].as_str().unwrap().split("\r\n")).enumerate() {
         assert_eq!(a, b, "{ket} baris {i}");
     }

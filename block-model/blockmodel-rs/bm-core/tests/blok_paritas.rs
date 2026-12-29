@@ -103,10 +103,14 @@ fn mdl_sama_html() {
     std::fs::write(&p, umum::b64(&k["mdl"])).unwrap();
     let data = json!({"topoData": k["topo"], "pitData": k["pit"]});
     let kep = sumber::kepala(&p).unwrap().unwrap();
+    // Beda yang disengaja (P08 4c): blok induk ikut dimuat bila kotaknya menyentuh area. Dengan header bertingkat 1 tidak ada blok
+    // induk, jadi pembacanya kembali menilai pusat blok seperti HTML acuan; beda dengan header asli diperiksa tersendiri di bawah.
+    let mut kep1 = kep.clone();
+    kep1.mentah[kep.nm.1 + 6..kep.nm.1 + 10].copy_from_slice(&1i32.to_be_bytes());
     let mut ada = 0;
     for b in k["baca"].as_array().unwrap() {
         let s = Saring::dari_json(&b["st"]);
-        let h = sumber::baca_mdl(&p, &kep, &s, &data, &mut |_| true);
+        let h = sumber::baca_mdl(&p, &kep1, &s, &data, &mut |_| true);
         if let Some(g) = b["galat"].as_str() {
             assert_eq!(h.err().unwrap().replace('.', ","), g.replace('.', ","));
             continue;
@@ -114,6 +118,7 @@ fn mdl_sama_html() {
         let mut m = h.unwrap();
         let ui = Atur::bawaan(&m);
         m.mdl["ms"] = json!(0);
+        m.mdl["hraw"] = bm_core::model::ta("Uint8Array", &kep.mentah);
         let h: Value = serde_json::from_str(b["m"].as_str().unwrap()).unwrap();
         let ket = format!("mdl {}", b["st"]);
         let j = m.ke_json();
@@ -133,7 +138,12 @@ fn mdl_sama_html() {
             assert_eq!(a, b, "{ket}: tampilan bawaan");
         }
         let u = sumber::muat(&p, &m.src, &data, &mut |_| true).unwrap();
-        assert_eq!((u.n, &u.x, &u.num, &u.kat), (m.n, &m.x, &m.num, &m.kat), "{ket}: baca ulang");
+        let a = sumber::baca_mdl(&p, &kep, &s, &data, &mut |_| true).unwrap();
+        assert_eq!((u.n, &u.x, &u.num, &u.kat), (a.n, &a.x, &a.num, &a.kat), "{ket}: baca ulang");
+        let letak = |m: &Model| (0..m.n).map(|i| [m.x[i], m.y[i], m.z[i]].map(f64::to_bits)).collect::<std::collections::HashSet<_>>();
+        assert!(letak(&a).is_superset(&letak(&m)), "{ket}: blok yang pusatnya di dalam area tetap dimuat");
+        let berbatas = b["st"]["pit"] == true || b["st"]["topo"] == true;
+        assert!(if berbatas { a.n >= m.n } else { a.n == m.n }, "{ket}: {} blok, HTML {}", a.n, m.n);
         ada += 1;
     }
     assert_eq!(ada, 8);

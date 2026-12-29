@@ -195,7 +195,7 @@ impl App {
     /// Tanda semua yang memengaruhi angka laporan selain setelannya sendiri
     fn tanda_bahan(&self) -> String {
         let u = &self.v.atur;
-        format!("{:?}|{}|{}|{}|{}|{}|{}", self.v.kunci_model().0, self.tanda_dasar(), self.sp.versi_data, self.kunci_sumber(), u.sg_kol, u.sg, u.sg_kosong(self.v.model().map_or(&Default::default(), |m| m)))
+        format!("{:?}|{}|{}|{}|{}|{}|{}|{:?}", self.v.kunci_model().0, self.tanda_dasar(), self.sp.versi_data, self.kunci_sumber(), u.sg_kol, u.sg, u.sg_kosong(self.v.model().map_or(&Default::default(), |m| m)), u.sub_isian())
     }
     fn kunci_reporting(&self) -> String {
         let mut o = self.lp.atur.clone();
@@ -269,6 +269,12 @@ impl App {
         self.hitung_lapor("Menghitung reporting", move |_| rp::hitung(&m, &u, &o, &s, None).map(|mut h| (Arc::new(std::mem::take(&mut h.topeng)), h)), move |a, (t, h)| {
             a.lp.ci = a.lp.ci.min(h.cut.len().saturating_sub(1));
             a.lp.terlapor = Some((versi(), t));
+            // ukuran sub-blok yang dipakai ikut tersimpan di project
+            if let Some(s) = h.sub.map(|s| s.ke_json())
+                && a.v.atur.lain_mut().insert("subPakai".into(), s.clone()) != Some(s)
+            {
+                a.tampilan_berubah();
+            }
             a.lp.hasil = Some(Jadi { h: Arc::new(h), kunci: k, _ruj: r, jam: waktu::sekarang() });
             if a.pilih == "bm.rep.2" || a.pilih == "bm.rep" {
                 a.pilih = "bm.rep.3".into();
