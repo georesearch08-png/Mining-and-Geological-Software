@@ -10,11 +10,9 @@ impl App {
         ui.horizontal_centered(|ui| {
             ui.spacing_mut().item_spacing.x = 2.0;
             let [muka, sorot, tepi] = tema::p().tombol_judul;
-            // merek: "GC-Ex" di atas nama aplikasi, seperti GC-Ex Block Model
-            let (r, _) = ui.allocate_exact_size(egui::vec2(92.0, 28.0), egui::Sense::hover());
+            let (r, _) = ui.allocate_exact_size(egui::vec2(26.0, 22.0), egui::Sense::hover());
             tema::logo(ui.painter(), egui::pos2(r.left() + 2.0, r.center().y));
-            ui.painter().text(egui::pos2(r.left() + 30.0, r.top() + 8.0), egui::Align2::LEFT_CENTER, "GC-Ex", tema::tebal(17.0), Color32::WHITE);
-            ui.painter().text(egui::pos2(r.left() + 31.0, r.top() + 23.0), egui::Align2::LEFT_CENTER, "ORE WORKS", tema::tebal(8.5), tema::merek());
+            ui.label(RichText::new("Ore Works").font(tema::tebal(15.0)).color(Color32::WHITE));
             ui.add_space(8.0);
             let nama = self.proj.as_ref().map(|p| p.nama.clone()).unwrap_or_else(|| "Project baru".into());
             egui::Frame::new().fill(muka).stroke(egui::Stroke::new(1.0, tepi)).corner_radius(5).outer_margin(egui::Margin::symmetric(0, 2)).inner_margin(egui::Margin::symmetric(8, 0)).show(ui, |ui| {
