@@ -66,7 +66,7 @@
     var bar = $('bmTb'); if (!bar) { bar = document.createElement('div'); bar.id = 'bmTb'; bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', 'Alat tampilan'); top.parentNode.insertBefore(bar, top.nextSibling); }
     if (tools.parentNode !== bar) bar.appendChild(tools);
     /* tombol yang dipasang modul lain langsung ke bilah atas (mis. layar penuh, wm.js) ikut turun */
-    [].slice.call(top.children).forEach(function (c) { if (c.matches('.brand,.dmWrap,#ttl')) return; var p = pngBtn(tools); if (c.id === 'fsBtn' && p) tools.insertBefore(c, p.nextSibling); else tools.appendChild(c); });
+    [].slice.call(top.children).forEach(function (c) { if (c.matches('.brand,.dmWrap,#ttl,#mnBar,#mnRun,#mnKrig')) return; var p = pngBtn(tools); if (c.id === 'fsBtn' && p) tools.insertBefore(c, p.nextSibling); else tools.appendChild(c); });
     if (!$('tbAll')) {
       var seg = tools.querySelector('.seg'), b = document.createElement('button'); b.type = 'button'; b.className = 'tb'; b.id = 'tbAll';
       b.title = 'Zoom ke seluruh data (arah pandang tetap)';
@@ -187,7 +187,7 @@
     min: '<svg viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 8h8"/></svg>'
   };
   var D = { pos: null };
-  function posV() { var v = LS('gcex_bm_prop'); return v === 'kanan' || v === 'lepas' ? v : 'kiri'; }
+  function posV() { var v = LS('gcex_bm_prop'); return v === 'kanan' || v === 'lepas' ? v : v || window.SHELL_APP !== 'dh' || innerWidth < 1360 ? 'kiri' : 'kanan'; }
   function lebar() { var w = +LS('gcex_sideW'); return w > 0 ? w : 310; }
   function rsz() { try { if (window.uiResize) setTimeout(uiResize, 30); } catch (e) {} }
   function tombol() {

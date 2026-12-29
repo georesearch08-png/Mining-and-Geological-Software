@@ -10,7 +10,7 @@
   var esc=function(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});};
   var LOGO='<span class="gcxw" title="GC-Ex '+SUB+'"><span class="gcx">GC-Ex</span><span class="gcxm">'+SUB+'</span></span>';
   /* samakan lebar baris bawah dengan "GC-Ex": jarak huruf baris bawah disetel */
-  function fit(w){if(!w)return;var a=w.querySelector('.gcx'),b=w.querySelector('.gcxm');if(!a||!b)return;a.style.removeProperty('font-size');b.style.removeProperty('font-size');b.style.setProperty('letter-spacing','0px','important');
+  function fit(w){if(!w||APP==='dh')return;var a=w.querySelector('.gcx'),b=w.querySelector('.gcxm');if(!a||!b)return;a.style.removeProperty('font-size');b.style.removeProperty('font-size');b.style.setProperty('letter-spacing','0px','important');
     var wa=a.getBoundingClientRect().width,wb=b.getBoundingClientRect().width,n=Math.max(1,b.textContent.length),cap=w.closest('#top')?23:30;if(!(wa>0&&wb>0))return;
     if(wb>wa){var fs=parseFloat(getComputedStyle(a).fontSize)||20,f2=Math.min(fs*wb/wa,cap);a.style.setProperty('font-size',f2.toFixed(2)+'px','important');wa=a.getBoundingClientRect().width;
       if(wb>wa){var bs=parseFloat(getComputedStyle(b).fontSize)||8;b.style.setProperty('font-size',Math.max(6.5,bs*wa/wb).toFixed(2)+'px','important');wb=b.getBoundingClientRect().width;}}

@@ -342,7 +342,7 @@ ipcMain.handle('gcex:ollamaStart', (e, host) => {
 function createWindow() {
   mainWin = new BrowserWindow({
     width: 1600, height: 950, minWidth: 1100, minHeight: 700, show: false,
-    title: APP_NAME, backgroundColor: G.theme === 'dh' ? '#f0c047' : G.theme === 'core' ? '#ecebe6' : G.theme === 'ow' ? '#1c2733' : G.theme === 'ps' ? '#f4f6f9' : G.theme === 'pso' ? '#eef2f7' : '#1f3a5f', icon: path.join(__dirname, '..', G.icon),
+    title: APP_NAME, backgroundColor: G.theme === 'dh' ? '#18191e' : G.theme === 'core' ? '#ecebe6' : G.theme === 'ow' ? '#1c2733' : G.theme === 'ps' ? '#f4f6f9' : G.theme === 'pso' ? '#eef2f7' : '#1f3a5f', icon: path.join(__dirname, '..', G.icon),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false, devTools: DEVTOOLS,
       // simpan otomatis & sinyal kunci proyek tetap berjalan normal walau jendela diminimalkan
       backgroundThrottling: false }

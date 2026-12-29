@@ -132,3 +132,13 @@ Butir di bawah berasal dari 7 November 2026 dan belum diperiksa ulang. Daftar te
   (offset 0,5 m ke dalam, kolom `sxs` > 0,8). Bila mematikan centang *Buat string ganda untuk ore
   sulfida* **tidak** menghilangkan garis keduanya, berarti ada penggandaan nyata di jalur buka
   proyek dari folder (`FP.openFolder`) yang belum tereproduksi dengan data latihan.
+
+## Tampilan Drill Hole sejak 0.25 (29 Des 2026)
+
+- Acuan tampilan: video pemilik "GCEx Drill Hole, Ordinary Kriging". Palet bawaan "GC-Ex native" (abu arang + biru baja) dalam mode
+  Gelap; sepuluh palet lama tetap ada dan memakai mode terang. Komputer yang sudah menyimpan pilihan palet tidak berganti sendiri.
+- Mode Gelap milik komputer, tidak lagi ikut berkas proyek.
+- Menu teks bilah atas ada lagi di Drill Hole (menggantikan keputusan 14 Nov 2026 "tidak ada menu kembar", khusus aplikasi ini).
+  Setiap butirnya hanya membuka node Project Tree atau tombol yang sudah ada, tidak punya fungsi sendiri.
+- Properti bawaan di kanan; di bawah Project Tree ada Lapisan.
+- Versi native (Rust) dikerjakan sesudah desain HTML disetujui pemilik.
