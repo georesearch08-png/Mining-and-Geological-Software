@@ -97,7 +97,7 @@
       if (prev && prev.cells) { var ids = {}; L.forEach(function (x) { if (prev.cells.some(function (c) { return c.pid === x.id; })) ids[x.id] = 1; });
         if (Object.keys(ids).length) nw.cells = nw.cells.filter(function (c) { return !ids[c.pid]; }).concat(prev.cells.filter(function (c) { return ids[c.pid]; })); }
       var dT = L.reduce(function (t, x) { var a = st0[x.id], b = x._stNow; return t + (a && b ? num(b.t) - num(a.t) : 0); }, 0);
-      AM.msg = (AM.msg || '') + '<div class=hint style="border-left:3px solid #7048e8;padding-left:6px">&#128274; <b>' + L.length + ' poligon terkunci</b> tidak dihitung ulang (angka beku dipakai di register, rekap & laporan).' + (Math.abs(dT) > 0.5 ? ' Bila dihitung ulang sekarang tonasenya berselisih ' + (dT > 0 ? '+' : '') + N(dT) + ' t.' : '') + '</div>';
+      AM.msg = (AM.msg || '') + '<div class=hint style="padding-left:6px">&#128274; <b>' + L.length + ' poligon terkunci</b> tidak dihitung ulang (angka beku dipakai di register, rekap & laporan).' + (Math.abs(dT) > 0.5 ? ' Bila dihitung ulang sekarang tonasenya berselisih ' + (dT > 0 ? '+' : '') + N(dT) + ' t.' : '') + '</div>';
       try { amPanel(); } catch (e) {} }
     /* label plan / register digambar ulang dengan angka beku (amRun menggambar saat x.st masih hasil hitung ulang) */
     try { updatePlot(); } catch (e) {}

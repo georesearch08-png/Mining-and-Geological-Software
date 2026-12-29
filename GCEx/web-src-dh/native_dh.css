@@ -96,17 +96,26 @@ body:not(.pt-propout) #lapis{display:none}
 #stage2{display:none;flex:1 1 0;min-width:0;border-left:1px solid var(--bd);position:relative;background:var(--sf)}
 body.rg-pisah #stage2{display:block}
 #plotDiv2{position:absolute;inset:0}
-#rgLog{display:none;position:relative;flex:0 0 auto;padding:9px 16px 9px 18px;background:var(--rg-log,var(--bg));border-bottom:1px solid var(--bd)}
-body.rg-log #rgLog{display:block}body.studio #rgLog,body.studio #vTab{display:none}
-.rgLh{all:unset;cursor:pointer;display:flex;align-items:center;gap:8px;font:650 11.5px/1 var(--ui-font);color:var(--rg-am,var(--pr))}
-.rgLh::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+#rgLog{display:none;position:relative;flex:0 0 auto;align-items:center;gap:12px;min-height:28px;box-sizing:border-box;padding:0 6px 0 14px;background:var(--rg-log,var(--bg));border-bottom:1px solid var(--bd)}
+body.rg-log #rgLog{display:flex}body.studio #rgLog,body.studio #vTab{display:none!important}
+.rgLh{all:unset;cursor:pointer;flex:none;display:flex;align-items:center;gap:7px;font:600 11px/1 var(--ui-font);color:var(--rg-am,var(--pr))}
+.rgLh::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
 .rgLh:focus-visible{outline:2px solid var(--nv-ak,var(--pr));outline-offset:3px;border-radius:3px}
-.rgLi{height:43px;overflow:hidden;margin-top:6px;font-family:var(--num-font)}
-#rgLog.buka .rgLi{height:190px;overflow:auto}
-.rgL{display:flex;align-items:center;gap:8px;height:18px;font-size:12px;color:var(--mu);white-space:nowrap}
-.rgL:last-child{height:24px;font-size:14.5px;color:var(--tx)}
+.rgLi{flex:1;min-width:0;height:20px;overflow:hidden;font-family:var(--num-font)}
+#rgLog.buka{align-items:flex-start;padding-top:7px;padding-bottom:7px}#rgLog.buka .rgLi{height:130px;overflow:auto}
+.rgMin,#rgLeg2,#gxDok button,#rgLogB{all:unset;box-sizing:border-box;cursor:pointer;color:var(--mu);font:600 11.5px/1 var(--ui-font);border-radius:4px;text-align:center}
+.rgMin{flex:none;width:24px;height:22px;line-height:22px}
+:is(.rgMin,#rgLeg2,#gxDok button,#rgLogB):hover{color:var(--tx);background:var(--prs)}
+:is(.rgMin,#rgLeg2,#gxDok button,#rgLogB):focus-visible{outline:2px solid var(--nv-ak,var(--pr))}
+#rgLogB{margin-left:auto!important;padding:0 10px!important;height:23px;line-height:23px!important}body.rg-log #rgLogB{display:none!important}
+#gxDok{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);z-index:6;display:flex;gap:6px}
+#gxDok button,#rgLeg2.kecil{height:26px;line-height:24px;padding:0 10px;background:var(--sf);border:1px solid var(--bd)}
+#rgLeg2{position:absolute;z-index:6;width:24px;height:22px;line-height:22px}#rgLeg2.kecil{width:auto}#rgLeg2[hidden]{display:none}
+#rgJalur{all:unset;box-sizing:border-box;cursor:pointer;flex:none;height:22px;padding:0 9px;margin:0 12px 0 -6px;border-radius:11px;border:1px solid rgba(255,255,255,.22);font:500 11.5px/20px var(--ui-font);color:var(--toptx)}
+#rgJalur:hover{background:rgba(255,255,255,.1)}#rgJalur:focus-visible{outline:2px solid var(--nv-ak,var(--pr))}#rgJalur[hidden]{display:none}
+.rgL{display:flex;align-items:center;gap:8px;height:20px;font-size:12px;color:var(--mu);white-space:nowrap}
+.rgL:last-child{color:var(--tx)}
 .rgL b{flex:none;font:650 10px/1 var(--ui-font);padding:3px 5px;border-radius:3px}
-.rgL:last-child b{font-size:11px;padding:4px 6px}
 .rgL.gcex b{background:var(--rg-tb,var(--tx));color:var(--rg-tg,var(--bg))}
 .rgL.geolog b{background:var(--prs);color:var(--pr2,var(--pr))}
 .rgL span{overflow:hidden;text-overflow:ellipsis}
@@ -160,6 +169,7 @@ body:not(.rg-data) #rgData{display:none}
 #rgData :is(th,td){padding:7px 2px;border-bottom:1px solid var(--bd);text-align:right}
 
 :root.app-dh #ptCard button:not(.btn-pri){background:var(--sf)!important;color:var(--tx)!important;border:1px solid var(--bs-ln)!important}
+:root.app-dh #gmBody label.gmfile{background:var(--sf)!important;color:var(--tx)!important;border-color:var(--bs-ln)!important;display:flex;align-items:center;justify-content:center}
 @media(max-width:1500px){#rgNama{display:none}}
 
 body:not(.rg-ring) #statsCard{display:none!important}
@@ -167,8 +177,20 @@ body:not(.rg-ring) #statsCard{display:none!important}
 :root.app-dh .tplg{top:12px;bottom:auto;min-width:120px;border:1px solid var(--bd);box-shadow:none}
 :root.app-dh .tplg .tplg-t{background:none!important;border:0!important;padding:7px 10px 0}
 :root.app-dh .tplg .tplg-t b{font:650 12.5px/1.2 var(--ui-font);color:var(--tx)!important}
-:root.app-dh .tplg .tplg-t button{opacity:0;box-shadow:none!important}
-:root.app-dh .tplg:is(:hover,:focus-within,.tplg-min) .tplg-t button{opacity:1}
+:root.app-dh .tplg .tplg-t button{box-shadow:none!important;background:transparent!important;border:0!important;color:var(--mu)!important;font:600 13px/20px var(--ui-font)}
+:root.app-dh .tplg .tplg-t button:hover{color:var(--tx)!important;background:var(--prs)!important}
+:root.app-dh .tplg.tplg-min{min-width:0}:root.app-dh .tplg.tplg-min .tplg-t{padding:3px 4px 3px 10px}
+:root.app-dh #tutupBtn{display:none!important}
+:root.app-dh .gxX{opacity:.8;font:600 13px/16px var(--ui-font)}
+/* menu Demo: baris datar seperti menu lain, di atas legenda dan kompas */
+:root.app-dh #top{position:relative;z-index:60}
+:root.app-dh #dmMenu{width:270px;max-height:calc(100vh - 60px);overflow:auto;border-radius:8px}
+:root.app-dh #dmMenu button:not(.sp){box-shadow:none!important;border:0!important;background:transparent!important;color:var(--tx)!important;font:400 13px/1.3 var(--ui-font);padding:7px 10px}
+:root.app-dh #dmMenu button:not(.sp):is(:hover,:focus-visible){background:var(--prs)!important}
+:root.app-dh #dmMenu button.sp{box-shadow:none!important}
+:root.app-dh #dmMenu .mh{text-transform:none;letter-spacing:0;font:600 12px/1.2 var(--ui-font)}
+:root.app-dh #dmBar{background:rgba(20,21,26,.96);border-color:rgba(255,255,255,.16);border-radius:8px;gap:12px;padding:11px 14px 14px}
+#dmBar.kecil{width:auto!important;padding:8px 12px 11px}#dmBar.kecil .dmC{display:none}
 :root.app-dh .tplg-h{font:600 12px/1.2 var(--ui-font);color:var(--mu)}
 :root.app-dh .tplg-s{width:11px;border:0}
 /* kompas datar: lingkaran, jarum, huruf Utara di luar lingkaran */

@@ -44,8 +44,8 @@
       document.querySelectorAll(d.sel).forEach(function (e) { e.classList.toggle('gxTutup', t); });
       document.querySelectorAll(d.btn || d.sel).forEach(function (e) {
         if (e.querySelector(':scope > .gxX')) return;
-        var b = document.createElement('button'); b.type = 'button'; b.className = 'gxX'; b.innerHTML = '&times;';
-        b.title = 'Tutup ' + d.nm + (d.sesi ? ' (muncul lagi saat tombol Slicer dibuka)' : ' (tampilkan lagi: tombol "Panel tersembunyi" di bilah atas)');
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'gxX'; b.innerHTML = '&minus;';
+        b.title = 'Kecilkan ' + d.nm;
         b.onclick = function (ev) { ev.stopPropagation(); ev.preventDefault(); T.tutup(d.k); };
         if (getComputedStyle(e).position === 'static') e.style.position = 'relative';
         e.appendChild(b);
@@ -63,6 +63,11 @@
       ref.parentNode.insertBefore(tb, (document.getElementById('hintBtn') || ref).nextSibling);
     }
     var nm = DAFTAR.filter(tertutup).map(function (d) { return d.nm; });
+    /* DH 0.25: yang dikecilkan menjadi tombol bernama di tepi bawah area gambar; klik = kembali ke tempatnya */
+    var st = document.getElementById('stage'), dok = document.getElementById('gxDok');
+    if (st && !dok) { dok = document.createElement('div'); dok.id = 'gxDok'; st.appendChild(dok); dok.onclick = function (e) { var b = e.target.closest('button'); if (b) T.buka(b.dataset.k); }; }
+    var isi = DAFTAR.filter(tertutup).map(function (d) { return '<button type="button" data-k="' + d.k + '" title="Tampilkan lagi">' + d.nm + ' +</button>'; }).join('');
+    if (dok && dok._h !== isi) { dok._h = isi; dok.innerHTML = isi; }
     tb.textContent = 'Panel tersembunyi (' + n + ')'; tb.title = 'Tampilkan lagi: ' + nm.join(', '); tb.classList.toggle('ada', n > 0); tb.style.display = n > 0 ? '' : 'none';
   };
   /* bilah Sayatan muncul lagi saat Slicer dibuka / tampilan 2D-3D diganti */

@@ -9,7 +9,7 @@
 4. Pembaruan: run pertama = semua blok di solid; impor ulang wireframe BERNAMA SAMA menggantikan yang lama (tidak
    dobel), identitas domain & riwayat run tetap, flag disegarkan, run berikutnya inkremental (bukan run pertama).
 5. Ganti wireframe dengan berkas bernama lain: domain tetap (id sama), ikut nama baru.
-6. Jalur ditebak (perlu konfirmasi), Demo tur berjalan, dan jalur Mulai dari nol: alat pemodelan tetap tampil.
+6. Jalur ditebak (perlu konfirmasi) dan jalur Mulai dari nol: alat pemodelan tetap tampil; Demo di Lanjutan: tetap tersembunyi.
 Pemakaian: python tools/uji/uji_fokus_lanjut_dh.py
 """
 import json, os, random, subprocess, sys, tempfile, time, urllib.request
@@ -114,7 +114,9 @@ with sync_playwright() as pw:
     x = pg.evaluate("(function(){var T=function(){PT.render(true);return PT.nodes.map(function(n){return n.id;});},o={};JLR.tebak=true;JLR.terapkan();o.tebak=T();JLR.tebak=false;DM.on=true;JLR.terapkan();o.demo=T();DM.on=false;"
                     "var m=JLR.mode;JLR.mode='nol';JLR.terapkan();o.nol=T();JLR.mode=m;JLR.terapkan();o.balik=T();return o;})()")
     print("6", x)
-    for k in ("tebak", "demo", "nol"): cek(all(q in x[k] for q in ("gm", "sl", "st", "mp")), "6 alat pemodelan tetap tampil: %s" % k)
+    # DH 0.25 (pemilik 29 Des 2026: demo disesuaikan dengan dua jalan masuk): Demo di Lanjutan ikut fokus estimasi
+    cek(not any(q in x["demo"] for q in ("gm", "sl", "st", "mp")), "6 Demo di jalur Lanjutan: alat pemodelan tetap tersembunyi")
+    for k in ("tebak", "nol"): cek(all(q in x[k] for q in ("gm", "sl", "st", "mp")), "6 alat pemodelan tetap tampil: %s" % k)
     cek("gm" not in x["balik"], "6 kembali fokus sesudahnya")
     cek(not ERR, "tanpa galat halaman: %s" % ERR[:3])
     ctx.close()

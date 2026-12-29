@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """BM 0.24.103 / DH 0.24.106: kotak melayang bisa ditutup, teks penjelas diringkas (tutup.js).
   K1 bilah Sayatan muncul saat potong slab, punya tombol x; ditutup -> hilang; tombol Slicer dibuka -> muncul lagi.
-  K2 Ringkasan ditutup -> hilang, tombol "Panel tersembunyi (1)" muncul; tetap tertutup sesudah muat ulang; tombol itu -> tampil lagi.
+  K2 Ringkasan ditutup -> hilang, tombol "Ringkasan +" muncul di tepi gambar; tetap tertutup sesudah muat ulang; tombol itu -> tampil lagi.
   K3 teks penjelas statis (.hint tanpa id) tersembunyi secara bawaan; tombol (i) menampilkannya; pesan status ber-id tetap tampil.
   K4 BM: tombol (i) & x pada Ringkasan ada, tanpa galat.
 Pemakaian: python tools/uji/uji_kerapian.py"""
@@ -34,10 +34,10 @@ with sync_playwright() as pw:
     MENU = "(t)=>{document.querySelector('#mnBar button').click();[].filter.call(document.querySelectorAll('#mnPop button'),function(b){return b.textContent===t;})[0].click();}"
     pg.evaluate(MENU, "Kartu Ringkasan"); pg.wait_for_timeout(400)
     pg.click("#statsCard > .gxX"); pg.wait_for_timeout(400)
-    k2a = not pg.evaluate(VIS, "#statsCard"); t = pg.evaluate("(function(){var b=document.getElementById('tutupBtn');return b&&b.offsetWidth?b.textContent:null;})()")
+    k2a = not pg.evaluate(VIS, "#statsCard"); t = pg.evaluate("(function(){var b=document.querySelector('#gxDok [data-k=ring]');return b&&b.offsetWidth?b.textContent:null;})()")
     muat(pg, P, "window.collars && collars.length > 0"); k2b = not pg.evaluate(VIS, "#statsCard")
-    pg.click("#tutupBtn"); pg.wait_for_timeout(400); k2c = pg.evaluate(VIS, "#statsCard") and not pg.evaluate(VIS, "#tutupBtn")
-    cek(k2a and t == "Panel tersembunyi (1)" and k2b and k2c, "K2 Ringkasan: ditutup %s, tombol %r, tetap tertutup sesudah muat ulang %s, dibuka lagi %s" % (k2a, t, k2b, k2c))
+    pg.click("#gxDok [data-k=ring]"); pg.wait_for_timeout(400); k2c = pg.evaluate(VIS, "#statsCard") and not pg.evaluate(VIS, "#gxDok [data-k=ring]")
+    cek(k2a and t == "Ringkasan +" and k2b and k2c, "K2 Ringkasan: ditutup %s, tombol %r, tetap tertutup sesudah muat ulang %s, dibuka lagi %s" % (k2a, t, k2b, k2c))
     pg.evaluate("(function(){var el=document.querySelector('#ptree .ptr[data-id=\"ov\"] .ptl')||document.querySelector('#ptree .ptr[data-id=\"set\"] .ptl');if(el)el.click();})()"); pg.wait_for_timeout(800)
     h0 = pg.evaluate(HINTS); pg.evaluate("document.getElementById('hintBtn').click()"); pg.wait_for_timeout(400); h1 = pg.evaluate(HINTS); pg.evaluate("document.getElementById('hintBtn').click()"); pg.wait_for_timeout(300)
     cek(h0[0] == 0 and h1[0] > 0 and h0[1] == h1[1] and h0[1] >= 1, "K3 penjelas: bawaan %d tampil, tombol (i) -> %d; pesan status ber-id tetap %d" % (h0[0], h1[0], h0[1]))

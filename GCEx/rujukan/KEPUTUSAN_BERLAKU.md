@@ -145,4 +145,10 @@ Butir di bawah berasal dari 7 November 2026 dan belum diperiksa ulang. Daftar te
   Slicer, Ortho, Geostatistik, dan Studio Estimasi (alat lain pindah ke menu Tampilan / Alat); tab Split, Level plan, Penampang, 3D, Log;
   strip Log sesi (GEOLOG = langkah pengguna, GC-EX = jawaban aplikasi, tidak ada AI di dalamnya); panel Properti | Data;
   kompas datar; sumbu koordinat dan Kartu Ringkasan bawaan mati, dinyalakan dari menu Tampilan.
+- Koreksi pemilik (29 Des 2026, malam): Log sesi satu baris dan bisa dikecilkan; semua yang bisa menghalangi area gambar (legenda 3D
+  dan 2D, kompas, skala, bilah Sayatan, Ringkasan, bilah demo) punya tombol "−" dan bisa dibuka lagi; tidak ada garis tebal
+  berwarna di tepi kiri kartu (dijaga uji N12), status dibedakan dengan warna bingkai penuh.
+- Dua Jalan Masuk tampil paling atas di halaman awal; jalur aktif terlihat di samping nama proyek dan bisa diklik.
+- Studio Estimasi ada di kedua jalur (sebelumnya hanya Lanjutkan). Di Mulai dari nol, domain dan solidnya dari pemodelan Drill Hole.
+- Demo mengikuti jalur: di Lanjutkan tidak memutar langkah pembuatan solid, di Mulai dari nol tidak memutar impor wireframe.
 - Versi native (Rust) dikerjakan sesudah desain HTML disetujui pemilik.

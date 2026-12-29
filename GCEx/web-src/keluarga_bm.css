@@ -34,7 +34,7 @@ body{background:var(--bg)}
 .btn-pri,#side .btn-pri,.impFoot .btn-pri,.ib:not(.ghost),.sb,.mdbtn,#bxDlg .mdbtn,#pBM .mdbtn{background-color:var(--pr)!important;border-color:var(--pr)!important;color:#fff!important;border-bottom-color:#7f4419!important}
 .btn-pri:hover,.ib:not(.ghost):hover,.sb:hover,.mdbtn:hover{background-color:var(--prh)!important;border-color:var(--prh)!important}
 .uitabs button.on,.rptabs button.on,#plTools button.on,#dmMenu .sprow button.on,#s3Box .s3seg button.on{background:var(--pr)!important;border-color:var(--pr)!important;color:#fff!important}
-.uisec.dock{border-left-color:var(--ac)!important}
+.uisec.dock{}
 input[type=checkbox],input[type=radio],input[type=range],progress{accent-color:var(--ac)}
 .sw input:checked{background:var(--ac)!important}
 a{color:var(--pr)}
@@ -49,7 +49,7 @@ a{color:var(--pr)}
 #imp .sb,#imp .ib:not(.ghost){background:var(--pr)!important;border-color:var(--pr)!important;color:#fff!important}
 #imp .sb:hover,#imp .ib:not(.ghost):hover{background:var(--prh)!important;border-color:var(--prh)!important}
 #imp .sb.ghostb,#imp label.ghostb{background:transparent!important;color:var(--pr)!important;border:1px solid var(--pr)!important}
-.gxSite{border-left-color:var(--ac)!important}
+.gxSite{}
 /* ---------- latar 3D: gradasi hangat (bawaan) / navy dof ---------- */
 #stage{background:linear-gradient(#d9d6cc,#f8f6f1)}
 #stage.bglat-lembut{background:linear-gradient(#d9d6cc,#f8f6f1)!important}

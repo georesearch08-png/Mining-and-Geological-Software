@@ -10,6 +10,10 @@
   N9 Log sesi mencatat langkah pengguna (GEOLOG) dan jawaban aplikasi (GC-EX); bisa dimatikan dari menu.
   N10 Properti: Block Model menampilkan jumlah blok yang sama dengan modelnya + histogram; tab Data berisi statistik.
   N11 tombol yang disembunyikan dari bilah alat tidak ada yang tampil ganda; judul proyek dan Berkas ada di bilah atas.
+  N12 tidak ada garis tebal di satu sisi kiri kotak: tidak di aturan gaya, tidak di kotak yang tampil.
+  N13 yang menutupi gambar bisa dikecilkan dan dibuka lagi: legenda 3D dan 2D, kompas, skala, Log sesi (tinggi <= 32 px).
+  N14 Demo mengikuti jalan masuk: Lanjutkan tanpa langkah pembuatan solid, Mulai dari nol tanpa langkah wireframe impor.
+  N15 Studio Estimasi terbuka di jalur Mulai dari nol; tahap Domain membuka Geomodeller.
   N7 teks utama terbaca (kontras >= 4,5:1) dan tidak ada galat halaman.
 Pakai: python tools/uji/uji_native_dh.py"""
 import sys
@@ -51,13 +55,32 @@ with sync_playwright() as pw:
     LG = "[].slice.call(document.querySelectorAll('#rgLog .rgL')).slice(-2).map(e=>[e.className.replace('rgL','').trim(),e.lastElementChild.textContent])"
     g = pg.evaluate(LG); MN = "(t)=>{document.querySelector('#mnBar button').click();[].filter.call(document.querySelectorAll('#mnPop button'),b=>b.textContent===t)[0].click();}"
     pg.evaluate(MN, 'Log sesi'); l0 = pg.evaluate("document.getElementById('rgLog').offsetHeight"); pg.evaluate(MN, 'Log sesi'); l1 = pg.evaluate("document.getElementById('rgLog').offsetHeight")
-    cek([x[0] for x in g] == ['geolog', 'gcex'] and 'Block Model' in g[0][1] and l0 == 0 and l1 > 60, "N9 Log sesi %s, tinggi mati/nyala %s/%s" % (g, l0, l1))
+    cek([x[0] for x in g] == ['geolog', 'gcex'] and 'Block Model' in g[0][1] and l0 == 0 and 20 <= l1 <= 32, "N9 Log sesi %s, tinggi mati/nyala %s/%s" % (g, l0, l1))
     f = pg.evaluate("[document.getElementById('rgFakta').innerText.replace(/\\s+/g,' '), BX.m.n.toLocaleString('id-ID'), document.querySelectorAll('#rgFakta .rgG rect').length]")
     pg.evaluate("document.querySelector('#rgTab [data-t=data]').click()"); pg.wait_for_timeout(300)
     d = pg.evaluate("[document.getElementById('rgData').innerText, [].filter.call(document.getElementById('side').children,e=>e.offsetHeight).map(e=>e.id)]"); pg.evaluate("document.querySelector('#rgTab [data-t=prop]').click()")
     cek(f[1] in f[0] and f[2] > 5 and 'Sampel' in d[0] and d[1] == ['rgTab', 'rgData'], "N10 Properti %s; Data %s" % (f, d[1]))
     v = pg.evaluate("[[].filter.call(document.querySelectorAll('#bmTb button,#bmTb label'),e=>e.offsetWidth).map(e=>e.textContent.trim().replace(/\\s+/g,' ')), document.getElementById('rgJudul').textContent, document.querySelector('#pjBtn span').textContent, document.getElementById('mnBar').previousElementSibling.id]")
     cek(v[0][:4] == ['Top', 'Front', 'Side', 'Iso'] and len(v[0]) <= 9 and v[1] and v[2:] == ['Berkas', 'pjWrap'], "N11 bilah alat %s, judul %r" % (v[0], v[1]))
+    GB = """(()=>{var o=[],p=v=>parseFloat(v)||0;[].forEach.call(document.styleSheets,function(s){var R;try{R=s.cssRules;}catch(e){return;}[].forEach.call(R,function(r){if(!r.style||/plotly|data-title/.test(r.selectorText||''))return;var l=p(r.style.borderLeftWidth),k=p(r.style.borderRightWidth);if(l>=2&&l>k)o.push(r.selectorText);});});
+      [].forEach.call(document.querySelectorAll('body *'),function(e){if(!e.offsetWidth)return;var c=getComputedStyle(e);if(p(c.borderLeftWidth)>=2&&p(c.borderLeftWidth)>p(c.borderRightWidth))o.push((e.id||e.className)+'');});return o;})()"""
+    pg.evaluate("gsToggle()"); pg.wait_for_timeout(1200); g1 = pg.evaluate(GB); pg.evaluate("gsToggle()"); pg.wait_for_timeout(500)
+    cek(g1 == [], "N12 tanpa garis tebal kiri %s" % g1[:6])
+    TG = "(s)=>{var e=document.querySelector(s);return e&&e.offsetWidth?e.offsetHeight:0;}"; J = []
+    t0 = pg.evaluate(TG, '#tpLeg'); pg.click('#tpLeg button'); pg.wait_for_timeout(200); t1 = pg.evaluate(TG, '#tpLeg'); pg.click('#tpLeg button'); pg.wait_for_timeout(200); J.append([t0, t1, pg.evaluate(TG, '#tpLeg')])
+    for q, k in [('#cpBox', 'komp'), ('#plotDiv>.gxSkala', 'skala')]:
+        t0 = pg.evaluate(TG, q); pg.click(q + '>.gxX'); pg.wait_for_timeout(300); t1 = pg.evaluate(TG, q); pg.click('#gxDok [data-k=%s]' % k); pg.wait_for_timeout(300); J.append([t0, t1, pg.evaluate(TG, q)])
+    pg.click('#rgLog .rgMin'); pg.wait_for_timeout(300); l0 = pg.evaluate(TG, '#rgLog'); pg.click('#rgLogB'); pg.wait_for_timeout(300); J.append([28, l0, pg.evaluate(TG, '#rgLog')])
+    LG2 = '#plotDiv .infolayer .legend'; BX2 = "(s)=>{var e=document.querySelector(s);return e?Math.round(e.getBoundingClientRect().height):0;}"
+    pg.evaluate(TAB, 'pen'); pg.wait_for_timeout(2500); t0 = pg.evaluate(BX2, LG2); pg.click('#rgLeg2'); pg.wait_for_timeout(2000); t1 = pg.evaluate(BX2, LG2); pg.click('#rgLeg2'); pg.wait_for_timeout(2000); J.append([t0, t1, pg.evaluate(BX2, LG2)]); pg.evaluate(TAB, '3d'); pg.wait_for_timeout(1500)
+    cek(all(a > 0 and b < a * 0.6 and c == a for a, b, c in J), "N13 [tinggi, dikecilkan, dibuka lagi] legenda 3D, kompas, skala, Log sesi, legenda 2D: %s" % J)
+    DM_ = "(m)=>{var a=JLR.mode;JLR.mode=m;try{return dmSteps().map(x=>x.t);}finally{JLR.mode=a;}}"; dl = pg.evaluate(DM_, 'lanjut'); dn = pg.evaluate(DM_, 'nol'); SOL = 'Model vein HW / FW \u2192 solid (RBF)'; WF_ = 'Jadikan wireframe sebagai domain'
+    cek(SOL in dn and SOL not in dl and WF_ in dl and WF_ not in dn and all('Kecilkan yang menghalangi' in x for x in (dl, dn)), "N14 Demo: Lanjutkan %d langkah, Mulai dari nol %d langkah" % (len(dl), len(dn)))
+    pg.evaluate("window.__m=JLR.mode;JLR.mode='nol';JLR.terapkan();PT.render(true)"); pg.wait_for_timeout(1200); pg.click('#stBtn'); pg.wait_for_timeout(1200); pg.click('#stNav [data-st=dom]'); pg.wait_for_timeout(1200)
+    z = pg.evaluate("[document.body.classList.contains('studio'),PT.sel,document.querySelector('#stNav .on')&&document.querySelector('#stNav .on').dataset.st,document.getElementById('stBaru')&&document.getElementById('stBaru').textContent,document.getElementById('side').offsetWidth]")
+    pg.evaluate("window.__a=PT.u.ask;PT.u.ask=()=>'Uji_Nol';document.getElementById('stBaru').click();PT.u.ask=window.__a"); pg.wait_for_timeout(900); z3 = pg.evaluate("[].map.call(document.querySelectorAll('#stBar .stChip'),e=>e.textContent)")
+    pg.screenshot(path='/tmp/uji_native_studio_nol.png'); pg.click('#stExit'); pg.wait_for_timeout(800); z2 = pg.evaluate("document.body.classList.contains('studio')"); pg.evaluate("JLR.mode=window.__m;JLR.terapkan();PT.select('bm');PT.render(true)"); pg.wait_for_timeout(1200)
+    cek(z[0] and str(z[1]).startswith('gm') and z[2] == 'dom' and z[3] and z[4] > 300 and not z2 and any('Uji_Nol' in q for q in z3), "N15 Studio di Mulai dari nol %s; domain baru %s" % (z, z3))
     KT = """(()=>{var o=[];document.querySelectorAll('#top button,#bmTb button,#vTab button,#lapis button,#ptree .ptl,#side label,#side button,#status span').forEach(function(e){if(!e.offsetWidth||e.disabled||!e.textContent.trim())return;
       var c=getComputedStyle(e),bg='';for(var p=e;p;p=p.parentElement){var g=getComputedStyle(p).backgroundColor,m=g.match(/[\\d.]+/g);if(m&&(m.length<4||+m[3]>=0.9)){bg=g;break;}}o.push([e.textContent.trim().slice(0,30),c.color,bg]);});return o;})()"""
     K = [(t, round(kontras(rgb(a), rgb(g)), 2)) for t, a, g in pg.evaluate(KT) if rgb(a) and rgb(g)]

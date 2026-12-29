@@ -287,8 +287,10 @@
 
   /* ---------- D. legenda ---------- */
   var LS = function () { try { return JSON.parse(localStorage.getItem('gcex_tp_leg') || '{}'); } catch (e) { return {}; } };
-  TP.leg = Object.assign({ on: true, min: false }, LS());
+  TP.leg = Object.assign({ on: true, min: false }, LS(), window.SHELL_APP === 'dh' ? { on: true } : null);
   TP.legSet = function (k, v) { TP.leg[k] = v; try { localStorage.setItem('gcex_tp_leg', JSON.stringify(TP.leg)); } catch (e) { } updatePlot(); };
+  /* DH 0.25: kecilkan / buka lewat satu tombol di pojok; 3D tidak digambar ulang */
+  TP.legMin = function () { TP.leg.min = !TP.leg.min; TP.leg.on = true; try { localStorage.setItem('gcex_tp_leg', JSON.stringify(TP.leg)); } catch (e) { } var b = E('tpLeg'); if (VIEW2D || !b || !b.querySelector('.tplg-b')) { updatePlot(); return; } b.classList.toggle('tplg-min', TP.leg.min); var t = b.querySelector('.tplg-t button'); t.innerHTML = TP.leg.min ? '+' : '&minus;'; t.title = TP.leg.min ? 'Buka' : 'Kecilkan'; };
   var warna = function (t) { var c = (t.line && typeof t.line.color === 'string' && t.line.color) || (t.marker && typeof t.marker.color === 'string' && t.marker.color) || (typeof t.color === 'string' && t.color) || (t.fillcolor) || ''; return c; };
   var bentuk = function (t) { return t.type === 'mesh3d' ? 'kotak' : (t.mode && t.mode.indexOf('lines') >= 0 && !(t.mode.indexOf('markers') >= 0)) ? 'garis' : 'titik'; };
   TP.legHtml = function (traces) {
@@ -324,14 +326,14 @@
     var body = TP.leg.on ? TP.legHtml(traces) : '';
     if (!TP.leg.on || !body) { box.className = 'tplg tplg-pill'; box.innerHTML = TP.leg.on ? '' : '<button onclick="TP.legSet(&#39;on&#39;,true)" title="Tampilkan legenda">&#9776; Legenda</button>'; box.style.display = TP.leg.on ? 'none' : ''; return; }
     box.style.display = ''; box.className = 'tplg' + (TP.leg.min ? ' tplg-min' : '');
-    box.innerHTML = '<div class=tplg-t><b>Legenda</b><span><button onclick="TP.legSet(&#39;min&#39;,' + (!TP.leg.min) + ')" title="' + (TP.leg.min ? 'Buka' : 'Kecilkan') + '">' + (TP.leg.min ? '+' : '&minus;') + '</button><button onclick="TP.legSet(&#39;on&#39;,false)" title="Tutup">&times;</button></span></div>' + (TP.leg.min ? '' : '<div class=tplg-b>' + body + '</div>');
+    box.innerHTML = '<div class=tplg-t><b>Legenda</b><span><button onclick="TP.legMin()" title="' + (TP.leg.min ? 'Buka' : 'Kecilkan') + '">' + (TP.leg.min ? '+' : '&minus;') + '</button></span></div><div class=tplg-b>' + body + '</div>';
   };
   var css = document.createElement('style');
   css.textContent = '.tplg{position:absolute;right:12px;bottom:12px;z-index:5;min-width:190px;max-width:270px;max-height:58%;display:flex;flex-direction:column;background:var(--sf,#fff);color:var(--tx,#1c2733);border:1px solid var(--bd,#d9dee5);border-radius:10px;box-shadow:0 4px 14px rgba(16,24,40,.16);font:12px "Segoe UI",Roboto,Arial,sans-serif}' +
     '.tplg-t{display:flex;align-items:center;justify-content:space-between;padding:7px 10px;border-bottom:1px solid var(--bd,#d9dee5)}.tplg-t b{font-size:13px;color:var(--pr,#1f3a5f)}' +
     '.tplg-t button,.tplg-pill button{border:1px solid var(--bd,#d9dee5);background:var(--sf2,#f5f7fa);color:var(--tx,#1c2733);border-radius:6px;width:22px;height:22px;margin-left:4px;padding:0;line-height:18px;cursor:pointer}' +
     '.tplg-pill{min-width:0;background:transparent;border:0;box-shadow:none}.tplg-pill button{width:auto;height:auto;padding:5px 10px;font-weight:600;box-shadow:0 2px 8px rgba(16,24,40,.15)}' +
-    '.tplg-min .tplg-t{border-bottom:0}.tplg-b{overflow:auto;padding:4px 10px 8px}.tplg-h{font-weight:700;color:var(--pr,#1f3a5f);margin:8px 0 3px}.tplg-n{color:var(--mu,#5b6b7c);font-size:11px;margin:-2px 0 3px}' +
+    '.tplg-min .tplg-t{border-bottom:0}.tplg-min .tplg-b{display:none}.tplg-b{overflow:auto;padding:4px 10px 8px}.tplg-h{font-weight:700;color:var(--pr,#1f3a5f);margin:8px 0 3px}.tplg-n{color:var(--mu,#5b6b7c);font-size:11px;margin:-2px 0 3px}' +
     '.tplg-i{display:flex;align-items:center;gap:7px;margin:2px 0;line-height:16px}.tplg-i small{color:var(--mu,#5b6b7c)}.tplg-s{flex:0 0 auto;width:16px;height:11px;border-radius:2px;border:1px solid rgba(0,0,0,.18)}' +
     '.tplg-s.garis{height:3px;border:0;border-radius:2px}.tplg-s.titik{width:10px;height:10px;border-radius:50%;margin:0 3px}';
   document.head.appendChild(css);

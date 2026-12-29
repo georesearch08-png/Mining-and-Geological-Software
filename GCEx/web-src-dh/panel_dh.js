@@ -22,7 +22,8 @@
   }
   P.log = function () {
     box = document.createElement('div'); box.id = 'rgLog';
-    box.innerHTML = '<button type="button" class="rgLh" aria-expanded="false" title="Buka / lipat seluruh log sesi">Log sesi</button><div class="rgLi" role="log"></div>';
+    box.innerHTML = '<button type="button" class="rgLh" aria-expanded="false" title="Buka / lipat seluruh log sesi">Log sesi</button><div class="rgLi" role="log"></div><button type="button" class="rgMin" title="Kecilkan">&minus;</button>';
+    box.lastChild.onclick = function () { RUANG.ubah('log', true); setTimeout(uiResize, 60); };
     box.firstChild.onclick = function () { var b = box.classList.toggle('buka'); box.firstChild.setAttribute('aria-expanded', b ? 'true' : 'false'); gambarLog(); setTimeout(uiResize, 30); };
     gambarLog(); return box;
   };

@@ -56,6 +56,6 @@ function am3Box(){var F=am3Flitches(),ks=Object.keys(AM.res).sort(function(a,b){
      (mdlOk?'':' Export .mdl aktif bila block model dibuka dari file .mdl; untuk block model CSV pakai Sub-blok as-mined semua flitch (CSV).')+'</div>';
   h+='<div class=hint>'+(AM3.msg?AM3.msg+' ':'')+'Model gabungan = semua sub-blok as-mined dari semua flitch (sub-blok yang sama dari run berbeda diambil yang terakhir).'+'</div></div>';return h;}
 (function(){var _p=amPanel;amPanel=function(){var r=_p.apply(this,arguments);try{var el=$('amBody');if(!el||!BX.m)return r;var sec=el.querySelector('.uisec[data-k="5"]');var host=sec||el;var d=document.createElement('div');d.innerHTML=am3Box();host.appendChild(d.firstChild);}catch(e){console.error(e);}return r;};})();
-(function(){var st=document.createElement('style');st.textContent='#amBody .am3box{margin-top:10px;padding:7px 8px;border:1px solid var(--bd);border-left:4px solid var(--pr);border-radius:6px;background:var(--sf2)}'+
+(function(){var st=document.createElement('style');st.textContent='#amBody .am3box{margin-top:10px;padding:7px 8px;border:1px solid var(--bd);border-radius:6px;background:var(--sf2)}'+
   '#amBody .am3t{width:100%;font-size:11px;margin-top:4px}#amBody .am3t td,#amBody .am3t th{padding:2px 4px;text-align:right}#amBody .am3t td:first-child,#amBody .am3t th:first-child{text-align:left}#amBody .am3t tr.tot td{font-weight:700;border-top:2px solid var(--pr)}#amBody .am3t tr.am3no{opacity:.7}'+
   '#amBody .am3ly{display:flex;flex-direction:column;gap:1px;margin-top:4px}';document.head.appendChild(st);})();

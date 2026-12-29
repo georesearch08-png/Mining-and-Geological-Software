@@ -66,7 +66,7 @@
     var bar = $('bmTb'); if (!bar) { bar = document.createElement('div'); bar.id = 'bmTb'; bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', 'Alat tampilan'); top.parentNode.insertBefore(bar, top.nextSibling); }
     if (tools.parentNode !== bar) bar.appendChild(tools);
     /* tombol yang dipasang modul lain langsung ke bilah atas (mis. layar penuh, wm.js) ikut turun */
-    [].slice.call(top.children).forEach(function (c) { if (c.matches('.brand,.dmWrap,#ttl,#mnBar,#mnRun,#mnKrig,#rgJudul,#rgNama')) return; var p = pngBtn(tools); if (c.id === 'fsBtn' && p) tools.insertBefore(c, p.nextSibling); else tools.appendChild(c); });
+    [].slice.call(top.children).forEach(function (c) { if (c.matches('.brand,.dmWrap,#ttl,#mnBar,#mnRun,#mnKrig,#rgJudul,#rgJalur,#rgNama')) return; var p = pngBtn(tools); if (c.id === 'fsBtn' && p) tools.insertBefore(c, p.nextSibling); else tools.appendChild(c); });
     if (!$('tbAll')) {
       var seg = tools.querySelector('.seg'), b = document.createElement('button'); b.type = 'button'; b.className = 'tb'; b.id = 'tbAll';
       b.title = 'Zoom ke seluruh data (arah pandang tetap)';

@@ -52,7 +52,7 @@ body.dark #imp .card .no{background:var(--pr)!important;color:#11151d!important}
 #imp .sb:hover,#imp .ib:not(.ghost):hover{background:var(--pr)!important;border-color:var(--pr)!important}
 #imp .sb.ghostb,#imp label.ghostb{background:transparent!important;color:var(--pr)!important;border:1px solid var(--pr)!important}
 body.dark #imp .sb{background:var(--pr)!important;color:#11151d!important}
-.gxSite{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:end;background:var(--sf);border:1px solid var(--bd);border-left:3px solid var(--pr2);border-radius:6px;padding:12px 14px;margin-top:4px}
+.gxSite{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:end;background:var(--sf);border:1px solid var(--bd);border-radius:6px;padding:12px 14px;margin-top:4px}
 .gxSite label{grid-column:1/-1;font-size:12px!important;font-weight:700!important;letter-spacing:.04em;text-transform:uppercase;color:var(--mu)!important;margin:0!important}
 .gxSite input{height:34px!important;font:600 15px/1 var(--ui-font,'Segoe UI',Tahoma,Arial,sans-serif)!important}
 .gxSite small{grid-column:1/-1;font-size:12px;color:var(--mu)}
