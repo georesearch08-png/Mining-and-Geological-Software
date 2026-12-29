@@ -89,7 +89,11 @@ impl App {
 
     fn bilah_menu(&mut self, ui: &mut Ui, sempit: bool) {
         ui.horizontal_wrapped(|ui| {
-            ui.label(RichText::new("▲").color(tema::PRI).size(17.0));
+            let ikon = self.ikon.get_or_insert_with(|| {
+                let g = egui::ColorImage::from_rgba_unmultiplied([48, 48], include_bytes!("../ikon_kecil.rgba"));
+                ui.ctx().load_texture("ikon", g, egui::TextureOptions::LINEAR)
+            });
+            ui.add(egui::Image::new((ikon.id(), vec2(24.0, 24.0))));
             ui.label(tebal("Nugget Wolf").size(16.0));
             ui.add_space(8.0);
             if ui.add(utama("+ Buka data")).clicked() {

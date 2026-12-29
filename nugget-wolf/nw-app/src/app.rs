@@ -111,6 +111,7 @@ pub struct App {
     pub lapis: [bool; 3],
     /// legenda, kompas dikecilkan
     pub ringkas: [bool; 2],
+    pub ikon: Option<egui::TextureHandle>,
     pub warna: Warna,
     pub iris: Iris,
     pub kamera: Kamera,
@@ -147,6 +148,7 @@ impl App {
             gt: None,
             lapis: [true; 3],
             ringkas: [false; 2],
+            ikon: None,
             warna: Warna::Kriging,
             iris: Iris { aktif: false, sumbu: 1, posisi: 0.0, tebal: 20.0 },
             kamera: Kamera { az: 145.0, miring: 28.0, ..Default::default() },
