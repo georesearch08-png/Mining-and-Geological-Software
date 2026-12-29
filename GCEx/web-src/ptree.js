@@ -81,7 +81,7 @@
     sp.addEventListener('dblclick',function(){LS('gcex_ptH','0');setH((col.getBoundingClientRect().height||600)*0.46);});
     window.addEventListener('resize',function(){var h=wrap.getBoundingClientRect().height;setH(h);});
     /* lebar bawaan kolom sedikit lebih lebar untuk tree */
-    try{if(!(+LS('gcex_sideW')>0)&&window.uiSideW&&uiSideW()<310)uiSideW(310);}catch(e){}
+    try{var w0=window.SHELL_APP==='dh'?280:310;if(!(+LS('gcex_sideW')>0)&&window.uiSideW&&uiSideW()!==w0)uiSideW(w0);}catch(e){}
     return true;}
   /* ---------- data ---------- */
   T.flatAll=function(L,out){out=out||[];(L||[]).forEach(function(n){out.push(n);if(n.kids)T.flatAll(n.kids,out);});return out;};
@@ -97,7 +97,7 @@
   /* ---------- gambar ---------- */
   function rowHtml(n,d){if(n.addRow)return '<div class="ptr ptadd" role="treeitem" aria-level="'+(d+1)+'" data-id="'+esc(n.id)+'" style="--d:'+d+'" title="'+esc(n.hint)+'"><span class="ptc no"></span><span class="ptk no"></span><span class="ptl">'+esc(n.t)+'</span></div>';
     var has=n.kids&&n.kids.length,op=has&&T.open[n.id],ck=n.chk===true||n.chk===false;
-    return '<div class="ptr'+(T.sel===n.id?' sel':'')+(n.dim?' dim':'')+(n.fold?' fold':'')+(n.info?' info':'')+'" role="treeitem" aria-level="'+(d+1)+'"'+(has?' aria-expanded="'+(op?'true':'false')+'"':'')+' data-id="'+esc(n.id)+'" style="--d:'+d+'" title="'+esc(n.hint||n.t)+'">'+
+    return (n.grup?'<div class="ptg" role="presentation">'+esc(n.grup)+'</div>':'')+'<div class="ptr'+(T.sel===n.id?' sel':'')+(n.dim?' dim':'')+(n.fold?' fold':'')+(n.info?' info':'')+'" role="treeitem" aria-level="'+(d+1)+'"'+(has?' aria-expanded="'+(op?'true':'false')+'"':'')+' data-id="'+esc(n.id)+'" style="--d:'+d+'" title="'+esc(n.hint||n.t)+'">'+
       '<span class="ptc'+(has?'':' no')+'">'+(has?(op?'&#9662;':'&#9656;'):'')+'</span>'+
       (ck?'<span class="ptk'+(n.chk?' on':'')+'" role="checkbox" aria-checked="'+(n.chk?'true':'false')+'" title="'+(n.chk?'Sembunyikan':'Tampilkan')+'"></span>':'<span class="ptk no"></span>')+
       (n.step?'<span class="pts'+(n.st?' '+n.st:'')+'" title="'+({done:'Selesai',next:'Langkah berikutnya',todo:'Belum dikerjakan',opt:'Opsional',part:'Sebagian'}[n.st]||'')+'"></span>':'')+'<span class="pti">'+(IC[n.ic]||IC.folder)+'</span><span class="ptl">'+esc(n.t)+'</span>'+(n.mark?'<span class="ptm">'+esc(n.mark)+'</span>':'')+(n.b!=null&&n.b!==''?'<span class="ptn">'+esc(n.b)+'</span>':'')+
@@ -254,7 +254,7 @@
     '#ptWrap .ptb{display:flex;gap:2px}#ptWrap .ptb button{all:unset;cursor:pointer;width:22px;height:20px;text-align:center;border-radius:4px;color:var(--mu,#6b7785);font-size:13px;line-height:20px}#ptWrap .ptb button:hover{background:var(--pthov);color:var(--tx,#1c2733)}',
     '#ptree{flex:1;overflow:auto;padding:3px 0 8px;outline:none;font-size:12px;user-select:none}',
     '.ptr{display:flex;align-items:center;gap:3px;height:22px;padding:0 4px 0 calc(4px + var(--d)*14px);cursor:default;white-space:nowrap;color:var(--tx,#1c2733);border:1px solid transparent;border-left:0;border-right:0}',
-    '.ptr:hover{background:var(--pthov)}.ptr.sel{background:var(--ptsel);border-color:var(--ptselln)}#ptree:focus .ptr.sel{box-shadow:inset 3px 0 0 var(--pr,#1f3a5f)}',
+    '.ptr:hover{background:var(--pthov)}.ptr.sel{background:var(--ptsel);border-color:var(--ptselln)}#ptree:focus-visible .ptr.sel{box-shadow:inset 0 0 0 1px var(--pr,#1f3a5f)}',
     '.ptr.dim .ptl{color:var(--mu,#8a95a3)}.ptr.fold>.ptl{font-weight:600}.ptr.info{cursor:default}.ptr.info:hover{background:transparent}.ptr.info .ptl{color:var(--mu,#8a95a3)}',
     '.ptc{flex:0 0 12px;text-align:center;font-size:10px;color:var(--mu,#6b7785);cursor:pointer}.ptc.no{cursor:default}',
     '.ptk{flex:0 0 13px;height:13px;border:1px solid #8996a6;border-radius:3px;background:var(--sf,#fff);cursor:pointer;position:relative}.ptk.no{border-color:transparent;background:none;cursor:default}',

@@ -83,8 +83,8 @@
       var n = DG.c2.length;
       if (n !== nAkhir + 1) { nAkhir = n; return _draw.apply(this, arguments); }
       var q = DG.c2[n - 1], b = px(q); if (!b) { nAkhir = n; return _draw.apply(this, arguments); }
-      DG.c2.pop(); var a = n > 1 ? px(DG.c2[n - 2]) : null, t0 = performance.now(), dur = a ? DMH.garis : 0, self = this;
-      if (!a) { var tt = DMH.ke(b[0], b[1], false); anim = 1; setTimeout(function () { anim = null; DG.c2.push(q); nAkhir = DG.c2.length; DG.hov = null; DMH.tap(); _draw.call(self); }, tt); return; }
+      DG.c2.pop(); var a = n > 1 ? px(DG.c2[n - 2]) : null, t0 = performance.now(), dur = a ? Math.min(DMH.garis, 600 * (DM.spd || 1)) : 0, self = this;
+      if (!a) { var tt = Math.min(DMH.ke(b[0], b[1], false), 600 * (DM.spd || 1)); anim = 1; setTimeout(function () { anim = null; DG.c2.push(q); nAkhir = DG.c2.length; DG.hov = null; DMH.tap(); _draw.call(self); }, tt); return; }
       DMH.ke(a[0], a[1], false, true); anim = 1;
       var f = function () {
         if (!aktif()) { anim = null; DG.c2.push(q); nAkhir = DG.c2.length; DG.hov = null; _draw.call(self); return; }

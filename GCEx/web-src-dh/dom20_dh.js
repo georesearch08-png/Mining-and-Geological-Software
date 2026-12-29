@@ -53,8 +53,8 @@
           var row=btn.closest('.row')||btn.parentNode;row.parentNode.insertBefore(a,row);
           var sm=b.querySelector('details.gmdet summary');if(sm&&id)sm.innerHTML='Parameter estimasi domain aktif: <b>'+gmE(name(id))+'</b>';}}catch(e){console.error(e);}
       return r;};}
-  var st=document.createElement('style');st.textContent='.gsDomBar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 10px 2px;padding:6px 8px;border:1px solid var(--bd);border-left:3px solid var(--mu);border-radius:6px;background:var(--sf2);font-size:12px}'+
-    '.gsDomBar.on{border-left-color:var(--pr)}.gsDomBar>span{font-weight:700;color:var(--pr)}.gsDomBar select{flex:1;min-width:140px;height:26px}.gsDomBar small{width:100%;color:var(--mu)}.gsDomBar small.warn{color:var(--dn)}';
+  var st=document.createElement('style');st.textContent='.gsDomBar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 10px 2px;padding:6px 8px;border:1px solid var(--bd);border-radius:6px;background:var(--sf2);font-size:12px}'+
+    '.gsDomBar.on{border-color:var(--pr)}.gsDomBar>span{font-weight:700;color:var(--pr)}.gsDomBar select{flex:1;min-width:140px;height:26px}.gsDomBar small{width:100%;color:var(--mu)}.gsDomBar small.warn{color:var(--dn)}';
   document.head.appendChild(st);
   try{gsBar();}catch(e){}
 })();

@@ -112,9 +112,9 @@
     var b = document.body; if (!b) return;
     var lj = JLR.mode === 'lanjut';
     b.classList.toggle('jlr-nol', JLR.mode === 'nol'); b.classList.toggle('jlr-lanjut', lj);
-    b.classList.toggle('jlr-nowf', !JLR.boleh('wf')); b.classList.toggle('jlr-nobm', !JLR.boleh('bm')); b.classList.toggle('jlr-nopar', !JLR.boleh('par')); b.classList.toggle('jlr-fokus', JLR.fokus());
+    b.classList.toggle('jlr-nowf', !JLR.boleh('wf')); b.classList.toggle('jlr-nobm', !JLR.boleh('bm')); b.classList.toggle('jlr-nopar', !JLR.boleh('par')); b.classList.toggle('jlr-fokus', JLR.fokus()); b.classList.toggle('jlr-studio', JLR.bolehStudio());
     pita(); teks();
-    try { if (!JLR.fokus() && b.classList.contains('studio')) JLR.studio(false); } catch (e) {}
+    try { if (!JLR.bolehStudio() && b.classList.contains('studio')) JLR.studio(false); } catch (e) {}
     try { if (window.PT && PT.render) PT.render(true); } catch (e) {}
     try { if (JLR.boleh('wf') === false && window.PT && /^wf(\.|$)/.test(String(PT.sel || ''))) PT.select('gm'); } catch (e) {}
   };
@@ -282,8 +282,11 @@
      Yang tidak tampil: Geomodeller Vein (pembangun solid RBF, flag, string), Geomodeller Stratified-Laterite,
      Struktur Geologi, Peta (Mapping), Serap wireframe, Autorun Wireframe. Solid domain = wireframe impor (batas
      eksak): "Jadikan domain", dan "Ganti wireframe" untuk memperbaruinya tanpa kehilangan riwayat run.
-     Tidak berlaku selagi jalur masih tebakan (perlu konfirmasi) dan selagi Demo tur berjalan. Jalur nol tidak berubah. */
-  JLR.fokus = function () { return JLR.mode === 'lanjut' && !JLR.tebak && !ok(function () { return !!DM.on; }, false); };
+     Tidak berlaku selagi jalur masih tebakan (perlu konfirmasi). Jalur nol tidak berubah.
+     DH 0.25: berlaku juga selagi Demo berjalan; langkah pemodelan tidak ikut demo jalur Lanjutan (demo_dh.js). */
+  JLR.fokus = function () { return JLR.mode === 'lanjut' && !JLR.tebak; };
+  /* Studio Estimasi: kedua jalan masuk (pemilik 29 Des 2026). Mulai dari nol memakai domain & solid buatan Drillhole sendiri. */
+  JLR.bolehStudio = function () { return !!JLR.mode && !JLR.tebak; };
   function tolakFokus() {
     var t = 'Di jalur <b>Lanjutan</b>, solid domain tidak dibangun di GC-Ex Drillhole. Buat / perbarui di <b>Ore Works</b> (atau Leapfrog / Surpac), ' +
       'lalu import di node <b>Import Wireframe Geologi</b> dan pilih <i>Jadikan domain</i> atau <i>Ganti wireframe</i>.';
@@ -396,7 +399,7 @@
       return r;
     }; mePanel._jlrF = 1;
   }
-  /* ================= STUDIO ESTIMASI (tahap C): tampilan lebar di jalur Lanjutan =================
+  /* ================= STUDIO ESTIMASI (tahap C): tampilan lebar, kedua jalur =================
      Hanya tata letak dan pintu tambahan. Semua tombol memanggil fungsi inti yang sama dengan Project Tree / panel:
      gxDomAct (domain aktif), PT.select / gsToggle + gsTab (tahap), meRunAct (jalankan), JLR.wfGanti (ganti wireframe).
      Keadaan dibaca ulang dari sumbernya (GM.act, GS.open, PT.sel, ME.job) sehingga perubahan dari pintu lain ikut tampil. */
@@ -404,7 +407,7 @@
     ['par', 'Parameter', 'me.2'], ['run', 'Jalankan', 'me.3'], ['val', 'Validasi', 'val'], ['lap', 'Laporan', 'rep']];
   var escS = function (t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var stCss = document.createElement('style');
-  stCss.textContent = '#stBar,#stNav{display:none}body:not(.jlr-fokus) #stBtn{display:none!important}body.jlr-fokus #meBody input[title="Ikut run"]{display:none}' +
+  stCss.textContent = '#stBar,#stNav{display:none}body:not(.jlr-studio) #stBtn{display:none!important}body.jlr-fokus #meBody input[title="Ikut run"]{display:none}' +
     'body.studio #stBar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 10px;border-bottom:1px solid var(--bd);background:var(--sf)}' +
     '#stBar button{min-height:30px;padding:0 10px;border:1px solid var(--bd);border-radius:6px;background:var(--sf);color:inherit;font:inherit;font-size:12px;cursor:pointer}' +
     '#stBar button.stChip{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-height:36px;line-height:1.15}' +
@@ -427,7 +430,7 @@
     return { id: d.id, c: [
       JLR.siap(d.id) ? 'siap' : 'belum: ' + [bm ? '' : 'block model', P ? '' : 'parameter'].filter(Boolean).join(', '),
       d.name,
-      d.wfx ? d.wfx + (wfIdx(d.wfx) < 0 ? ' (hilang)' : '') : 'belum',
+      d.wfx ? d.wfx + (wfIdx(d.wfx) < 0 ? ' (hilang)' : '') : ok(function () { return imPar(d).on; }, false) ? 'solid Drillhole' : 'belum',
       P ? (+P.L ? (+P.L) + ' m' : 'sampel asli') : 'belum',
       P ? (+P.tc ? (+P.tc) + ' ' + P.el : 'tanpa') : 'belum',
       P ? 'nugget ' + (+P.m.c0).toFixed(2) + ' · ' + P.m.cs.length + ' struktur · ' + R.toFixed(0) + ' m' : 'belum',
@@ -480,7 +483,7 @@
   function stTahapKini() {
     if (ok(function () { return GS.open; }, false)) return GS.tab === 'S' ? 'kom' : 'var';
     var x = String(ok(function () { return PT.sel; }, '') || '');
-    return /^me\.3$/.test(x) ? 'run' : /^me(\.|$)/.test(x) ? 'par' : /^val/.test(x) ? 'val' : /^rep/.test(x) ? 'lap' : /^(wf|dom)(\.|$)/.test(x) ? 'dom' : /^(db|sp|proj)(\.|$)/.test(x) ? 'data' : '';
+    return /^me\.3$/.test(x) ? 'run' : /^me(\.|$)/.test(x) ? 'par' : /^val/.test(x) ? 'val' : /^rep/.test(x) ? 'lap' : /^(wf|dom|gm)(\.|$)/.test(x) ? 'dom' : /^(db|sp|proj)(\.|$)/.test(x) ? 'data' : '';
   }
   function stBangun() {
     var E = function (i) { return document.getElementById(i); }, app = E('app'), body = E('body'); if (!app || !body) return false;
@@ -499,6 +502,8 @@
         else if (b.id === 'stSalin') JLR.salinDlg(gmTopId(GM.act));
         else if (b.id === 'stSk') SK.dlg(gmTopId(GM.act));
         else if (b.id === 'stRun') meRunAct();
+        else if (b.id === 'stDom') JLR.tahap('dom');
+        else if (b.id === 'stBaru') { var nm = PT.u.ask('Nama domain baru:', ''); if (nm != null && String(nm).trim()) { gmAddDom(String(nm).trim()); JLR.tahap('dom'); } }
         else if (b.id === 'stExit') JLR.studio(false);
         else if (b.id === 'stGanti') { var d = gmDom(gmTopId(GM.act)), i = d && d.wfx ? wfIdx(d.wfx) : -1; if (i >= 0) PT.pick('.msh,.obj,.dxf,.dtm,.str', true, function (inp) { JLR.wfGanti(i, inp); }); }
         JLR.studioSync();
@@ -514,7 +519,7 @@
     var t = TAHAP.filter(function (x) { return x[0] === k; })[0]; if (!t) return;
     var g = /^gs:(.)$/.exec(t[2]);
     if (g) { if (!GS.open) gsToggle(); gsTab(g[1]); }
-    else { if (GS.open) gsToggle(); PT.select(t[2]); }
+    else { if (GS.open) gsToggle(); PT.select(k === 'dom' && JLR.mode === 'nol' ? 'gm' : t[2]); }
     JLR.studioSync();
   };
   JLR.studioSync = function () {
@@ -527,11 +532,11 @@
       document.getElementById('stBar').innerHTML = tops.map(function (d) {
         var s = JLR.siap(d.id);
         return '<button type="button" data-dom="' + escS(d.id) + '" class="stChip' + (d.id === act ? ' on" aria-pressed="true"' : '"') + ' title=""' + (s ? 'Siap dijalankan' : 'Belum siap: perlu block model dan parameter estimasi') + '">' + escS(d.name) + '<small>' + (s ? 'siap' : 'belum siap') + '</small></button>';
-      }).join('') + '<span class="sp"></span>' +
+      }).join('') + (tops.length ? '' : JLR.mode === 'nol' ? '<button type="button" id="stBaru">Belum ada domain. Buat domain…</button>' : '<button type="button" id="stDom">Belum ada domain. Pilih wireframe…</button>') + '<span class="sp"></span>' +
         '<button type="button" id="stTblBtn" aria-expanded="' + (JLR._stTblOff ? 'false' : 'true') + '" title="Tampilkan / lipat tabel status per domain">Status ' + (JLR._stTblOff ? '\u25b8' : '\u25be') + '</button>' +
         '<button type="button" id="stSalin"' + (dA && tops.some(function (d) { return d.id !== act && meParOf(d); }) ? '' : ' disabled') + ' title="Salin parameter estimasi dari domain lain ke domain aktif">Salin parameter\u2026</button>' +
         '<button type="button" id="stSk"' + (dA && meParOf(dA) ? '' : ' disabled') + ' title="Simpan, uji dan bandingkan skenario parameter domain aktif; block model tidak berubah">Skenario\u2026</button>' +
-        '<button type="button" id="stGanti"' + (dA && dA.wfx && wfIdx(dA.wfx) >= 0 ? '' : ' disabled') + ' title="Ganti wireframe domain aktif dengan berkas terbaru; riwayat run dipertahankan">Ganti wireframe…</button>' +
+        (JLR.mode === 'nol' ? (!tops.length ? '' : '<button type="button" id="stBaru" title="Domain vein / zona baru">+ Domain…</button><button type="button" id="stDom" title="Buka Geomodeller: domain, string, dan solid">Ubah domain dan solid…</button>') : '<button type="button" id="stGanti"' + (dA && dA.wfx && wfIdx(dA.wfx) >= 0 ? '' : ' disabled') + ' title="Ganti wireframe domain aktif dengan berkas terbaru; riwayat run dipertahankan">Ganti wireframe…</button>') +
         '<button type="button" id="stRun"' + (job || JLR.siap(act) ? '' : ' disabled') + ' title="' + (JLR.siap(act) ? 'Hanya domain aktif' : 'Domain aktif belum siap (perlu block model dan parameter estimasi)') + '">' + (job ? 'Batalkan' : 'Jalankan domain aktif') + '</button>' +
         '<button type="button" id="stExit" title="Kembali ke Project Tree dan panel">Tampilan panel</button>' +
         (JLR._stTblOff ? '' : '<div id="stTbl"><table><thead><tr>' + ST_KOL.map(function (k) { return '<th>' + k[0] + '</th>'; }).join('') + '</tr></thead><tbody>' +
@@ -545,7 +550,7 @@
     if (ubahGs) try { uiResize(); } catch (e) {}
   };
   JLR.studio = function (on) {
-    var b = document.body; if (on && (!JLR.fokus() || !stBangun())) return;
+    var b = document.body; if (on && (!JLR.bolehStudio() || !stBangun())) return;
     b.classList.toggle('studio', !!on); if (!on) b.classList.remove('st-gs');
     clearInterval(JLR._stT); JLR._stSig = null;
     if (on) { JLR.studioSync(); JLR._stT = setInterval(JLR.studioSync, 400); }
@@ -807,7 +812,7 @@
   var st = document.createElement('style');
   st.textContent = '#jlrSk table{border-collapse:collapse;width:100%;font-size:12px;margin:6px 0}#jlrSk th{text-align:left;font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--mu);padding:3px 6px;white-space:nowrap}' +
     '#jlrSk td{padding:4px 6px;border-top:1px solid var(--bd);white-space:nowrap}#jlrSk tr.on td{background:var(--sf2);font-weight:700}#jlrSk td button{min-height:24px!important;height:24px;padding:0 8px!important;font-size:11.5px;margin-right:3px}#jlrSk .impBody{overflow-x:auto}' +
-    '#jlrSk .skop{margin:8px 0;padding:8px 10px;border:1px solid var(--bd);border-left:4px solid var(--pr);border-radius:6px;font-size:12.5px}#jlrSk .skpop{margin:8px 0;padding:10px;border:1px solid var(--pr);border-radius:6px}' +
+    '#jlrSk .skop{margin:8px 0;padding:8px 10px;border:1px solid var(--bd);border-radius:6px;font-size:12.5px}#jlrSk .skpop{margin:8px 0;padding:10px;border:1px solid var(--pr);border-radius:6px}' +
     '#jlrSk .skpop label{display:flex;gap:8px;align-items:center;margin:5px 0;font-size:12.5px}#jlrSk .skpop input[type=text],#jlrSk .skpop select{flex:1;min-height:28px}#jlrSk .ski{display:inline-flex;width:18px;height:18px;border:1px solid var(--bd);border-radius:50%;align-items:center;justify-content:center;font-size:11px;font-style:italic;color:var(--mu);cursor:help}';
   document.head.appendChild(st);
   SK.dlg = function (id, pop) {

@@ -25,7 +25,10 @@
     ? { chrome: '#1B2333', chrome2: '#34425F', chromeTx: '#ECE9E1', bar: '#ECEBE6', dock: '#FBFAF7', line: '#D3CDC1', accent: '#B5893E', btn: '#2C3B57', sel: '#DBE6F6', sub: '#5B6478' }
     : { chrome: '#1C2733', chrome2: '#2C3B57', chromeTx: '#E8ECF2', bar: '#EDEBE6', dock: '#F7F5F0', line: '#D3CDC1', accent: '#B8692E', accent2: '#B5893E', btn: '#9C5522', sel: '#F3E3D3', sub: '#5C6672' };
   var HANGAT = { terang: ['#D9D6CC', '#F8F6F1'], gelap: ['#1C2733', '#3A4658'] };
-  var PAL = [
+  var PAL = (DH ? [
+    /* DH 0.25: tampilan acuan video pemilik (29 Des 2026); warnanya di web-src-dh/native_dh.css, dipakai bersama mode Gelap */
+    { k: 'native', nm: 'GC-Ex native (bawaan)', bawaan: true, c: { chrome: '#15161B', chrome2: '#292B31', chromeTx: '#E6E7EA', bar: '#232429', dock: '#18191E', line: '#373A42', accent: '#3F70C6', accent2: '#F0A030', btn: '#3F70C6', sel: '#2C3A51', sub: '#A0A3AB' } }
+  ] : []).concat([
     DH ? { k: 'dasar', nm: 'Dasar (palet pertama Drill Hole)', c: { chrome: '#F0C047', chrome2: '#2E4C9E', chromeTx: '#1D2B5E', tx: '#1C2733', bar: '#EEF1F5', dock: '#FFFFFF', line: '#D9DEE5', accent: '#F0C047', accent2: '#233A7E', btn: '#233A7E', sel: '#FFF4C2', sub: '#5B6B7C' }, bg: { terang: ['#DFE6F0', '#FFFFFF'], gelap: ['#1B2333', '#3A4D74'] } }
        : { k: 'dasar', nm: 'Dasar (palet pertama Block Model)', asli: true, c: { chrome: '#1B2333', chrome2: '#283350', chromeTx: '#E9EEF5', bar: '#E7E4DD', dock: '#F8F6F1', line: '#D3CDC1', accent: '#B5893E', accent2: '#1F3A5F', sel: '#E2E5EA', sub: '#62656A' } },
     { k: 'malakit', nm: 'Malakit', c: { chrome: '#14322F', chromeTx: '#E4EFEC', bar: '#F3F1EC', dock: '#FAF8F4', line: '#D5D0C6', accent: '#1E8C6E', accent2: '#B8692E', sel: '#D7EDE5', sub: '#5C6660' }, vp: '#EEF1EE' },
@@ -35,9 +38,9 @@
     { k: 'garnierit', nm: 'Garnierit', c: { chrome: '#1E3A2C', chromeTx: '#E8F1E6', bar: '#F4F3EB', dock: '#FBFAF4', line: '#D6D3C2', accent: '#4E9A3E', accent2: '#A8692A', sel: '#E0EED3', sub: '#5D6655' }, vp: '#F0F2EC' },
     { k: 'garmal', nm: 'Garnierit-Malakit', c: { chrome: '#1B3A30', chromeTx: '#E6F0EA', bar: '#F4F3EC', dock: '#FBFAF5', line: '#D4D2C3', accent: '#17806B', accent2: '#A8692A', sel: '#D5ECE4', sub: '#5A645B' }, vp: '#EFF2EE' },
     { k: 'gcex', nm: 'GC-Ex (seperti Drill Hole)', c: { chrome: '#1C2733', chrome2: '#2C3B57', chromeTx: '#E8ECF2', bar: '#EDEBE6', dock: '#F7F5F0', line: '#D3CDC1', accent: '#B5893E', accent2: '#2C3B57', btn: '#2C3B57', sel: '#F0E5CF', sub: '#5C6672' }, bg: HANGAT },
-    { k: 'bawaan', nm: DH ? 'Keluarga GC-Ex · aksen Drill Hole (bawaan)' : 'Keluarga GC-Ex · aksen Block Model (bawaan)', bawaan: true, c: BASE, bg: HANGAT },
+    { k: 'bawaan', nm: DH ? 'Keluarga GC-Ex · aksen Drill Hole' : 'Keluarga GC-Ex · aksen Block Model (bawaan)', bawaan: !DH, asal: true, c: BASE, bg: HANGAT },
     { k: 'hp', nm: 'Hitam-putih', c: { chrome: '#141414', chrome2: '#2A2A2A', chromeTx: '#F2F2F2', bar: '#EEEEEE', dock: '#F8F8F8', line: '#CFCFCF', accent: '#2B2B2B', accent2: '#7A7A7A', sel: '#E1E1E1', sub: '#5E5E5E' }, bg: { terang: ['#D4D4D4', '#FAFAFA'], gelap: ['#141414', '#3A3A3A'] } }
-  ];
+  ]);
   /* teks gelap punya jangkar sendiri (DH: --tx #1F2430 dan teks dasar #1C2733) supaya tidak ikut warna bilah atas bila bilah itu
      terang (DH Dasar = kuning). Di BM teks = #1C2733 = bilah atas, dan BM Dasar memakai lapisan asli, jadi tidak perlu. */
   var ANK = Object.keys(BASE).map(function (k) { return [k, hx(BASE[k])]; });
@@ -63,15 +66,15 @@
   }
   var ASLI = new WeakMap(), RX = new RegExp(Object.keys(BASE).map(function (k) { return BASE[k]; }).concat(DH ? ['#1F2430', '#1C2733'] : []).join('|'), 'i');
   function bertema(s) { if (s.id === 'gxPalBg') return false; if (ASLI.has(s)) return true; var t = s.textContent || ''; if (RX.test(t)) { ASLI.set(s, t); return true; } return false; }
-  var KEY = DH ? 'gcex_palet_dh' : 'gcex_palet_bm', PK = 'bawaan', tunda = false;
-  try { PK = localStorage.getItem(KEY) || 'bawaan'; } catch (e) { }
+  var KEY = DH ? 'gcex_palet_dh' : 'gcex_palet_bm', AWAL = DH ? 'native' : 'bawaan', PK = AWAL, tunda = false;
+  try { PK = localStorage.getItem(KEY) || AWAL; } catch (e) { }
   function bgP(P) {
     if (P.bg) return P.bg; var c = P.c, vp = P.vp || c.dock;
     return { terang: [mix(vp, c.line, 0.55), mix(vp, '#FFFFFF', 0.45)], gelap: [c.chrome, mix(c.chrome, '#FFFFFF', 0.16)] };
   }
   function latar(P) {
     var s = document.getElementById('gxPalBg');
-    if (P.bawaan || P.asli) { if (s) s.remove(); return; }
+    if (P.bawaan || P.asal || P.asli) { if (s) s.remove(); return; }
     var B = bgP(P); if (!s) { s = document.createElement('style'); s.id = 'gxPalBg'; }
     s.textContent = '#stage,#stage.bglat-lembut{background:linear-gradient(' + B.terang[0] + ',' + B.terang[1] + ')!important}#stage.bglat-navy{background:linear-gradient(' + B.gelap[0] + ',' + B.gelap[1] + ')!important}' +
       /* bilah atas terang (Dasar DH = kuning): bilah status bawah tetap gelap, kalau tidak teks terangnya hilang */
@@ -82,7 +85,7 @@
     var P = PAL.filter(function (p) { return p.k === k; })[0] || PAL.filter(function (p) { return p.bawaan; })[0];
     PK = P.k; try { localStorage.setItem(KEY, PK); } catch (e) { }
     tunda = true;
-    var f = P.bawaan || P.asli ? null : peta(P);
+    var f = P.bawaan || P.asal || P.asli ? null : peta(P);
     document.querySelectorAll('style').forEach(function (s) {
       if (s.id === 'keluargaBm') { s.media = P.asli ? 'not all' : ''; }
       if (!bertema(s)) return; var t = ASLI.get(s);
@@ -122,13 +125,18 @@
     });
   }
   /* <style> bertema yang ditambahkan belakangan ikut diwarnai */
-  var mo = new MutationObserver(function (ms) { if (tunda || PK === 'bawaan') return; for (var i = 0; i < ms.length; i++) for (var j = 0; j < ms[i].addedNodes.length; j++) { var n = ms[i].addedNodes[j]; if (n.tagName === 'STYLE' && n.id !== 'gxPalBg' && bertema(n)) { terapkan(PK); return; } } });
+  var mo = new MutationObserver(function (ms) { if (tunda || PK === AWAL || PK === 'bawaan') return; for (var i = 0; i < ms.length; i++) for (var j = 0; j < ms[i].addedNodes.length; j++) { var n = ms[i].addedNodes[j]; if (n.tagName === 'STYLE' && n.id !== 'gxPalBg' && bertema(n)) { terapkan(PK); return; } } });
 
   /* ---- UI: Pengaturan tampilan > Tampilan & performa > Palet warna ---- */
   var css = document.createElement('style'); css.id = 'gxPalUi';
   css.textContent = '#gxPal{margin:2px 0 10px}#gxPal .pr{display:flex;align-items:center;gap:7px;width:100%;padding:4px 6px;border:1px solid transparent;border-radius:3px;background:none;cursor:pointer;font:12px/1.3 inherit;text-align:left;color:inherit}' +
     '#gxPal .pr:hover{background:rgba(0,0,0,.05)}#gxPal .pr.on{border-color:currentColor}#gxPal .ck{width:12px;font-weight:700}#gxPal .sw{display:inline-flex;border:1px solid rgba(0,0,0,.25)}#gxPal .sw i{width:11px;height:13px;display:block}';
   document.head.appendChild(css);
+  /* DH 0.25: palet native memakai mode Gelap, palet lama kembali ke mode terang (Gelap tetap bisa dinyalakan sesudahnya) */
+  function pilih(k) {
+    if (window.TEMA_DH) TEMA_DH.setel(k === 'native');
+    terapkan(k); if (window.TEMA_DH && typeof updatePlot === 'function') updatePlot();
+  }
   function gambarUI() {
     var host = document.getElementById('pView'); if (!host) return;
     var box = document.getElementById('gxPal');
@@ -138,10 +146,10 @@
       return '<button type=button class="pr' + (on ? ' on' : '') + '" data-k="' + p.k + '"><span class=ck>' + (on ? '&#10003;' : '') + '</span><span class=sw>' +
         [c.chrome, c.accent, c.accent2, c.dock].map(function (x) { return '<i style="background:' + x + '"></i>'; }).join('') + '</span><span>' + (i + 1) + '. ' + p.nm + '</span></button>';
     }).join('');
-    box.querySelectorAll('.pr').forEach(function (b) { b.onclick = function () { terapkan(b.getAttribute('data-k')); }; });
+    box.querySelectorAll('.pr').forEach(function (b) { b.onclick = function () { pilih(b.getAttribute('data-k')); }; });
   }
-  window.GXPAL = { daftar: function () { return PAL.map(function (p) { return { k: p.k, nm: p.nm, c: target(p) }; }); }, pakai: terapkan, aktif: function () { return PK; }, kontras: kontras, jaga: function () { jagaKontras(); } };
-  var mulai = function () { mo.observe(document.head, { childList: true }); mo.observe(document.body, { childList: true }); gambarUI(); if (PK !== 'bawaan') terapkan(PK); setTimeout(jagaKontras, 300); setTimeout(jagaKontras, 3000);
+  window.GXPAL = { daftar: function () { return PAL.map(function (p) { return { k: p.k, nm: p.nm, c: target(p) }; }); }, pakai: pilih, aktif: function () { return PK; }, kontras: kontras, jaga: function () { jagaKontras(); } };
+  var mulai = function () { mo.observe(document.head, { childList: true }); mo.observe(document.body, { childList: true }); gambarUI(); if (PK !== AWAL) terapkan(PK); setTimeout(jagaKontras, 300); setTimeout(jagaKontras, 3000);
     /* legenda & bilah atas digambar ulang belakangan: jaga lagi (dibatasi) */
     var jd = null; new MutationObserver(function () { if (jd) return; jd = setTimeout(function () { jd = null; jagaKontras(); }, 400); }).observe(document.getElementById('top') || document.body, { childList: true, subtree: true, characterData: true }); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(mulai, 0); }); else setTimeout(mulai, 0);

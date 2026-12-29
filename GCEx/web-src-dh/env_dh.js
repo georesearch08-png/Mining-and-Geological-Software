@@ -106,8 +106,8 @@ function envCopyEst(eid){var d=gmDom(eid),v=d&&gmDom(d.env);if(!v||!meParOf(v)){
   var _mc=meComps;meComps=function(d,P){var C=_mc.apply(this,arguments);if(!d||!d.env||!envO(d).soft)return C;var v=gmDom(d.env),PV=v&&meParOf(v),tv=PV?(+PV.tc||0):0,ns=0;
     C.forEach(function(c){var V=envVeinIv(d,c.id),m=(c.f+c.t)/2;if(V.some(function(r){return m>=r[0]&&m<r[1];})){c.vein=1;c.vc=tv>0?Math.min(c.v,tv):c.v;ns++;}});C.nVein=ns;return C;};
   var _rd=meDomsReady;meDomsReady=function(){var L=_rd.apply(this,arguments);return L.filter(function(d){return !d.env;}).concat(L.filter(function(d){return d.env;}));};})();
-(function(){var st=document.createElement('style');st.textContent='#gmBody .gmd.envd{border-left:3px dotted var(--ac,#c49a4c);margin-left:10px}#gmBody .envlab{font-size:11px;color:var(--mu)}'+
-  '#gmBody button.envadd{margin-left:6px;font-size:10.5px;padding:0 6px;min-height:18px}#gmBody .envbox{margin:8px 0 4px;padding:7px 8px;border:1px solid var(--bd);border-left:4px solid var(--ac,#c49a4c);border-radius:6px;background:var(--sf2)}#gmBody .envbox .envh{font-size:12px;margin-bottom:4px}#gmBody .envbox .g2{gap:5px;margin-bottom:4px}#gmBody .envbox label{font-size:10.5px}#gmBody .envbox input[type=number]{width:100%}';document.head.appendChild(st);})();
+(function(){var st=document.createElement('style');st.textContent='#gmBody .gmd.envd{margin-left:10px}#gmBody .envlab{font-size:11px;color:var(--mu)}'+
+  '#gmBody button.envadd{margin-left:6px;font-size:10.5px;padding:0 6px;min-height:18px}#gmBody .envbox{margin:8px 0 4px;padding:7px 8px;border:1px solid var(--bd);border-radius:6px;background:var(--sf2)}#gmBody .envbox .envh{font-size:12px;margin-bottom:4px}#gmBody .envbox .g2{gap:5px;margin-bottom:4px}#gmBody .envbox label{font-size:10.5px}#gmBody .envbox input[type=number]{width:100%}';document.head.appendChild(st);})();
 
 /* 0.24.65: interval yang divalidasi di solid -- selubung memakai interval halo (GM.envF), bukan flag vein */
 function imFlagList(d){var o=[];if(d&&d.env){Object.keys((GM.envF&&GM.envF[d.id])||{}).forEach(function(h){envHalo(d,h).forEach(function(r){o.push([h,r[0],r[1]]);});});return o;}

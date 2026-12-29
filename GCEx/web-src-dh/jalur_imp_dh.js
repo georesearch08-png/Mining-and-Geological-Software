@@ -54,8 +54,8 @@
     var c = $('jlrCard'); if (c) return c;
     var body = i.querySelector('.impBody'); if (!body) return null;
     c = document.createElement('section'); c.className = 'card upsHide'; c.id = 'jlrCard';
-    var pj = $('pjCard');
-    if (pj && pj.parentNode === body) body.insertBefore(c, pj.nextSibling); else body.insertBefore(c, body.firstChild);
+    /* DH 0.25: dua jalan masuk adalah hal pertama di halaman pembuka */
+    body.insertBefore(c, body.firstChild);
     return c;
   }
   JLR.impRender = function () {
@@ -65,9 +65,9 @@
       return '<button type=button class="jlrk' + (p && p.mode === m ? ' on' : '') + '" data-jlr="' + m + '"' + (ro ? ' disabled' : '') +
         ' onclick="JLR.pilih(\'' + m + '\')"><b>' + judul + '</b><small>' + isi + '</small></button>';
     };
-    var h = '<div class="ch"><span class="no">&#8646;</span><div><b>Jalur proyek</b><small>' +
+    var h = '<div class="ch"><span class="no">&#8646;</span><div><b>' + (ro ? 'Jalur proyek' : 'Dari mana proyek ini dimulai?') + '</b><small>' +
       (ro ? 'Import ulang mengikuti jalur proyek yang sudah ada: <b>' + E(JLR.label(p && p.mode)) + '</b>. Jalur diubah dari node Proyek &rsaquo; Jalur.'
-          : 'Tentukan dulu: semua model dibuat di GC-Ex, atau proyek melanjutkan model dari software lain. Pilihan ini menentukan node, menu dan tombol yang tampil.') +
+          : 'Pilih satu jalan masuk untuk proyek baru. Menu, Project Tree, dan Demo menyesuaikan. Proyek yang sudah ada langsung dibuka di bawah.') +
       '</small></div></div><div class="jlr2">' +
       pilih('nol', 'Mulai dari nol', 'Domain, solid, kerangka blok dan parameter estimasi dibuat di GC-Ex dari data bor. Tidak ada import wireframe atau block model dari software lain.') +
       pilih('lanjut', 'Lanjutkan dari Surpac / Leapfrog', 'Memakai model yang sudah ada sebagai acuan. Tahap yang acuannya tidak dicentang tetap dibuat baru di GC-Ex.') +
@@ -179,12 +179,12 @@
     return true;
   }
   try { if (sessionStorage.getItem(KUNCI_NOL)) { JLR.dlatNol = true; sessionStorage.removeItem(KUNCI_NOL); setTimeout(function () { try { JLR.pilih('nol'); } catch (e) {} }, 0); } } catch (e) {}
-  JLR.dlat = function (nol) {
+  JLR.dlat = function (nol, demo) {
     bungkusDlat();
     JLR.dlatNol = !!nol;
     if (nol) JLR.pilih('nol');
     else { JLR.pilih('lanjut'); JLR.acuanPend('wf', true); JLR.acuanPend('bm', true); }
-    var r = DLAT.muat(false);
+    var r = DLAT.muat(!!demo);
     Promise.resolve(r).then(function () { var dn = document.getElementById('dsName'); if (nol && dn && /^VeinA_Simulasi$/.test(dn.value)) dn.value = 'VeinA_Nol'; },
                            function () {}).then(function () { JLR.dlatNol = false; });
     return r;

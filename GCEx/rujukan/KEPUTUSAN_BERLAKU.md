@@ -132,3 +132,24 @@ Butir di bawah berasal dari 7 November 2026 dan belum diperiksa ulang. Daftar te
   (offset 0,5 m ke dalam, kolom `sxs` > 0,8). Bila mematikan centang *Buat string ganda untuk ore
   sulfida* **tidak** menghilangkan garis keduanya, berarti ada penggandaan nyata di jalur buka
   proyek dari folder (`FP.openFolder`) yang belum tereproduksi dengan data latihan.
+
+## Tampilan Drill Hole sejak 0.25 (29 Des 2026)
+
+- Acuan tampilan: video pemilik "GCEx Drill Hole, Ordinary Kriging". Palet bawaan "GC-Ex native" (abu arang + biru baja) dalam mode
+  Gelap; sepuluh palet lama tetap ada dan memakai mode terang. Komputer yang sudah menyimpan pilihan palet tidak berganti sendiri.
+- Mode Gelap milik komputer, tidak lagi ikut berkas proyek.
+- Menu teks bilah atas ada lagi di Drill Hole (menggantikan keputusan 14 Nov 2026 "tidak ada menu kembar", khusus aplikasi ini).
+  Setiap butirnya hanya membuka node Project Tree atau tombol yang sudah ada, tidak punya fungsi sendiri.
+- Properti bawaan di kanan; di bawah Project Tree ada Lapisan.
+- Enam gambar acuan pemilik (29 Des 2026, "mirip dengan Ore Works") menang untuk urusan rupa: bilah alat hanya memuat arah pandang,
+  Slicer, Ortho, Geostatistik, dan Studio Estimasi (alat lain pindah ke menu Tampilan / Alat); tab Split, Level plan, Penampang, 3D, Log;
+  strip Log sesi (GEOLOG = langkah pengguna, GC-EX = jawaban aplikasi, tidak ada AI di dalamnya); panel Properti | Data;
+  kompas datar; sumbu koordinat dan Kartu Ringkasan bawaan mati, dinyalakan dari menu Tampilan.
+- Koreksi pemilik (29 Des 2026, malam): Log sesi satu baris dan bisa dikecilkan; semua yang bisa menghalangi area gambar (legenda 3D
+  dan 2D, kompas, skala, bilah Sayatan, Ringkasan, bilah demo) punya tombol "−" dan bisa dibuka lagi; tidak ada garis tebal
+  berwarna di tepi kiri kartu (dijaga uji N12), status dibedakan dengan warna bingkai penuh.
+- Dua Jalan Masuk tampil paling atas di halaman awal; jalur aktif terlihat di samping nama proyek dan bisa diklik.
+- Studio Estimasi ada di kedua jalur (sebelumnya hanya Lanjutkan). Di Mulai dari nol, domain dan solidnya dari pemodelan Drill Hole.
+- Demo mengikuti jalur: di Lanjutkan tidak memutar langkah pembuatan solid, di Mulai dari nol tidak memutar impor wireframe.
+- Logo tetap dua baris "GC-Ex / DRILL HOLE ULTIMATE" (permintaan pemilik 29 Des 2026); segitiga di gambar acuan tidak dipakai.
+- Versi native (Rust) dikerjakan sesudah desain HTML disetujui pemilik.

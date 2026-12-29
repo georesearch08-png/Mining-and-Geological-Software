@@ -47,18 +47,22 @@ with sync_playwright() as pw:
     W1 = pg.evaluate(WARNA); D1 = pg.evaluate(DATA)
     if LAMA: cek(W1 == W0, "P1 bawaan = build sebelum fitur %s" % ("" if W1 == W0 else {k: (W0[k], W1[k]) for k in W1 if W0.get(k) != W1[k]}))
     ui = pg.evaluate("document.querySelectorAll('#gxPal .pr').length")
-    cek(ui == 10, "UI Palet warna di Tampilan & performa: %d pilihan" % ui)
+    cek(ui == 11, "UI Palet warna di Tampilan & performa: %d pilihan" % ui)
     pg.screenshot(path=str(OUT / "09_bawaan.png"))
     daftar = pg.evaluate("GXPAL.daftar().map(function(p){return [p.k,p.nm];})")
     kb = pg.evaluate("GXPAL.daftar().map(function(p){return [p.k,p.c.btn,+GXPAL.kontras(p.c.btn,'#FFFFFF').toFixed(2)];})")
     cek(all(x[2] >= 4.5 for x in kb), "P5 tombol utama (aksen) bertulisan putih >= 4,5:1 di semua palet: %s" % [(x[0], x[1], x[2]) for x in kb])
+    # DH 0.25: palet native = mode Gelap, palet lain = terang; warna data dibandingkan dengan acuan mode yang sama
+    DT = D1
+    if APP == 'app-dh': GLP = "document.getElementById('darkMode').click()"; pg.evaluate(GLP); pg.wait_for_timeout(900); DT = pg.evaluate(DATA); pg.evaluate(GLP); pg.wait_for_timeout(900)
     for i, (k, nm) in enumerate(daftar):
         pg.evaluate("(k)=>{document.querySelector('#gxPal .pr[data-k=\"'+k+'\"]').click();}", k); pg.wait_for_timeout(900)
         W = pg.evaluate(WARNA); D = pg.evaluate(DATA)
         kt = min([kontras(rgb(x), (255, 255, 255)) for x in W["btns"] if rgb(x)] or [0])
         aktif = pg.evaluate("[GXPAL.aktif(),document.querySelector('#gxPal .pr.on').getAttribute('data-k')]")
-        beda = (W["top"] != W1["top"]) or k in ("bawaan", "gcex")
-        cek(D == D1 and kt >= 4.5 and len(W["btns"]) > 0 and aktif == [k, k] and beda, "P2 %-9s bilah %s, tombol %s (kontras min %.1f dari %d tombol putih), data 3D %s" % (k, W["top"], W["btn"], kt, len(W["btns"]), "sama" if D == D1 else "BERUBAH"))
+        beda = (W["top"] != W1["top"]) or k in ("native", "bawaan", "gcex")
+        D0 = D1 if k == "native" else DT
+        cek(D == D0 and kt >= 4.5 and len(W["btns"]) > 0 and aktif == [k, k] and beda, "P2 %-9s bilah %s, tombol %s (kontras min %.1f dari %d tombol putih), data 3D %s" % (k, W["top"], W["btn"], kt, len(W["btns"]), "sama" if D == D0 else "BERUBAH"))
         pg.screenshot(path=str(OUT / ("%02d_%s.png" % (i + 1, k))))
     if APP == 'app':
         pg.evaluate("document.querySelector('#gxPal .pr[data-k=\"dasar\"]').click()"); pg.wait_for_timeout(600)
@@ -67,7 +71,7 @@ with sync_playwright() as pw:
     pg.evaluate("document.querySelector('#gxPal .pr[data-k=\"azurit\"]').click()"); pg.wait_for_timeout(600); Wa = pg.evaluate(WARNA)
     muat(pg, P, TUNGGU); Wb = pg.evaluate(WARNA); ak = pg.evaluate("GXPAL.aktif()")
     cek(ak == "azurit" and Wb["top"] == Wa["top"] and Wb["btn"] == Wa["btn"], "P3 muat ulang: palet tetap %s (%s)" % (ak, Wb["top"]))
-    pg.evaluate("document.querySelector('#gxPal .pr[data-k=\"bawaan\"]').click()"); pg.wait_for_timeout(900)
+    pg.evaluate("document.querySelector('#gxPal .pr[data-k=\"native\"]').click()"); pg.wait_for_timeout(900)
     W2 = pg.evaluate(WARNA)
     cek(W2 == W1, "P3 kembali ke bawaan = sama persis %s" % ("" if W2 == W1 else {k: (W1[k], W2[k]) for k in W1 if W1[k] != W2[k]}))
     cek(not E, "tanpa galat konsol %s" % E[:3])

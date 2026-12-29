@@ -1,0 +1,258 @@
+/* ================= GC-Ex Drillhole 0.25: tampilan "GC-Ex native" (acuan: video pemilik, 29 Des 2026) =================
+   Bagian A (tata letak, huruf) berlaku untuk semua palet; bagian B (warna abu arang + biru baja) hanya saat palet
+   "GC-Ex native" aktif dan mode Gelap menyala. Palet lama dan mode terang tetap memakai warnanya sendiri. */
+:root,:root.app-dh{--ui-font:'Inter GCEx','Segoe UI',Tahoma,Arial,sans-serif;--num-font:'JetBrains Mono GCEx',Consolas,'Courier New',monospace}
+
+/* ---------- A1. bilah atas satu baris ---------- */
+:root.app-dh #top{flex:0 0 40px!important;gap:4px!important;padding:0 12px!important;background-image:none!important;box-shadow:none!important}
+:root.app-dh #top .brand{gap:14px;margin-right:6px}
+:root.app-dh #top .gcxt b{display:none}
+:root.app-dh #top .gcxt small{font:600 13px/1 var(--ui-font);opacity:1;max-width:240px}
+:root.app-dh #top .gcxt small.unset{font-weight:400;font-style:normal;opacity:.6}
+:root.app-dh #top .dmWrap #dmBtn,:root.app-dh #top .dmWrap #pjBtn,:root.app-dh #mnBar button{background:none!important;border:1px solid transparent!important;box-shadow:none!important;font:400 12.5px/1 var(--ui-font)!important;color:var(--toptx)!important;border-radius:5px;min-height:28px!important;padding:0 9px!important}
+:root.app-dh #top .dmWrap button:hover,:root.app-dh #mnBar button:hover,:root.app-dh #mnBar button[aria-expanded=true]{background:var(--mjhv)!important}
+:root.app-dh #top .dmWrap #pjBtn svg,:root.app-dh #top .dmWrap #dmBtn svg{display:none}
+:root.app-dh body.dark[data-palet=native] .gcxw .gcxm{color:#c9a063!important}
+#mnBar{display:flex;gap:0;flex:0 0 auto}
+:root.app-dh #top #mnRun,:root.app-dh #top #mnKrig{font:500 12.5px/1 var(--ui-font)!important;min-height:28px!important;padding:0 12px!important;border-radius:5px;margin-right:4px;cursor:pointer;white-space:nowrap}
+:root.app-dh #top #mnRun{background:var(--nv-ak,var(--pr))!important;border:1px solid transparent!important;color:#fff!important}
+:root.app-dh #top #mnKrig{background:none!important;border:1px solid var(--mjln)!important;color:var(--toptx)!important}
+:root.app-dh #top #mnRun:hover{filter:brightness(1.1)}:root.app-dh #top #mnKrig:hover{background:var(--mjhv)!important}
+:root.app-dh #top #mnKrig:disabled{opacity:.45;cursor:not-allowed}
+:root.app-dh #top #ttl{text-align:right;font-size:12px;opacity:.75}
+#mnPop{position:fixed;z-index:9600;min-width:230px;padding:5px;border-radius:7px;background:var(--sf);color:var(--tx);border:1px solid var(--bd);box-shadow:0 12px 32px rgba(0,0,0,.35)}
+#mnPop button{display:block;width:100%;padding:7px 10px;border:0;border-radius:4px;background:none;color:inherit;font:400 12.5px/1.25 var(--ui-font);text-align:left;cursor:pointer}
+#mnPop button:hover,#mnPop button:focus-visible{background:var(--prs);outline:0}
+#mnPop hr{border:0;border-top:1px solid var(--bd);margin:5px 4px}
+:root.app-dh #pjBtn span{display:inline!important}
+@media(max-width:1500px){:root.app-dh #top #ttl{min-width:0!important}:root.app-dh #top .gcxt small{max-width:130px}}
+@media(max-width:1280px){:root.app-dh #top .gcxt{display:none!important}}
+
+/* ---------- A2. bilah alat ---------- */
+:root.app-dh #bmTb{min-height:42px;padding:0 12px;background-image:none}
+:root.app-dh #bmTb .tools{gap:8px}
+:root.app-dh #bmTb .seg{gap:8px;overflow:visible}
+:root.app-dh #bmTb .tb,:root.app-dh #bmTb .seg button,:root.app-dh #bmTb select{height:28px;border-radius:5px!important;border:1px solid var(--bs-ln)!important;background-image:none!important;box-shadow:none!important;font-weight:400}
+:root.app-dh #bmTb .tb.pri,:root.app-dh #bmTb .tb.on,:root.app-dh #bmTb .seg button.on{background:var(--nv-ak,var(--pr))!important;border-color:transparent!important;color:#fff!important;font-weight:500}
+
+/* ---------- A3. tab tampilan di atas area 3D ---------- */
+#stageW{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
+#stageW>#stage{flex:1 1 auto;min-height:0}
+#vTab{flex:0 0 38px;display:flex;align-items:center;gap:4px;padding:0 12px;background:var(--bg);border-bottom:1px solid var(--bd)}
+#vTab button{height:27px;padding:0 12px;border:0;border-radius:5px;background:none;color:var(--tx);font:400 12.5px/1 var(--ui-font);cursor:pointer}
+#vTab button:hover{background:var(--prs)}
+#vTab button[aria-selected=true]{background:var(--nv-tab,var(--prs));font-weight:600}
+body.studio #stageW{order:1}
+body.studio #propR{order:2;width:480px!important;max-width:42vw}
+body.studio.st-gs #propR{display:none!important}
+#plotDiv>.gxSkala,#statsCard,#tpLeg,.tplg{border-radius:6px!important}
+
+/* ---------- A4. Project Tree, Lapisan, Properti ---------- */
+:root.app-dh #ptWrap .pth{height:32px!important;padding:0 8px 0 14px;background:none;border:0}
+:root.app-dh #ptWrap .ptt,:root.app-dh #ptPH .pp{font:600 11px/1 var(--ui-font);color:var(--mu)}
+:root.app-dh #ptree{font:400 12.5px/1 var(--ui-font);padding:0 0 8px!important}
+:root.app-dh .ptr{height:26px!important;border:0;padding-right:8px}
+:root.app-dh .ptr.sel,:root.app-dh #ptree:focus .ptr.sel{box-shadow:none}
+:root.app-dh .ptn{font:400 11px/1.3 var(--num-font);color:var(--mu);flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+:root.app-dh .ptr .ptl{min-width:72px}
+:root.app-dh #ptCari input{height:28px;border-radius:5px;border-color:var(--bd);box-shadow:none}
+#lapis{flex:0 0 auto;border-top:1px solid var(--bd);padding:10px 0 8px}
+body:not(.pt-propout) #lapis{display:none}
+#lapis h5{margin:0 14px 5px;font:600 11px/1.2 var(--ui-font);color:var(--mu)}
+#lapis button{display:flex;align-items:center;gap:9px;width:100%;height:27px;padding:0 14px;border:0;background:none;color:var(--tx);font:400 12.5px/1 var(--ui-font);cursor:pointer;text-align:left}
+#lapis button:hover:not(:disabled){background:var(--pthov)}
+#lapis button:disabled{opacity:.45;cursor:default}
+#lapis i{width:11px;height:11px;border-radius:2px;flex:none}
+#lapis button[aria-pressed=false] i{opacity:.3}
+#lapis span:last-child{margin-left:auto;font:400 11px/1 var(--num-font);color:var(--mu)}
+:root.app-dh #ptPH{height:34px!important;background:none!important;padding-left:12px!important}
+:root.app-dh #ptPH b{font:600 13px/1 var(--ui-font)}
+:root.app-dh #side button:not(.x),:root.app-dh .impBody button,:root.app-dh .impFoot button,:root.app-dh .btn-pri,:root.app-dh .uitabs button.on,:root.app-dh .rptabs button.on{background-image:none!important;box-shadow:none!important;text-shadow:none!important;border-radius:5px}
+:root.app-dh #side select,:root.app-dh #side input[type=text],:root.app-dh #side input[type=number]{border-radius:5px;box-shadow:none}
+:root.app-dh #side .box,:root.app-dh .card,:root.app-dh #statsCard{box-shadow:none!important}
+:root.app-dh #stats table,:root.app-dh #side input[type=number]{font-family:var(--num-font)!important;font-variant-ligatures:none}
+:root.app-dh #status{font-size:11.5px}
+:root.app-dh button:focus-visible,:root.app-dh select:focus-visible,:root.app-dh input:focus-visible{outline:2px solid var(--nv-ak,var(--pr));outline-offset:1px}
+
+/* ---------- A5. susunan menurut gambar acuan pemilik (29 Des 2026) ---------- */
+.rg-x{display:none!important}
+:root.app-dh #top .gcxt{display:none!important}
+#rgJudul{font:600 13.5px/1 var(--ui-font);color:var(--toptx);margin:0 14px 0 6px;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:0 1 auto}
+#rgNama{margin-left:auto;padding-left:12px;font:400 12.5px/1 var(--ui-font);color:var(--toptx);opacity:.65;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#pjBtn #pjTime,#pjBtn #fpDot.fp-off,#pjBtn #fpDot.fp-ok,:root.app-dh #hdStep{display:none!important}
+#mnPop button[role=menuitemcheckbox]{padding-left:26px;position:relative}
+#mnPop button[aria-checked=true]::before{content:"✓";position:absolute;left:9px}
+:root.app-dh #bmTb label.tg:has(#ortho){height:28px;padding:0 12px;border:1px solid var(--bs-ln);border-radius:5px;box-sizing:border-box}
+:root.app-dh #bmTb label.tg:has(#ortho) input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+:root.app-dh #bmTb label.tg:has(#ortho:checked){background:var(--nv-ak,var(--pr));border-color:transparent;color:#fff}
+:root.app-dh #bmTb label.tg:has(#ortho:focus-visible){outline:2px solid var(--nv-ak,var(--pr));outline-offset:1px}
+:root.app-dh #bmTb :is(#gsBtn,#btnSecM) svg{display:none}
+:root.app-dh #bmTb :is(.tb,.seg button){padding:0 12px}
+
+#stageR{flex:1 1 auto;min-height:0;display:flex}
+#stageR>#stage{flex:1 1 0;min-width:0}
+#stage2{display:none;flex:1 1 0;min-width:0;border-left:1px solid var(--bd);position:relative;background:var(--sf)}
+body.rg-pisah #stage2{display:block}
+#plotDiv2{position:absolute;inset:0}
+#rgLog{display:none;position:relative;flex:0 0 auto;align-items:center;gap:12px;min-height:28px;box-sizing:border-box;padding:0 6px 0 14px;background:var(--rg-log,var(--bg));border-bottom:1px solid var(--bd)}
+body.rg-log #rgLog{display:flex}body.studio #rgLog,body.studio #vTab{display:none!important}
+.rgLh{all:unset;cursor:pointer;flex:none;display:flex;align-items:center;gap:7px;font:600 11px/1 var(--ui-font);color:var(--rg-am,var(--pr))}
+.rgLh::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.rgLh:focus-visible{outline:2px solid var(--nv-ak,var(--pr));outline-offset:3px;border-radius:3px}
+.rgLi{flex:1;min-width:0;height:20px;overflow:hidden;font-family:var(--num-font)}
+#rgLog.buka{align-items:flex-start;padding-top:7px;padding-bottom:7px}#rgLog.buka .rgLi{height:130px;overflow:auto}
+.rgMin,#rgLeg2,#gxDok button,#rgLogB{all:unset;box-sizing:border-box;cursor:pointer;color:var(--mu);font:600 11.5px/1 var(--ui-font);border-radius:4px;text-align:center}
+.rgMin{flex:none;width:24px;height:22px;line-height:22px}
+:is(.rgMin,#rgLeg2,#gxDok button,#rgLogB):hover{color:var(--tx);background:var(--prs)}
+:is(.rgMin,#rgLeg2,#gxDok button,#rgLogB):focus-visible{outline:2px solid var(--nv-ak,var(--pr))}
+#rgLogB{margin-left:auto!important;padding:0 10px!important;height:23px;line-height:23px!important}body.rg-log #rgLogB{display:none!important}
+#gxDok{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);z-index:6;display:flex;gap:6px}
+#gxDok button,#rgLeg2.kecil{height:26px;line-height:24px;padding:0 10px;background:var(--sf);border:1px solid var(--bd)}
+#rgLeg2{position:absolute;z-index:6;width:24px;height:22px;line-height:22px}#rgLeg2.kecil{width:auto}#rgLeg2[hidden]{display:none}
+#rgJalur{all:unset;box-sizing:border-box;cursor:pointer;flex:none;height:22px;padding:0 9px;margin:0 12px 0 -6px;border-radius:11px;border:1px solid rgba(255,255,255,.22);font:500 11.5px/20px var(--ui-font);color:var(--toptx)}
+#rgJalur:hover{background:rgba(255,255,255,.1)}#rgJalur:focus-visible{outline:2px solid var(--nv-ak,var(--pr))}#rgJalur[hidden]{display:none}
+.rgL{display:flex;align-items:center;gap:8px;height:20px;font-size:12px;color:var(--mu);white-space:nowrap}
+.rgL:last-child{color:var(--tx)}
+.rgL b{flex:none;font:650 10px/1 var(--ui-font);padding:3px 5px;border-radius:3px}
+.rgL.gcex b{background:var(--rg-tb,var(--tx));color:var(--rg-tg,var(--bg))}
+.rgL.geolog b{background:var(--prs);color:var(--pr2,var(--pr))}
+.rgL span{overflow:hidden;text-overflow:ellipsis}
+
+:root.app-dh #ptWrap .pth{height:36px!important;padding-left:14px}
+:root.app-dh #ptWrap .ptb{opacity:0}
+:root.app-dh #ptWrap:is(:hover,:focus-within,.rg-cari) .ptb{opacity:1}
+#ptWrap:not(.rg-cari) #ptCari{display:none}
+:root.app-dh #ptree{font-size:13px}
+#ptree .ptg{padding:12px 14px 6px;font:600 11px/1 var(--ui-font);color:var(--mu);text-transform:uppercase;letter-spacing:.06em}
+#ptree:has(.ptq-x) .ptg{display:none}
+:root.app-dh .ptr{height:28px!important;padding-left:calc(6px + var(--d,0)*14px)!important;padding-right:14px}
+:root.app-dh .ptr[data-id=proj]:not(.sel){display:none}
+:root.app-dh .ptr :is(.pti,.pts,.ptk.no){display:none}
+:root.app-dh .ptr .ptl{font-weight:400}
+:root.app-dh .ptr.dim .ptl,:root.app-dh .ptr:has(.ptk:not(.on):not(.no)) .ptl{opacity:.55}
+:root.app-dh .ptr .ptk{display:none}
+/* tombol menu baris tetap bisa ditekan (layar sentuh), hanya tidak digambar sebelum baris disorot */
+:root.app-dh .ptr{position:relative}
+:root.app-dh .ptr:not(:hover):not(.sel):not(:focus-within) .ptx{position:absolute;right:14px;opacity:0}
+:root.app-dh .ptr:is(:hover,.sel,:focus-within) :is(.ptk:not(.no),.ptx){display:inline-flex}
+:root.app-dh .ptr .ptc{opacity:.8}
+:root.app-dh .ptr:hover .ptc{opacity:1}
+:root.app-dh #lapis h5{text-transform:uppercase;letter-spacing:.06em;margin-bottom:7px}
+:root.app-dh #lapis button{height:28px;font-size:13px}
+
+#rgTab{position:sticky;top:0;z-index:3;display:flex;gap:4px;height:38px;align-items:center;padding:0 10px;margin:0 -10px;background:var(--sf);border-bottom:1px solid var(--bd)}
+:root.app-dh #side #rgTab button{all:unset;box-sizing:border-box;cursor:pointer;height:23px;padding:0 9px;border-radius:4px;display:inline-flex;align-items:center;font:600 11px/1 var(--ui-font)!important;letter-spacing:.05em;text-transform:uppercase;color:var(--mu)!important;background:none!important}
+:root.app-dh #side #rgTab button[aria-selected=true]{background:var(--nv-tab,var(--prs))!important;color:var(--tx)!important}
+:root.app-dh #side #rgTab button:focus-visible{outline:2px solid var(--nv-ak,var(--pr))}
+:root.app-dh #ptPH{position:static!important;height:40px!important;padding-left:4px!important}
+:root.app-dh #ptPH :is(.pp:not(:only-child):not(:has(+.pdk)),.pi2){display:none}
+:root.app-dh #ptPH .pp{font:650 14.5px/1.2 var(--ui-font);letter-spacing:0;text-transform:none;color:var(--tx)}
+:root.app-dh #ptPH b{font:650 14.5px/1.2 var(--ui-font)!important;color:var(--tx)!important}
+:root.app-dh #ptPH .pdk{opacity:0}
+:root.app-dh #side:hover #ptPH .pdk,:root.app-dh #ptPH .pdk:focus-within,:root.app-dh #propF #ptPH .pdk{opacity:1}
+body.rg-data #side>*:not(#rgTab):not(#rgData){display:none!important}
+body:not(.rg-data) #rgData{display:none}
+#rgFakta:not(:empty){margin-bottom:14px}
+.rgF{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:31px;padding:0 4px;border-bottom:1px solid var(--bd);font:400 12.5px/1.25 var(--ui-font)}
+.rgF span{color:var(--mu);display:inline-flex;align-items:center;gap:8px;flex:0 0 auto;max-width:62%;overflow-wrap:anywhere}
+.rgF i{width:11px;height:11px;border-radius:2px;flex:none}
+.rgF b{font:400 12px/1.3 var(--num-font);color:var(--tx);text-align:right;flex:0 1 auto;min-width:0;overflow-wrap:anywhere}
+.rgG{margin:12px 0 0;padding:8px 10px 10px;background:var(--bg);border:1px solid var(--bd);border-radius:6px}
+.rgG svg{display:block;width:100%;fill:var(--mu);stroke:none;font:400 9.5px var(--num-font)}
+.rgG path{fill:none;stroke:var(--mu);stroke-width:1}.rgG path[class]{stroke-width:2}
+.rgG .v0{stroke:#f0a030}.rgG .v1{stroke:#4a86dd}.rgG .v2{stroke:#38b08a}
+.rgG figcaption{margin-top:4px;font:400 11.5px/1.3 var(--ui-font);color:var(--tx)}
+#rgData{padding:12px 4px;font:400 12.5px/1.7 var(--ui-font)}
+#rgData table{width:100%;margin-top:10px;border-collapse:collapse;font:400 11.5px/1 var(--num-font)}
+#rgData :is(th,td){padding:7px 2px;border-bottom:1px solid var(--bd);text-align:right}
+
+:root.app-dh #ptCard button:not(.btn-pri){background:var(--sf)!important;color:var(--tx)!important;border:1px solid var(--bs-ln)!important}
+:root.app-dh #gmBody label.gmfile{background:var(--sf)!important;color:var(--tx)!important;border-color:var(--bs-ln)!important;display:flex;align-items:center;justify-content:center}
+@media(max-width:1500px){#rgNama{display:none}}
+
+body:not(.rg-ring) #statsCard{display:none!important}
+:root.app-dh .gxUkurB:not(.on){display:none!important}
+:root.app-dh .tplg{top:12px;bottom:auto;min-width:120px;border:1px solid var(--bd);box-shadow:none}
+:root.app-dh .tplg .tplg-t{background:none!important;border:0!important;padding:7px 10px 0}
+:root.app-dh .tplg .tplg-t b{font:650 12.5px/1.2 var(--ui-font);color:var(--tx)!important}
+:root.app-dh .tplg .tplg-t button{box-shadow:none!important;background:transparent!important;border:0!important;color:var(--mu)!important;font:600 13px/20px var(--ui-font)}
+:root.app-dh .tplg .tplg-t button:hover{color:var(--tx)!important;background:var(--prs)!important}
+:root.app-dh .tplg.tplg-min{min-width:0}:root.app-dh .tplg.tplg-min .tplg-t{padding:3px 4px 3px 10px}
+:root.app-dh #tutupBtn{display:none!important}
+:root.app-dh .gxX{opacity:.8;font:600 13px/16px var(--ui-font)}
+/* menu Demo: baris datar seperti menu lain, di atas legenda dan kompas */
+:root.app-dh #top{position:relative;z-index:60}
+:root.app-dh #dmMenu{width:270px;max-height:calc(100vh - 60px);overflow:auto;border-radius:8px}
+:root.app-dh #dmMenu button:not(.sp){box-shadow:none!important;border:0!important;background:transparent!important;color:var(--tx)!important;font:400 13px/1.3 var(--ui-font);padding:7px 10px}
+:root.app-dh #dmMenu button:not(.sp):is(:hover,:focus-visible){background:var(--prs)!important}
+:root.app-dh #dmMenu button.sp{box-shadow:none!important}
+:root.app-dh #dmMenu .mh{text-transform:none;letter-spacing:0;font:600 12px/1.2 var(--ui-font)}
+:root.app-dh #dmBar{background:rgba(20,21,26,.96);border-color:rgba(255,255,255,.16);border-radius:8px;gap:12px;padding:11px 14px 14px}
+#dmBar.kecil{width:auto!important;padding:8px 12px 11px}#dmBar.kecil .dmC{display:none}
+:root.app-dh .tplg-h{font:600 12px/1.2 var(--ui-font);color:var(--mu)}
+:root.app-dh .tplg-s{width:11px;border:0}
+/* kompas datar: lingkaran, jarum, huruf Utara di luar lingkaran */
+:root.app-dh #cpBox{top:auto!important;bottom:22px;right:26px!important;width:72px}
+:root.app-dh #cpBox svg{width:72px;height:72px;overflow:visible}
+:root.app-dh #cpBox :is(.cpi,.cpt,.cpz,.cpzh,.cpL,.cpZt,.cpc){display:none}
+:root.app-dh #cpBox .cpo{fill:var(--rg-kp,var(--sf));stroke:var(--bd)}
+:root.app-dh #cpBox .cpn{fill:#e0483c;stroke:none}:root.app-dh #cpBox .cps{fill:#c9ccd3;stroke:none}
+:root.app-dh #cpBox .cpN{font:650 17px var(--ui-font);fill:var(--tx);text-anchor:middle}
+:root.app-dh #cpTxt{display:none}
+#status>.hint,#status>#sbVE,#status>#rtime,#status>#rtime+span{display:none!important}
+:root.app-dh #status>span{border-right:0!important}
+#sbTtl{min-width:0}#sbTtl #ttl{overflow:hidden;text-overflow:ellipsis;max-width:46vw}
+
+/* ---------- B. warna GC-Ex native ---------- */
+:root.app-dh body.dark[data-palet=native]{
+  --nv-ak:#3f70c6;--nv-tab:#3a4053;
+  --bg:#18191e;--sf:#232429;--sf2:#292b31;--bd:#373a42;--tx:#e6e7ea;--mu:#a0a3ab;
+  --pr:#8fb3ee;--pr2:#abc6f4;--prs:#2c3a51;--ac:#f0a030;--acs:#43341d;--dn:#ef7f73;
+  --top:#15161b;--toptx:#e6e7ea;--brandx:#8fb3ee;
+  --mj:#3f70c6;--mj2:#355fa9;--mjtx:#fff;--mjln:rgba(230,231,234,.2);--mjhv:rgba(230,231,234,.09);
+  --bs-top:#15161b;--bs-btn:#292b31;--bs-btnhv:#32353d;--bs-btnon:#18191e;--bs-btnln:#373a42;--bs-btnbt:#373a42;
+  --bs-face:#232429;--bs-facehv:#2f3239;--bs-ln:#3b3e47;--bs-lnbt:#3b3e47;--bs-hard:#101115;--bs-dis:#232429;--bs-distx:#74777f;--bs-pop:#3b3e47;--bs-thumb:#4b4f59;
+  --ptfold:#6b5c32;--ptfoldln:#c9a24a;--ptsel:#2c3a51;--ptselln:#2c3a51;--pthov:#2c2e35;--ink:#3f70c6;
+  --rg-log:#101114;--rg-am:#f0a030;--rg-tg:#ffd9a0;--rg-tb:#43341d;--rg-kp:#18191e;
+  background:var(--bg);color:var(--tx);color-scheme:dark}
+:root.app-dh body.dark[data-palet=native] #top{border-bottom:1px solid var(--bd)!important}
+:root.app-dh body.dark[data-palet=native] #bmTb .tb:not(.pri):not(.on),:root.app-dh body.dark[data-palet=native] #bmTb .seg button:not(.on){background:transparent!important;color:var(--tx)!important}
+:root.app-dh body.dark[data-palet=native] #bmTb .tb:not(.pri):not(.on):hover,:root.app-dh body.dark[data-palet=native] #bmTb .seg button:not(.on):hover{background:var(--bs-facehv)!important}
+:root.app-dh body.dark[data-palet=native] #stage:not([class*=bglat]){background:linear-gradient(#2a2b30,#1c1d21 60%)}
+:root.app-dh body.dark[data-palet=native] #stage2{background:#1c1d22}
+:root.app-dh body.dark[data-palet=native] #status{background:var(--top)!important;color:var(--mu)!important;border-top:1px solid var(--bd)!important}
+:root.app-dh body.dark[data-palet=native] #status>span{border-right-color:var(--bd)}
+:root.app-dh body.dark[data-palet=native] #status #secInfo,:root.app-dh body.dark[data-palet=native] #status #sbXY{color:var(--tx)}
+:root.app-dh body.dark[data-palet=native] :is(.btn-pri,#side .btn-pri,.impFoot .btn-pri,.ib:not(.ghost),.sb:not(.ghostb),.uitabs button.on,.rptabs button.on){background-color:var(--nv-ak)!important;border-color:var(--nv-ak)!important;color:#fff!important}
+:root.app-dh body.dark[data-palet=native] #imp :is(.ib:not(.ghost),.sb:not(.ghostb)){background:var(--nv-ak)!important;border-color:var(--nv-ak)!important;color:#fff!important}
+:root.app-dh body.dark[data-palet=native] #imp .ghostb{background:none!important;border:1px solid var(--pr)!important;color:var(--pr)!important}
+:root.app-dh body.dark[data-palet=native] #jlrPita{background:var(--acs)!important;color:#f2c47e!important}
+:root.app-dh body.dark[data-palet=native] #imp .card .no{background:var(--prs)!important;color:var(--pr2)!important}
+:root.app-dh body.dark[data-palet=native] #imp .impHead{background:var(--top)!important;border-bottom:1px solid var(--bd)!important}
+:root.app-dh body.dark[data-palet=native] .ptk.on{background:var(--nv-ak);border-color:var(--nv-ak)}
+:root.app-dh body.dark[data-palet=native] .ptk:not(.on):not(.no){background:none;border-color:#6a6e79}
+:root.app-dh body.dark[data-palet=native] .ptm{background:var(--nv-ak);color:#fff}
+:root.app-dh body.dark[data-palet=native] .sw input:checked{background:var(--nv-ak)}
+:root.app-dh body.dark[data-palet=native] :is(.tplg-t,.gxpop .gxph,#propF #ptPH){background:var(--top)!important;border-bottom:1px solid var(--bd)!important}
+:root.app-dh body.dark[data-palet=native] :is(.tplg-t,.gxpop .gxph,#propF #ptPH .pdk) button{background:var(--sf2)!important;border-color:var(--bd)!important}
+:root.app-dh body.dark[data-palet=native] :is(.gxUkurB,#cpTxt,.tplg,#statsCard){background:rgba(24,25,30,.94)!important;color:var(--tx)!important;border-color:var(--bd)!important}
+/* ---------- B2. jendela yang warnanya ditulis tetap (terang) di modulnya ---------- */
+:root.app-dh body.dark[data-palet=native] #vgw{background:var(--sf);color:var(--tx);border-color:var(--bd)}
+:root.app-dh body.dark[data-palet=native] #vgh{background:var(--top);border-bottom:1px solid var(--bd)}
+:root.app-dh body.dark[data-palet=native] #vghd,:root.app-dh body.dark[data-palet=native] #vggw .rn{background:var(--sf2);color:var(--mu)}
+:root.app-dh body.dark[data-palet=native] #vggrid,:root.app-dh body.dark[data-palet=native] #vggrid td input{background:var(--bg);color:var(--tx)}
+:root.app-dh body.dark[data-palet=native] #vggw,:root.app-dh body.dark[data-palet=native] #vggw td,:root.app-dh body.dark[data-palet=native] #vggw th,:root.app-dh body.dark[data-palet=native] #vgbar,:root.app-dh body.dark[data-palet=native] #vgrules,:root.app-dh body.dark[data-palet=native] #vgiss,:root.app-dh body.dark[data-palet=native] #vgrules div,:root.app-dh body.dark[data-palet=native] #vgiss div,:root.app-dh body.dark[data-palet=native] #vgft,:root.app-dh body.dark[data-palet=native] table.vgkt td,:root.app-dh body.dark[data-palet=native] table.vgkt th{border-color:var(--bd)}
+:root.app-dh body.dark[data-palet=native] #vggw td,:root.app-dh body.dark[data-palet=native] #vghd th{color:var(--tx)}
+:root.app-dh body.dark[data-palet=native] #vgside .note,:root.app-dh body.dark[data-palet=native] #vgft,:root.app-dh body.dark[data-palet=native] #vghd th small,:root.app-dh body.dark[data-palet=native] table.vgkt td.ex{color:var(--mu)}
+:root.app-dh body.dark[data-palet=native] #vggrid td.E{background:#5c2626}
+:root.app-dh body.dark[data-palet=native] #vggrid td.W{background:#57461a}
+:root.app-dh body.dark[data-palet=native] #vggrid td.ed{color:var(--pr)}
+:root.app-dh body.dark[data-palet=native] #vggrid td.rn.E{background:#c62828;color:#fff}
+:root.app-dh body.dark[data-palet=native] #vggrid td.rn.W{background:#e09a00;color:#15161b}
+:root.app-dh body.dark[data-palet=native] #vgrules div:hover,:root.app-dh body.dark[data-palet=native] #vgiss div:hover{background:var(--pthov)}
+:root.app-dh body.dark[data-palet=native] #vgrules div.on{background:var(--prs)}
+:root.app-dh body.dark[data-palet=native] #vgtabs button.on,:root.app-dh body.dark[data-palet=native] #vgbar .pri{background:var(--nv-ak);border-color:var(--nv-ak);color:#fff}
+:root.app-dh body.dark[data-palet=native] #mdlDlg .mdlBox,:root.app-dh body.dark[data-palet=native] #mdlDlg button{background:var(--sf);color:var(--tx);border-color:var(--bd)}
+:root.app-dh body.dark[data-palet=native] table.ogst tr.hl td,:root.app-dh body.dark[data-palet=native] .ogsc .tag{background:var(--acs);color:#f2c47e}
+:root.app-dh body.dark[data-palet=native] #slabBar{background:var(--sf);border-color:var(--bd);box-shadow:none}
+:root.app-dh body.dark[data-palet=native] #slabBar button,:root.app-dh body.dark[data-palet=native] #slabBar input{border-color:var(--bd)}

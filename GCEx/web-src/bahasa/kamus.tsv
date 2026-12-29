@@ -961,3 +961,79 @@ Tebal flitch penuh (lama)	Full flitch thickness (old)	Espesor completo del flitc
 Permukaan pick-up (TIN, Surpac)	Pick-up surface (TIN, Surpac)	Superficie del levantamiento (TIN, Surpac)	Permukaan pick-up (TIN, Surpac)
 Rata per poligon (satu elevasi)	Flat per polygon (one elevation)	Plano por polígono (una elevación)	Rata per poligon (hiji élévasi)
 RL atas flitch (nominal, lama)	Flitch top RL (nominal, old)	RL superior del flitch (nominal, antiguo)	RL luhur flitch (nominal, lami)
+Run baru	New run	Nueva corrida	Run anyar
+Jalankan kriging	Run kriging	Ejecutar kriging	Jalankeun kriging
+Variogram	Variogram	Variograma	Variogram
+Estimasi	Estimate	Estimación	Estimasi
+Laporan	Report	Informe	Laporan
+Alat	Tools	Herramientas	Alat
+Penampang	Section	Sección	Penampang
+Level plan	Level plan	Planta por nivel	Level plan
+Peta	Map	Mapa	Peta
+Lapisan	Layers	Capas	Lapisan
+Wireframe	Wireframes	Wireframes	Wireframe
+Data bor	Drillholes	Sondajes	Data bor
+Block model	Block model	Modelo de bloques	Block model
+tampil	on	visible	tembong
+mati	off	oculto	pareum
+kosong	empty	vacío	kosong
+Slicer	Slicer	Slicer	Slicer
+Layer	Layers	Capas	Layer
+Layar penuh	Full screen	Pantalla completa	Layar pinuh
+Komposit & top-cut	Composites & top-cut	Compuestos y top-cut	Komposit & top-cut
+Studio Estimasi	Estimation studio	Estudio de estimación	Studio Estimasi
+Reporting BM	BM reporting	Informe del BM	Reporting BM
+Ukur jarak	Measure distance	Medir distancia	Ukur jarak
+GC-Ex native (bawaan)	GC-Ex native (default)	GC-Ex nativo (predeterminado)	GC-Ex native (bawaan)
+Berkas	File	Archivo	Berkas
+Bantuan	Help	Ayuda	Pitulung
+Bantuan dan tur otomatis	Help and guided tour	Ayuda y visita guiada	Pitulung jeung tur otomatis
+Split	Split	Dividida	Split
+Log sesi	Session log	Registro de sesión	Log sési
+Kartu Ringkasan	Summary card	Tarjeta de resumen	Kartu Ringkesan
+Mode gelap	Dark mode	Modo oscuro	Mode poék
+Sumbu koordinat	Coordinate axes	Ejes de coordenadas	Sumbu koordinat
+Tegak lurus sayatan	View normal to section	Vista normal a la sección	Jejeg kana sayatan
+Teks penjelas di panel	Help text in panels	Texto de ayuda en paneles	Téks panjelas dina panel
+Latar 3D: Polos	3D background: plain	Fondo 3D: liso	Latar 3D: Polos
+Latar 3D: Gradasi lembut	3D background: soft gradient	Fondo 3D: degradado suave	Latar 3D: Gradasi lemes
+Latar 3D: Gradasi navy	3D background: navy gradient	Fondo 3D: degradado azul marino	Latar 3D: Gradasi navy
+Model variogram	Variogram model	Modelo de variograma	Modél variogram
+Slope of regression	Slope of regression	Pendiente de regresión	Slope of regression
+Kelas keyakinan	Confidence class	Clase de confianza	Kelas kayakinan
+Pemodelan	Modelling	Modelado	Pamodélan
+Keluaran	Output	Salida	Kaluaran
+Interval assay	Assay intervals	Intervalos de ensayo	Interval assay
+Interval geologi	Geology intervals	Intervalos de geología	Interval géologi
+Total panjang	Total length	Longitud total	Total panjang
+Rentang RL	RL range	Rango de RL	Rentang RL
+Jumlah run	Number of runs	Número de corridas	Jumlah run
+Run terakhir	Last run	Última corrida	Run panungtung
+Tampilan 3D dan penampang berdampingan	3D view and section side by side	Vista 3D y sección lado a lado	Tampilan 3D jeung penampang ngarendeng
+Sayatan aktif sebagai penampang 2D	Active section as a 2D view	Sección activa en 2D	Sayatan aktif jadi penampang 2D
+Sayatan mendatar pada satu elevasi	Horizontal slice at one elevation	Corte horizontal a una elevación	Sayatan datar dina hiji élévasi
+Buka parameter estimasi domain aktif	Open estimation parameters of the active domain	Abrir parámetros de estimación del dominio activo	Buka paraméter éstimasi domain aktif
+Buka panel Geostatistik	Open the Geostatistics panel	Abrir el panel de Geoestadística	Buka panel Géostatistik
+Belum ada: jalankan estimasi dulu	Not available yet: run the estimation first	Aún no disponible: ejecute la estimación primero	Can aya: jalankeun éstimasi heula
+Belum ada: hitung klasifikasi di Reporting BM	Not available yet: calculate the classification in BM Reporting	Aún no disponible: calcule la clasificación en Reporte BM	Can aya: itung klasifikasi di Reporting BM
+Lanjutkan	Continue	Continuar	Tuluykeun
+Dari mana proyek ini dimulai?	Where does this project start?	¿Desde dónde empieza este proyecto?	Ti mana ieu proyék dimimitian?
+Pilih satu jalan masuk untuk proyek baru. Menu, Project Tree, dan Demo menyesuaikan. Proyek yang sudah ada langsung dibuka di bawah.	Choose one way in for a new project. Menus, Project Tree and Demo adapt to it. Existing projects can be opened directly below.	Elija una entrada para un proyecto nuevo. Los menús, Project Tree y la demo se adaptan. Los proyectos existentes se abren abajo.	Pilih hiji jalan asup pikeun proyék anyar. Menu, Project Tree, jeung Demo nyaluyukeun. Proyék nu geus aya langsung dibuka di handap.
+Tur otomatis	Guided tour	Visita guiada	Tur otomatis
+Tur otomatis: Mulai dari nol	Guided tour: start from scratch	Visita guiada: desde cero	Tur otomatis: ti nol
+Tur otomatis: Lanjutkan	Guided tour: continue	Visita guiada: continuar	Tur otomatis: tuluykeun
+Pemodelan vein	Vein modelling	Modelado de vetas	Pamodélan vein
+Tampilkan log sesi	Show the session log	Mostrar el registro de sesión	Témbongkeun log sési
+Kecilkan Kompas	Minimise compass	Minimizar brújula	Leutikan kompas
+Kecilkan Bilah Sayatan	Minimise section bar	Minimizar barra de sección	Leutikan bilah sayatan
+Kecilkan Skala & Ukur	Minimise scale	Minimizar escala	Leutikan skala
+Kecilkan Ringkasan	Minimise summary	Minimizar resumen	Leutikan ringkesan
+Legenda +	Legend +	Leyenda +	Légénda +
+Kompas +	Compass +	Brújula +	Kompas +
+Skala & Ukur +	Scale +	Escala +	Skala +
+Bilah Sayatan +	Section bar +	Barra de sección +	Bilah Sayatan +
+Ringkasan +	Summary +	Resumen +	Ringkesan +
+Belum ada domain. Buat domain	No domain yet. Create a domain	Sin dominio. Cree un dominio	Can aya domain. Jieun domain…
+Ubah domain dan solid	Edit domain and solid	Editar dominio y sólido	Robah domain jeung solid…
+Belum ada domain. Pilih wireframe	No domain yet. Choose a wireframe	Sin dominio. Elija un wireframe	Can aya domain. Pilih wireframe…
+solid Drillhole	Drillhole solid	sólido de Drillhole	solid Drillhole

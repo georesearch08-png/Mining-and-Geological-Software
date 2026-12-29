@@ -296,7 +296,7 @@ var OGS_LAPCSS = '@page{size:13.333in 7.5in;margin:0}*{box-sizing:border-box}bod
   'table{border-collapse:collapse;width:100%;font-size:12.5px}th{background:#1f2d6b;color:#fff;text-align:left;padding:5px 7px;font-weight:600}td{padding:5px 7px;border-bottom:1px solid #e3e6ec}tr.hl td{background:#fff5d6;font-weight:700}' +
   '.grid{display:flex;gap:16px;align-items:flex-start}.grid>div{flex:1;min-width:0}img{max-width:100%;display:block;margin:0 auto}.cap{font-size:13px;color:#5b6478;margin:6px 0 0}ul{margin:6px 0 0;padding-left:20px}li{font-size:15px;line-height:1.45}' +
   '.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}.card{border:1px solid #e3e6ec;border-radius:10px;padding:12px 14px;background:#fafbfd}.big{font-size:32px;font-weight:800;color:#1f2d6b;line-height:1}.sub{font-size:13px;color:#5b6478;margin-top:6px}' +
-  '.tsm td,.tsm th{padding:1px 5px;font-size:9.5px;line-height:1.25}.key{border-left:6px solid #f2c200;background:#fffbe6;padding:8px 12px;border-radius:6px;font-size:15px;margin-top:10px}';
+  '.tsm td,.tsm th{padding:1px 5px;font-size:9.5px;line-height:1.25}.key{background:#fffbe6;padding:8px 12px;border-radius:6px;font-size:15px;margin-top:10px}';
 function ogsLapAmbil(nav, setup) { return new Promise(function (ok) { try { if (setup) setup(); } catch (e) {} ogsGo(nav);
   setTimeout(async function () { var c = $('ogsC'), F = [], T = []; var G = c.querySelectorAll('.ogsfig > div[id]');
     for (var i = 0; i < G.length; i++) { var g = G[i]; if (!g.data) continue; try { F.push({ id: g.id, src: await Plotly.toImage(g, { format: 'png', width: Math.max(900, g.offsetWidth), height: Math.max(380, g.offsetHeight), scale: 2 }), w: g.offsetWidth, h: g.offsetHeight }); } catch (e) { console.error(e); } }

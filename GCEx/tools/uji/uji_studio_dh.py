@@ -104,7 +104,7 @@ with sync_playwright() as pw:
 
     # ---------- 5 ----------
     pg.click("#stExit"); W(1000); e = pg.evaluate(ST)
-    cek(not e["studio"] and e["tree"] and not e["nav"] and abs(e["sideW"] - e["treeW"]) <= 2, "5 keluar Studio: Project Tree dan panel properti kembali satu kolom (%s / %s px)" % (e["treeW"], e["sideW"]))
+    cek(not e["studio"] and e["tree"] and not e["nav"] and abs(e["sideW"] - a["sideW"]) <= 2 and abs(e["treeW"] - a["treeW"]) <= 2, "5 keluar Studio: Project Tree dan panel properti kembali seperti sebelum Studio (%s / %s px)" % (e["treeW"], e["sideW"]))
     pg.click("#stBtn"); W(800); pg.evaluate("JLR.tebak=true;JLR.terapkan()"); W(800); e = pg.evaluate(ST)
     cek(not e["studio"] and not e["btn"] and e["tree"], "5 jalur ditebak: Studio tertutup sendiri dan tombolnya hilang")
     cek(not ERR, "tanpa galat halaman: %s" % ERR[:3])
