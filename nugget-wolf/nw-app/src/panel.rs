@@ -586,20 +586,18 @@ impl App {
         let asli = self.par.cutoff.iter().map(|c| c.to_string()).collect::<Vec<_>>().join("; ");
         let mut t = ui.data(|d| d.get_temp::<String>(id)).unwrap_or_else(|| asli.clone());
         let r = ui.add(egui::TextEdit::multiline(&mut t).desired_rows(3).desired_width(f32::INFINITY).font(egui::TextStyle::Monospace));
+        let l: Option<Vec<f64>> = t.split([';', ' ', '\n']).filter(|s| !s.trim().is_empty()).map(nw_core::data::angka).collect();
+        let l = l.filter(|l| !l.is_empty());
         if r.changed() {
             ui.data_mut(|d| d.insert_temp(id, t.clone()));
-        }
-        if r.lost_focus() {
-            ui.data_mut(|d| d.remove::<String>(id));
-            let l: Option<Vec<f64>> = t.split([';', ' ', '\n']).filter(|s| !s.trim().is_empty()).map(nw_core::data::angka).collect();
-            match l {
-                Some(l) if !l.is_empty() && l != self.par.cutoff => {
-                    self.par.cutoff = l;
-                    self.par_ubah(true);
-                }
-                Some(l) if !l.is_empty() => {}
-                _ => self.gagal("Daftar cut-off harus berisi angka, dipisah titik koma"),
+            // langsung dipakai: klik ke simpul lain menghilangkan kotak ini sebelum lost_focus terbaca
+            if let Some(l) = l.clone().filter(|l| *l != self.par.cutoff) {
+                self.par.cutoff = l;
+                self.par_ubah(true);
             }
+        }
+        if !r.has_focus() && ui.data_mut(|d| d.remove_temp::<String>(id)).is_some() && l.is_none() {
+            self.gagal("Daftar cut-off harus berisi angka, dipisah titik koma");
         }
         if ui.button("Daftar bawaan (0 – 5, tiap 0,25)").clicked() {
             self.par.cutoff = Par::default().cutoff;
@@ -970,5 +968,24 @@ mod uji {
         // 3.728 kt pada 1,74 g/t = 208,6 koz
         assert_eq!(super::ribuan(3_728_000.0 * 1.74 / super::KOZ, 1), "208,6");
         assert_eq!([0.3, -0.3, 12.6, f64::NAN].map(|v| super::persen(v, 0)), ["0 %", "0 %", "+13 %", "-"]);
+    }
+    /// Daftar cut-off yang diketik harus terpakai walau pengguna langsung pindah ke simpul lain.
+    #[test]
+    fn cutoff_terpakai_saat_pindah_simpul() {
+        use eframe::egui::{Context, Event, Key, Modifiers, PointerButton, RawInput, pos2};
+        let mut a = super::App::baru(false);
+        let c = Context::default();
+        let bingkai = |a: &mut super::App, events| {
+            c.run_ui(RawInput { events, ..Default::default() }, |ui| a.prop_cutoff(ui)).textures_delta.clear();
+        };
+        bingkai(&mut a, vec![]);
+        for pressed in [true, false] {
+            let pos = pos2(60.0, 60.0);
+            bingkai(&mut a, vec![Event::PointerMoved(pos), Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE }]);
+        }
+        bingkai(&mut a, vec![Event::Key { key: Key::A, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::COMMAND }]);
+        bingkai(&mut a, vec![Event::Text("0; 0.5; 3".into())]);
+        // tidak ada bingkai lagi: panelnya sudah diganti simpul lain
+        assert_eq!(a.par.cutoff, [0.0, 0.5, 3.0]);
     }
 }
