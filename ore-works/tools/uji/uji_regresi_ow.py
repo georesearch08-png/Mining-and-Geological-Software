@@ -13,6 +13,7 @@ Kasus (data sintetis dibuat di folder sementara; tidak ada data nyata):
   8. Tema GC-Ex native bawaan, tema tersimpan tetap dipakai, warna penampang tidak dibalik (0.40.5).
   9. Layar mulai: tampil saat project kosong, impor lewat tombolnya, lalu hilang; ikut bahasa (0.40.5).
   10. Tampilan ringkas: pita kadar di toolbar, kelompok kosong satu baris, status tanpa isian kosong, penampang tanpa data, tanpa garis tebal di sisi kiri kartu (0.40.6).
+  11. Bahasa Inggris: semua teks, petunjuk, dialog project dan kanvas bebas kata Indonesia; kompas N / E / S / W (0.40.6).
 
 Pakai : python tools/uji/uji_regresi_ow.py [--html path/ke/index.html]
 Perlu : playwright + chromium (python -m playwright install chromium).
@@ -21,6 +22,8 @@ Tambahkan kasus baru di sini setiap ada perbaikan bug Ore Works.
 """
 import asyncio, csv, json, math, os, pathlib, random, sys, tempfile, time, traceback
 from playwright.async_api import async_playwright
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from kata_indonesia import indonesia
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 HTML = pathlib.Path(sys.argv[sys.argv.index('--html') + 1] if '--html' in sys.argv else REPO / 'app-ow' / 'index.html').resolve()
@@ -299,6 +302,27 @@ async def k10_ringkas(br, GC):
     return ok, {'garis': garis, 'kosong': kosong, 'pita0': pita0, 'mulai': mulai, 'pohon': pohon, 'status': status, 'pita': pita, 'padat': padat, 'tutup': tutup, 'galat': g[:3]}
 
 
+async def k11_inggris(br, GC):
+    ctx = await br.new_context(viewport={'width': 1600, 'height': 900}, accept_downloads=True)
+    await ctx.add_init_script("localStorage.setItem('ow.lang','en');window.__K=new Set();{const P=CanvasRenderingContext2D.prototype,f=P.fillText;P.fillText=function(s,...r){window.__K.add(String(s));return f.call(this,s,...r);};}")
+    pg, er = await buka(ctx); await pg.wait_for_timeout(1200)
+    kumpul = """()=>{const S=window.__S=window.__S||new Set(),w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT|NodeFilter.SHOW_ELEMENT);let n;while(n=w.nextNode()){
+      if(n.nodeType===3){const p=n.parentElement;if(/^(SCRIPT|STYLE)$/.test(p.tagName)||p.closest('#owlang,#pjname'))continue;S.add(n.nodeValue.trim());}else for(const a of ['title','placeholder'])if(n.id!=='owlang'&&n.getAttribute(a))S.add(n.getAttribute(a));}}"""
+    await pg.evaluate(kumpul); await impor(pg, GC, 'GC'); await pg.wait_for_timeout(800); await pg.evaluate(kumpul)
+    for k in range(await pg.locator('#mbar .mbb:visible').count()):
+        await pg.locator('#mbar .mbb:visible').nth(k).click(); await pg.wait_for_timeout(120); await pg.evaluate(kumpul); await pg.keyboard.press('Escape')
+    for k in await pg.evaluate("()=>[...document.querySelectorAll('#dtb .dt[data-k]')].map(e=>e.dataset.k)"):
+        await pg.locator(f'#dtb [data-k="{k}"]').click(); await pg.wait_for_timeout(700); await pg.evaluate(kumpul)
+        if await pg.locator('#scw.studio').count(): await pg.keyboard.press('F9'); await pg.wait_for_timeout(300)
+    teks = await pg.evaluate("()=>[...window.__S,...window.__K]")
+    sisa = sorted({t[:90] for t in teks if indonesia(t) and 'NaN' not in t})
+    kompas = await pg.evaluate("()=>['kpLU','kpLT','kpLS','kpLB'].map(i=>document.getElementById(i).textContent).join('')")
+    nama = await pg.evaluate("()=>[owTr('Hapus kampanye \"RC Utara\"?'),owTr('Shapefile gagal dibaca: vein.zip'),owTr('GC_03_RL250'),owTr('Slicing')]")
+    g = await galat(pg, er); await ctx.close()
+    ok = not sisa and len(teks) > 800 and kompas == 'NESW' and nama[0] == 'Delete campaign "RC Utara"?' and nama[1] == 'Could not read Shapefile: vein.zip' and nama[2:] == ['GC_03_RL250', 'Slice'] and not g
+    return ok, {'sisa': sisa[:25], 'jumlah sisa': len(sisa), 'teks': len(teks), 'kompas': kompas, 'nama': nama, 'galat': g[:3]}
+
+
 async def main():
     print(f'Uji regresi Ore Works: {HTML}')
     GC, EK = data_kampanye(); DR = data_drape(); BK = data_bukit()
@@ -314,7 +338,8 @@ async def main():
                  ('7 font 90 % + legenda kiri-atas tidak membeku', lambda: k7_zoom_legenda(br, GC)),
                  ('8 tema GC-Ex native bawaan, warna penampang asli', lambda: k8_tema(br, GC)),
                  ('9 layar mulai project kosong', lambda: k9_mulai(br, GC)),
-                 ('10 tampilan ringkas', lambda: k10_ringkas(br, GC))]
+                 ('10 tampilan ringkas', lambda: k10_ringkas(br, GC)),
+                 ('11 bahasa Inggris lengkap', lambda: k11_inggris(br, GC))]
         for nm, fn in jalur:
             try:
                 r = await fn()

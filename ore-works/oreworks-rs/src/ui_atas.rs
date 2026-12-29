@@ -418,7 +418,7 @@ impl App {
                         }
                     }
                     ui.separator();
-                    ui.label(RichText::new("Tabel data, kanvas & berkas ekspor tidak diterjemahkan.").small().color(tema::redup()));
+                    ui.label(RichText::new("Tabel data & berkas ekspor tidak diterjemahkan.").small().color(tema::redup()));
                 })
                 .response
                 .on_hover_text("Bahasa antarmuka");

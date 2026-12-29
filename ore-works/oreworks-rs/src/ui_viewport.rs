@@ -468,7 +468,7 @@ impl App {
             let d = ke_layar(v) * (rad - 12.0);
             let tebal = if nm == "U" || nm == "Z" { 2.0 } else { 1.0 };
             p.line_segment([c, c + d], Stroke::new(tebal, w));
-            p.text(c + d * 1.22, egui::Align2::CENTER_CENTER, nm, egui::FontId::proportional(11.5), w);
+            p.text(c + d * 1.22, egui::Align2::CENTER_CENTER, crate::bahasa::arah(nm), egui::FontId::proportional(11.5), w);
         }
         p.circle_filled(c, 2.5, tema::teks());
     }

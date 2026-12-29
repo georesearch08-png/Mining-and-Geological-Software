@@ -58,10 +58,10 @@ nice cargo build --release --offline          # target/release/oreworks (Linux, 
 - Video (mp4) TIDAK masuk repo (aturan `CLAUDE.md`). Kirim ke pemilik saja.
 
 ## Bahasa antarmuka
-- Kamus HTML `aset/kamus.json.gz` (ID / EN-US / EN-GB / ES / SU) ditambah `TAMBAHAN_EN` di `bahasa.rs` untuk teks khusus
+- Kamus HTML `aset/kamus.json.gz` (ID / EN-US / EN-GB / ES / SU) ditambah `aset/tambahan_en.tsv` (Indonesia<TAB>Inggris, angka & isian = `#`) dan `TAMBAHAN_EN` di `bahasa.rs` untuk teks khusus
   versi Rust. Angka di kunci ditulis `#`; teks berpemisah " · " diterjemahkan per bagian.
 - Teks baru di UI: jalankan dengan `OW_DBG_TR=1 OW_PREF=alat/pref_en.json`, lalu tambah entri yang muncul sebagai `TR?`.
-- Belum: teks `TAMBAHAN_EN` belum punya padanan Spanyol / Sunda (tampil Indonesia di ES / SU).
+- Belum: teks `TAMBAHAN_EN` & `tambahan_en.tsv` belum punya padanan Spanyol / Sunda (tampil Indonesia di ES / SU).
 
 ## Dokumen
 - `docs/tutorial-ow/src/tentang_analisis/bangun_tentang_analisis.py` → dua PDF Tentang Studio Analisis (ID / EN).
