@@ -4,11 +4,16 @@ name: Build GC-Ex Drillhole HA (Windows 64-bit)
 on:
   push:
     branches: [main]
+    paths: ['GCEx/**', '.github/workflows/build-dh.yml']   # repo berisi banyak software: hanya perubahan GC-Ex yang memicu build ini
   workflow_dispatch:
 
 concurrency:
   group: build-dh-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[lompat]') }}
+
+defaults:
+  run:
+    working-directory: GCEx
 
 jobs:
   sumber:
@@ -39,7 +44,7 @@ jobs:
           # batal begitu daftar paketnya berubah -- tidak mungkin memasang paket basi.
           cache: pip
           cache-dependency-path: |
-            backend/requirements.txt
+            GCEx/backend/requirements.txt
 
       - name: Pasang paket Python
         run: |
@@ -88,14 +93,14 @@ jobs:
           path: |
             ~/AppData/Local/electron/Cache
             ~/AppData/Local/electron-builder/Cache
-          key: electron-${{ runner.os }}-${{ hashFiles('package.json') }}
+          key: electron-${{ runner.os }}-${{ hashFiles('GCEx/package.json') }}
           restore-keys: electron-${{ runner.os }}-
 
       - name: Cache unduhan npm
         uses: actions/cache@v4
         with:
           path: ~/AppData/Local/npm-cache
-          key: npm-${{ runner.os }}-${{ hashFiles('package.json') }}
+          key: npm-${{ runner.os }}-${{ hashFiles('GCEx/package.json') }}
           restore-keys: npm-${{ runner.os }}-
 
       - name: Pasang paket Node
