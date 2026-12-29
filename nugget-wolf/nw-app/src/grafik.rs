@@ -109,8 +109,68 @@ pub fn batang(ui: &mut egui::Ui, lebar: f32, nilai: f64, target: f64, tol: f64, 
     resp.on_hover_text(format!("Nisbah varians {}, target f {}", angka(nilai), angka(target)));
 }
 
+/// Kadar ilustrasi di sel (i, j): urat yang sama, makin ke kanan makin halus (`t` 0..1).
+fn kadar_vein(i: i32, j: i32, t: f64) -> f64 {
+    let acak = |i: i32, j: i32| {
+        let mut h = (i as u32).wrapping_mul(0x9E37_79B1) ^ (j as u32).wrapping_mul(0x85EB_CA77);
+        (0..3).for_each(|_| h = (h ^ (h >> 15)).wrapping_mul(0x2C1B_3C6D));
+        (h ^ (h >> 16)) as f64 / u32::MAX as f64 * 2.0 - 1.0
+    };
+    let s = 0.35 + 2.8 * t * t;
+    let (mut a, mut b) = (0.0, 0.0);
+    for di in -6..=6 {
+        for dj in -4..=4 {
+            let w = (-((di * di) as f64 / 2.0 + (dj * dj) as f64) / (2.0 * s * s)).exp();
+            a += w * acak(i + di, j + dj);
+            b += w;
+        }
+    }
+    // ore shoot menunjam, ikut pudar bila terlalu halus
+    let shoot = ((i as f64 - 1.4 * j as f64) * 0.24).sin();
+    (0.3 + 0.75 * (1.0 - 0.9 * t) * shoot + 1.9 * a / b).exp()
+}
+/// Penampang memanjang satu urat: terlalu beragam, sesuai, terlalu halus. Ilustrasi, bukan data.
+pub fn vein(ui: &mut egui::Ui, lebar: f32) {
+    const BARIS: i32 = 13;
+    let kolom = if lebar < 600.0 { 48 } else { 96 };
+    let sel = lebar / kolom as f32;
+    let (r, resp) = ui.allocate_exact_size(vec2(lebar, sel * BARIS as f32 + 50.0), Sense::hover());
+    let p = ui.painter_at(r);
+    for i in 0..kolom {
+        let t = i as f64 / (kolom - 1) as f64;
+        // tepi urat bergelombang, menipis di kedua ujung
+        let tebal = 6.6 * (std::f64::consts::PI * (0.08 + 0.84 * t)).sin().powf(0.45) + 0.5 * (t * 23.0).sin();
+        let tengah = 6.0 + 0.7 * (t * 9.0).sin();
+        for j in 0..BARIS {
+            if (j as f64 - tengah).abs() <= tebal {
+                let k = Rect::from_min_size(r.min + vec2(i as f32 * sel, j as f32 * sel), vec2(sel - 1.0, sel - 1.0));
+                p.rect_filled(k, 0.0, crate::app::warna_kadar(kadar_vein(i, j, t)));
+            }
+        }
+    }
+    let y = r.top() + sel * BARIS as f32 + 10.0;
+    let kecil = lebar < 600.0;
+    for (x, a, warna, n, ket) in [
+        (r.left(), Align2::LEFT_TOP, tema::MERAH, "Terlalu beragam", "seperti nearest neighbour"),
+        (r.center().x, Align2::CENTER_TOP, tema::OKE, "Sesuai", "varians pada ukuran SMU"),
+        (r.right(), Align2::RIGHT_TOP, tema::AWAS, "Terlalu halus", "komposit terlalu banyak"),
+    ] {
+        p.text(pos2(x, y), a, n, FontId::new(if kecil { 13.0 } else { 15.0 }, egui::FontFamily::Name(tema::TEBAL.into())), warna);
+        if !kecil {
+            p.text(pos2(x, y + 20.0), a, ket, FontId::proportional(12.0), tema::REDUP);
+        }
+    }
+    resp.on_hover_text("Ilustrasi: urat yang sama dengan tiga tingkat kehalusan");
+}
+
 #[cfg(test)]
 mod uji {
+    /// Ilustrasi layar mulai harus benar arahnya: ragam kadar turun dari kiri ke kanan.
+    #[test]
+    fn vein_makin_halus() {
+        let v = |t: f64| nw_core::dukungan::rata_var((0..60).flat_map(|i| (0..13).map(move |j| (super::kadar_vein(i, j, t).ln(), 1.0)))).1;
+        assert!(v(0.0) > 1.5 * v(0.5) && v(0.5) > 1.2 * v(1.0), "{} {} {}", v(0.0), v(0.5), v(1.0));
+    }
     #[test]
     fn format_angka() {
         assert_eq!(super::ribuan(1234567.891, 1), "1.234.567,9");

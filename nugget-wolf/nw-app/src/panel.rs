@@ -65,9 +65,11 @@ impl App {
             (self.kiri, self.kanan) = (!sempit, !sempit);
         }
         Panel::top("menu").frame(bingkai(tema::BILAH)).show(ui, |ui| self.bilah_menu(ui, sempit));
-        Panel::top("pandang").frame(bingkai(tema::PANEL)).show(ui, |ui| self.bilah_pandang(ui, sempit));
         Panel::bottom("status").frame(bingkai(tema::BILAH)).show(ui, |ui| self.bilah_status(ui));
         let ada = !self.kosong();
+        if ada {
+            Panel::top("pandang").frame(bingkai(tema::PANEL)).show(ui, |ui| self.bilah_pandang(ui, sempit));
+        }
         if ada && self.kiri {
             Panel::left("pohon").frame(Frame::new().fill(tema::PANEL).inner_margin(12)).default_size(250.0).size_range(200.0..=360.0).show(ui, |ui| self.panel_kiri(ui));
         }
@@ -207,36 +209,51 @@ impl App {
 
     fn awal(&mut self, ui: &mut Ui) {
         egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
-            ui.vertical_centered(|ui| {
-                ui.add_space((ui.available_height() * 0.16).max(16.0));
-                ui.set_max_width((ui.available_width() - 24.0).min(560.0));
-                ui.label(tebal("Seberapa jauh kriging Anda terlalu halus?").size(24.0));
-                ui.add_space(4.0);
-                ui.label(RichText::new("Nugget Wolf membandingkan block model hasil kriging dengan varians dan grade-tonase yang semestinya pada ukuran SMU.").size(14.0).color(tema::REDUP));
-                ui.add_space(16.0);
-                ui.horizontal(|ui| {
-                    ui.add_space((ui.available_width() - 290.0).max(0.0) / 2.0);
-                    if ui.add(utama("+ Buka data").min_size(vec2(130.0, 34.0))).clicked() {
-                        self.pilih_berkas(ui);
-                    }
-                    if ui.add(egui::Button::new("Coba data contoh").min_size(vec2(145.0, 34.0))).clicked() {
-                        self.buka_contoh();
-                    }
-                });
-                ui.add_space(18.0);
-                Frame::new().fill(tema::PANEL).corner_radius(6).inner_margin(16).show(ui, |ui| {
-                    ui.with_layout(Layout::top_down(Align::LEFT), |ui| {
-                        for (a, b) in [
-                            ("Komposit (CSV)", "X, Y, Z, kadar; bila ada: Hole ID dan domain"),
-                            ("Block model (CSV)", "X, Y, Z pusat blok, kadar kriging; bila ada: pass, ukuran blok, domain, density"),
-                            ("Wireframe domain", ".dtm + .str Surpac, .dxf, .obj, atau .msh Leapfrog"),
-                        ] {
+            let penuh = ui.available_width();
+            let lebar = (penuh - 32.0).min(880.0);
+            let atas = ((ui.available_height() - 520.0) / 2.0).max(20.0);
+            ui.add_space(atas);
+            ui.horizontal(|ui| {
+                ui.add_space((penuh - lebar) / 2.0);
+                ui.vertical(|ui| {
+                    ui.set_width(lebar);
+                    ui.label(tebal("Seberapa jauh kriging Anda terlalu halus?").size(if lebar < 600.0 { 25.0 } else { 34.0 }));
+                    ui.add_space(4.0);
+                    ui.label(RichText::new("Buka komposit dan block model. Setiap pass dinilai terhadap varians yang semestinya pada ukuran SMU.").size(15.0).color(tema::REDUP));
+                    ui.add_space(22.0);
+                    grafik::vein(ui, lebar);
+                    ui.add_space(24.0);
+                    ui.horizontal(|ui| {
+                        if ui.add(utama("+ Buka data").min_size(vec2(130.0, 36.0))).clicked() {
+                            self.pilih_berkas(ui);
+                        }
+                        if ui.add(egui::Button::new("Coba data contoh").min_size(vec2(145.0, 36.0))).clicked() {
+                            self.buka_contoh();
+                        }
+                    });
+                    ui.add_space(26.0);
+                    let berkas = [
+                        ("Komposit (CSV)", "X, Y, Z, dan kadar. Bila ada: Hole ID dan domain."),
+                        ("Block model (CSV)", "Pusat blok dan kadar kriging. Bila ada: pass, ukuran blok, domain, density."),
+                        ("Wireframe domain", ".dtm + .str Surpac, .dxf, .obj, atau .msh Leapfrog."),
+                    ];
+                    let isi = |ui: &mut Ui, (a, b): (&str, &str)| {
+                        ui.with_layout(Layout::top_down(Align::LEFT), |ui| {
                             ui.label(tebal(a));
                             catatan(ui, b);
-                            ui.add_space(4.0);
+                        });
+                    };
+                    if lebar < 600.0 {
+                        for b in berkas {
+                            isi(ui, b);
+                            ui.add_space(6.0);
                         }
-                        catatan(ui, "Semua berkas bisa dipilih sekaligus. Data dibaca di perangkat ini saja, tidak dikirim ke mana pun.");
-                    });
+                    } else {
+                        ui.spacing_mut().item_spacing.x = 28.0;
+                        ui.columns(3, |k| k.iter_mut().zip(berkas).for_each(|(ui, b)| isi(ui, b)));
+                    }
+                    ui.add_space(12.0);
+                    catatan(ui, "Data dibaca di perangkat ini saja, tidak dikirim ke mana pun.");
                 });
             });
         });
@@ -645,9 +662,18 @@ impl App {
 
     fn isi_kalibrasi(&mut self, ui: &mut Ui) {
         let h = self.hasil.as_ref().unwrap();
-        ui.label(tebal("Kalibrasi varians per domain dan pass").size(17.0));
-        catatan(ui, "Batang = nisbah varians. Garis putih = target f. Pita biru = toleransi.");
-        ui.add_space(8.0);
+        let terlihat = ui.clip_rect().width() - 32.0;
+        // putusan lebih dulu; satu domain tanpa kolom pass dinilai sebagai satu pass
+        let dinilai: Vec<_> = h.domain.iter().flat_map(|d| d.kal.iter().filter(|k| k.pas.is_some() || d.kal.len() == 1)).filter(|k| k.putusan != Putusan::DataKurang).collect();
+        let setel = dinilai.iter().filter(|k| k.putusan != Putusan::Sesuai).count();
+        ui.label(tebal(match (dinilai.len(), setel) {
+            (0, _) => "Data belum cukup untuk menilai kriging".to_string(),
+            (n, 0) => format!("Semua {n} pass sesuai target"),
+            (n, s) => format!("{s} dari {n} pass perlu disetel ulang"),
+        }).size(24.0));
+        catatan(ui, "Batang = nisbah varians kriging. Garis putih = target f. Pita biru = toleransi.");
+        ui.add_space(12.0);
+        let lebar = (ui.clip_rect().width().min(ui.available_width()) - 545.0).clamp(170.0, 420.0);
         let maks = h.domain.iter().flat_map(|d| d.kal.iter().map(|k| k.nisbah).chain([d.f * 1.5])).filter(|v| v.is_finite()).fold(0.1, f64::max);
         egui::Grid::new("kal").striped(true).spacing([16.0, 8.0]).show(ui, |ui| {
             for t in ["Domain", "Pass", "Blok", "Nisbah varians", "", "Target f", "Bias rata-rata", "Hasil"] {
@@ -663,7 +689,7 @@ impl App {
                     };
                     ui.label(k.pas.as_deref().unwrap_or("Semua"));
                     ui.monospace(nw_core::js::ribuan(k.blok));
-                    grafik::batang(ui, 170.0, k.nisbah, d.f, self.par.toleransi, maks, c);
+                    grafik::batang(ui, lebar, k.nisbah, d.f, self.par.toleransi, maks, c);
                     ui.monospace(angka(k.nisbah));
                     ui.monospace(angka(d.f));
                     let b = k.bias() * 100.0;
@@ -675,6 +701,8 @@ impl App {
             }
         });
         ui.add_space(12.0);
+        // tabel boleh digulir ke samping, tetapi saran harus terbaca utuh
+        ui.set_max_width(terlihat);
         ui.label(tebal("Yang perlu dilihat"));
         let mut ada = false;
         for d in &h.domain {
