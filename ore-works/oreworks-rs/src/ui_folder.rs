@@ -427,7 +427,7 @@ impl App {
                 }
             });
             ui.separator();
-            if ui.button(RichText::new("Hapus folder…").color(Color32::from_rgb(0xc6, 0x28, 0x28))).clicked() {
+            if ui.button(RichText::new("Hapus folder…").color(crate::tema::jelas(Color32::from_rgb(0xc6, 0x28, 0x28)))).clicked() {
                 a.push(AksiPf::HapusFolder(fid.into()));
                 ui.close();
             }
@@ -480,7 +480,7 @@ impl App {
             }
             if bisa_hapus {
                 ui.separator();
-                if ui.button(RichText::new("Hapus…").color(Color32::from_rgb(0xc6, 0x28, 0x28))).clicked() {
+                if ui.button(RichText::new("Hapus…").color(crate::tema::jelas(Color32::from_rgb(0xc6, 0x28, 0x28)))).clicked() {
                     a.push(AksiPf::HapusObj(o.clone()));
                     ui.close();
                 }

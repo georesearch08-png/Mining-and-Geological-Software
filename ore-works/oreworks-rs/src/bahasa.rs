@@ -45,6 +45,8 @@ fn kamus() -> &'static Kamus {
 
 /// pelengkap kamus (Indonesia → Inggris) untuk teks antarmuka versi Rust yang tidak ada di kamus HTML; angka = `#`
 const TAMBAHAN_EN: &[(&str, &str)] = &[
+    ("Biru baja", "Steel blue"),
+    ("Abu arang dengan aksen biru baja, sama dengan Pit Studio dan Block Model native (bawaan)", "Charcoal grey with a steel-blue accent, same as Pit Studio and Block Model native (default)"),
     ("Project baru Ctrl+N", "New project Ctrl+N"),
     ("Buka project… Ctrl+O", "Open project… Ctrl+O"),
     ("Simpan project Ctrl+S", "Save project Ctrl+S"),

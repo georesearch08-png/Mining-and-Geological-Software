@@ -3,28 +3,24 @@
 use crate::tema::{self, Ikon};
 use crate::{bulat_skala, fmt_angka, App, TabKanan, VERSI};
 use eframe::egui::{self, Color32, RichText};
-
-/// tombol di bilah navy (Block Model `--bs-btn`, `--bs-btnhv`, `--bs-btnln`)
-const BIR: Color32 = Color32::from_rgb(0x2c, 0x3b, 0x57);
-const BIR_SOROT: Color32 = Color32::from_rgb(0x36, 0x47, 0x6a);
-const BIR_TEPI: Color32 = Color32::from_rgb(0x41, 0x51, 0x6f);
 use oreworks::fmt_ribu;
 
 impl App {
     pub(crate) fn bilah_judul(&mut self, ui: &mut egui::Ui) {
         ui.horizontal_centered(|ui| {
             ui.spacing_mut().item_spacing.x = 2.0;
+            let [muka, sorot, tepi] = tema::p().tombol_judul;
             // merek: "GC-Ex" di atas nama aplikasi, seperti GC-Ex Block Model
             let (r, _) = ui.allocate_exact_size(egui::vec2(92.0, 28.0), egui::Sense::hover());
             tema::logo(ui.painter(), egui::pos2(r.left() + 2.0, r.center().y));
             ui.painter().text(egui::pos2(r.left() + 30.0, r.top() + 8.0), egui::Align2::LEFT_CENTER, "GC-Ex", tema::tebal(17.0), Color32::WHITE);
-            ui.painter().text(egui::pos2(r.left() + 31.0, r.top() + 23.0), egui::Align2::LEFT_CENTER, "ORE WORKS", tema::tebal(8.5), Color32::from_rgb(0x6f, 0xd3, 0xb2));
+            ui.painter().text(egui::pos2(r.left() + 31.0, r.top() + 23.0), egui::Align2::LEFT_CENTER, "ORE WORKS", tema::tebal(8.5), tema::merek());
             ui.add_space(8.0);
             let nama = self.proj.as_ref().map(|p| p.nama.clone()).unwrap_or_else(|| "Project baru".into());
-            egui::Frame::new().fill(BIR).stroke(egui::Stroke::new(1.0, BIR_TEPI)).corner_radius(5).outer_margin(egui::Margin::symmetric(0, 2)).inner_margin(egui::Margin::symmetric(8, 0)).show(ui, |ui| {
+            egui::Frame::new().fill(muka).stroke(egui::Stroke::new(1.0, tepi)).corner_radius(5).outer_margin(egui::Margin::symmetric(0, 2)).inner_margin(egui::Margin::symmetric(8, 0)).show(ui, |ui| {
                 ui.label(RichText::new(nama).strong().color(Color32::WHITE));
                 ui.add_space(10.0);
-                ui.label(RichText::new("ubah").color(Color32::from_rgb(0x6f, 0xd3, 0xb2))).on_hover_text("Ubah nama project: tahap berikutnya (penyimpanan)");
+                ui.label(RichText::new("ubah").color(tema::merek())).on_hover_text("Ubah nama project: tahap berikutnya (penyimpanan)");
             });
             ui.add_space(6.0);
             tema::pemisah_v(ui, Color32::from_rgb(0x55, 0x60, 0x6c));
@@ -32,8 +28,8 @@ impl App {
             v.override_text_color = Some(Color32::WHITE);
             v.widgets.inactive.weak_bg_fill = Color32::TRANSPARENT;
             v.widgets.inactive.bg_stroke = egui::Stroke::NONE;
-            v.widgets.hovered.weak_bg_fill = BIR_SOROT;
-            v.widgets.open.weak_bg_fill = BIR_SOROT;
+            v.widgets.hovered.weak_bg_fill = sorot;
+            v.widgets.open.weak_bg_fill = sorot;
             self.menu(ui);
         });
     }
@@ -128,6 +124,7 @@ impl App {
             ui.menu_button("Tema", |ui| {
                 for (_, k, nm) in tema::TEMA {
                     let tip = match k {
+                        "native" => "Abu arang dengan aksen biru baja, sama dengan Pit Studio dan Block Model native (bawaan)",
                         "ringkas" => "Gelap, huruf lebih kecil dan jarak rapat (gaya Pit Shell Optimization)",
                         "kontras" => "Hitam-putih, garis tebal, aksen digelapkan (kontras ≥ 7:1)",
                         _ => "",
@@ -135,6 +132,10 @@ impl App {
                     let r = ui.radio(self.pref.tema == k, nm);
                     let r = if tip.is_empty() { r } else { r.on_hover_text(tip) };
                     if r.clicked() {
+                        // aksen ikut berganti hanya bila pemakai belum memilih aksen lain
+                        if self.pref.aksen == tema::aksen_bawaan(&self.pref.tema) {
+                            self.pref.aksen = tema::aksen_bawaan(k).into();
+                        }
                         self.pref.tema = k.into();
                         ganti = true;
                     }
@@ -405,10 +406,11 @@ impl App {
             }
         });
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let [muka, _, tepi] = tema::p().tombol_judul;
             let ix = crate::bahasa::indeks(&self.pref.bahasa);
             let (_, nm, kd) = crate::bahasa::BAHASA[ix];
             let mut pilih = None;
-            egui::Frame::new().fill(BIR).stroke(egui::Stroke::new(1.0, BIR_TEPI)).corner_radius(5).outer_margin(egui::Margin::symmetric(0, 2)).inner_margin(egui::Margin::symmetric(4, 0)).show(ui, |ui| {
+            egui::Frame::new().fill(muka).stroke(egui::Stroke::new(1.0, tepi)).corner_radius(5).outer_margin(egui::Margin::symmetric(0, 2)).inner_margin(egui::Margin::symmetric(4, 0)).show(ui, |ui| {
                 ui.menu_button(RichText::new(format!("{kd} · {nm}")).color(Color32::WHITE).size(12.0), |ui| {
                     ui.visuals_mut().override_text_color = Some(tema::teks());
                     for (i, (k, nm, kd)) in crate::bahasa::BAHASA.iter().enumerate() {
@@ -534,7 +536,7 @@ impl App {
     pub(crate) fn bilah_status(&mut self, ui: &mut egui::Ui) {
         ui.horizontal_centered(|ui| {
             ui.spacing_mut().item_spacing.x = 0.0;
-            let garis = BIR_TEPI;
+            let garis = tema::p().tombol_judul[2];
             let seg = |ui: &mut egui::Ui, t: &str| {
                 ui.add_space(10.0);
                 ui.label(RichText::new(t).size(12.0).color(tema::teks_gelap()));

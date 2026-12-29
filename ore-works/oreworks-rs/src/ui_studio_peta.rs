@@ -14,8 +14,6 @@ use serde_json::{json, Value as J};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-const NAVY: Color32 = Color32::from_rgb(0x1c, 0x27, 0x33);
-const NAVY2: Color32 = Color32::from_rgb(0x2c, 0x3b, 0x57);
 const AKSEN: Color32 = Color32::from_rgb(0x17, 0x80, 0x6b);
 const EMAS: Color32 = Color32::from_rgb(0xb5, 0x89, 0x3e);
 
@@ -160,7 +158,7 @@ impl Default for StateSp {
             layer: String::new(),
             wt: "5".into(),
             pesan: String::new(),
-            gelap: false,
+            gelap: tema::p().gelap_mode(),
             seret: None,
             klik_akhir: None,
             kontur: HashMap::new(),
@@ -206,7 +204,9 @@ impl StateSp {
 /// warna kanvas: (latar, grid, kontur, kontur indeks, teks, redup)
 fn palet(gelap: bool) -> [Color32; 6] {
     let h = |x: u32| Color32::from_rgb((x >> 16) as u8, (x >> 8) as u8, x as u8);
-    if gelap {
+    if gelap && tema::p().tema == tema::Tema::Native {
+        [h(0x161616), h(0x2a2a2a), h(0x4a4a4a), h(0x6a6a6a), h(0xe2e2e2), h(0xa4a8ad)]
+    } else if gelap {
         [h(0x0f161d), h(0x1c2834), h(0x3c4b58), h(0x5b6d7e), h(0xedebe6), h(0xa3afbd)]
     } else {
         [h(0xfbfaf6), h(0xe6e1d7), h(0xcbbfa9), h(0xa99c86), h(0x1c2733), h(0x5c6672)]
@@ -226,6 +226,8 @@ fn fmt1(x: f64) -> String {
 /// teks berhalo (`txt`)
 fn teks(p: &egui::Painter, pos: Pos2, t: &str, col: Color32, sz: f32, tebal: bool, bg: Color32, anchor: egui::Align2) {
     let f = egui::FontId::proportional(if tebal { sz + 0.5 } else { sz });
+    // huruf gelap di kanvas gelap: halo dibalik jadi terang
+    let bg = if col.intensity().max(bg.intensity()) < 0.5 { Color32::from_gray(0xe2) } else { bg };
     for d in [egui::vec2(-1.0, 0.0), egui::vec2(1.0, 0.0), egui::vec2(0.0, -1.0), egui::vec2(0.0, 1.0)] {
         p.text(pos + d, anchor, t, f.clone(), bg);
     }
@@ -748,15 +750,15 @@ impl App {
             self.sp_pas();
         }
         let pn = ui.painter().clone();
-        let pnl = if self.sp.gelap { Color32::from_rgb(0x1c, 0x27, 0x33) } else { Color32::from_rgb(0xf7, 0xf5, 0xf0) };
+        let pnl = tema::panel();
         // ---- kepala
-        pn.rect_filled(r_hd, 0.0, NAVY);
+        pn.rect_filled(r_hd, 0.0, tema::gelap());
         {
             let mut hu = ui.new_child(egui::UiBuilder::new().max_rect(r_hd.shrink2(egui::vec2(10.0, 0.0))).layout(egui::Layout::left_to_right(egui::Align::Center)));
             hu.label(RichText::new("Studio Pemetaan").strong().color(Color32::from_rgb(0xe9, 0xb4, 0x5a)));
             hu.label(RichText::new(self.sp_sub()).size(12.0).color(Color32::from_rgb(0xa3, 0xaf, 0xbd)));
             hu.with_layout(egui::Layout::right_to_left(egui::Align::Center), |hu| {
-                let tb = |t: &str| egui::Button::new(RichText::new(t).size(12.0).color(Color32::WHITE)).fill(NAVY2).stroke(Stroke::new(1.0, Color32::from_rgb(0x36, 0x48, 0x5b)));
+                let tb = |t: &str| egui::Button::new(RichText::new(t).size(12.0).color(Color32::WHITE)).fill(tema::p().tombol_judul[0]).stroke(Stroke::new(1.0, Color32::from_rgb(0x36, 0x48, 0x5b)));
                 if hu.add(tb("✕ Tutup")).on_hover_text("Tutup (F8)").clicked() {
                     self.sp_buka(false);
                 }
@@ -815,7 +817,7 @@ impl App {
             self.sp_kanan(&mut ru);
         }
         // ---- status
-        pn.rect_filled(r_st, 0.0, NAVY);
+        pn.rect_filled(r_st, 0.0, tema::gelap());
         {
             let mut su = ui.new_child(egui::UiBuilder::new().max_rect(r_st.shrink2(egui::vec2(10.0, 0.0))).layout(egui::Layout::left_to_right(egui::Align::Center)));
             let c = Color32::from_rgb(0xcf, 0xd6, 0xde);
@@ -842,19 +844,19 @@ impl App {
             self.tampilan_3d(ui, frame, r3);
             self.rect_vp = Rect::NOTHING;
             let hd = Rect::from_min_size(r3.min - egui::vec2(0.0, 24.0), egui::vec2(r3.width(), 24.0));
-            pn.rect_filled(hd, 0.0, NAVY);
+            pn.rect_filled(hd, 0.0, tema::gelap());
             let mut pu = ui.new_child(egui::UiBuilder::new().max_rect(hd.shrink2(egui::vec2(8.0, 0.0))).layout(egui::Layout::left_to_right(egui::Align::Center)));
             pu.label(RichText::new("Intip 3D").strong().size(12.0).color(Color32::WHITE));
             pu.label(RichText::new(if self.sp.besar3 { "Tab = kembali" } else { "Tab = besar" }).size(11.0).color(Color32::from_rgb(0xa3, 0xaf, 0xbd)));
             pu.with_layout(egui::Layout::right_to_left(egui::Align::Center), |pu| {
-                if pu.add(egui::Button::new(RichText::new("−").color(Color32::WHITE)).fill(NAVY2)).on_hover_text("Sembunyikan").clicked() {
+                if pu.add(egui::Button::new(RichText::new("−").color(Color32::WHITE)).fill(tema::p().tombol_judul[0])).on_hover_text("Sembunyikan").clicked() {
                     self.sp.besar3 = false;
                     self.sp.pip_min = true;
                 }
             });
         } else {
             let b = Rect::from_min_size(Pos2::new(r_cv.left() + 10.0, r_cv.bottom() - 34.0), egui::vec2(90.0, 24.0));
-            if ui.put(b, egui::Button::new(RichText::new("Intip 3D +").size(12.0).color(Color32::WHITE)).fill(NAVY)).clicked() {
+            if ui.put(b, egui::Button::new(RichText::new("Intip 3D +").size(12.0).color(Color32::WHITE)).fill(tema::gelap())).clicked() {
                 self.sp.pip_min = false;
             }
         }
@@ -1874,7 +1876,7 @@ impl App {
         if !tip.is_empty() {
             let g = pn.layout(tip, egui::FontId::proportional(12.0), Color32::from_rgb(0xed, 0xeb, 0xe6), (r.width() - 140.0).max(200.0));
             let b = Rect::from_min_size(r.min + egui::vec2(10.0, 8.0), g.size() + egui::vec2(18.0, 6.0));
-            pn.rect_filled(b, 4.0, NAVY.gamma_multiply(0.94));
+            pn.rect_filled(b, 4.0, tema::gelap().gamma_multiply(0.94));
             pn.galley(b.min + egui::vec2(9.0, 3.0), g, Color32::WHITE);
         }
     }
@@ -1956,7 +1958,7 @@ impl App {
                     if ui.checkbox(&mut v, "").changed() {
                         on_ubah.push((semua.clone(), v));
                     }
-                    ui.painter().circle_filled(ui.cursor().min + egui::vec2(4.0, 9.0), 4.0, c32(c));
+                    ui.painter().circle_filled(ui.cursor().min + egui::vec2(4.0, 9.0), 4.0, tema::angkat(c32(c)));
                     ui.add_space(10.0);
                     ui.label(RichText::new(nm).strong());
                     ui.label(RichText::new(lolos.len().to_string()).small().color(tema::redup()));
@@ -2042,7 +2044,7 @@ impl App {
                             if ui.checkbox(&mut v, "").changed() {
                                 stp_on.push((i, v));
                             }
-                            ui.painter().circle_filled(ui.cursor().min + egui::vec2(4.0, 9.0), 4.0, c32(&s.warna()));
+                            ui.painter().circle_filled(ui.cursor().min + egui::vec2(4.0, 9.0), 4.0, tema::angkat(c32(&s.warna())));
                             ui.add_space(10.0);
                             if ui.selectable_label(self.sp.sel == Some(Sel::S(i)), format!("{} · {}", s.nm, s.jenis)).clicked() {
                                 aksi_pilih = Some(Sel::S(i));

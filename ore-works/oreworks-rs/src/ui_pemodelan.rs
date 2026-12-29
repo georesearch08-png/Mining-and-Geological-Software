@@ -523,7 +523,7 @@ impl App {
             v => v.strip_prefix("geo:").map(|c| format!("log geologi · {c}")).unwrap_or_else(|| "sampel assay".into()),
         };
         let mut v = cur.clone();
-        let teks = if cur == "assay" { RichText::new(nama(&cur)) } else { RichText::new(nama(&cur)).strong().color(Color32::from_rgb(0x1e, 0x6b, 0x34)) };
+        let teks = if cur == "assay" { RichText::new(nama(&cur)) } else { RichText::new(nama(&cur)).strong().color(crate::tema::jelas(Color32::from_rgb(0x1e, 0x6b, 0x34))) };
         egui::ComboBox::from_id_salt(ui.make_persistent_id("sg-src")).selected_text(teks).width(150.0).show_ui(ui, |ui| {
             ui.selectable_value(&mut v, "assay".to_string(), nama("assay"));
             for c in &kol {
@@ -1388,7 +1388,7 @@ impl App {
         });
         // info
         if let Some(r) = self.ms.res.get(&id) {
-            let tutup = if r.open > 0 || r.nm > 0 { RichText::new(format!("belum tertutup ({} sisi terbuka)", r.open)).color(Color32::from_rgb(0xc6, 0x28, 0x28)) } else { RichText::new("tertutup").color(Color32::from_rgb(0x2e, 0x7d, 0x32)) };
+            let tutup = if r.open > 0 || r.nm > 0 { RichText::new(format!("belum tertutup ({} sisi terbuka)", r.open)).color(crate::tema::jelas(Color32::from_rgb(0xc6, 0x28, 0x28))) } else { RichText::new("tertutup").color(crate::tema::jelas(Color32::from_rgb(0x2e, 0x7d, 0x32))) };
             ui.horizontal_wrapped(|ui| {
                 ui.label(RichText::new(format!("{} m³", fmt_angka(r.vol.round(), 0))).strong());
                 ui.label(format!("· {} t · {} string · {} segitiga ·", fmt_angka((r.vol * m.den).round(), 0), r.ns, fmt_angka(r.nt as f64, 0)));
@@ -1423,7 +1423,7 @@ impl App {
                 let o = if m.m.as_deref() == Some("h") { format!("RL {}", fmt_angka(r3(st.o), 2)) } else { format!("Geser {}{}", if st.o >= 0.0 { "+" } else { "" }, fmt_angka((st.o * 100.0).round() / 100.0, 2)) };
                 ui.label(format!("{o} m · {} titik", st.pts.len()));
                 if pm::self_x(&st.pts) {
-                    ui.label(RichText::new("silang").color(Color32::from_rgb(0xc6, 0x28, 0x28)));
+                    ui.label(RichText::new("silang").color(crate::tema::jelas(Color32::from_rgb(0xc6, 0x28, 0x28))));
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui.small_button("✕").on_hover_text("Hapus string").clicked() {
@@ -1471,7 +1471,10 @@ impl App {
             }).response.on_hover_text(tip);
         }
         let saran_box = |ui: &mut egui::Ui, isi: &mut dyn FnMut(&mut egui::Ui)| {
-            egui::Frame::new().fill(Color32::from_rgb(0xff, 0xf8, 0xe1)).stroke(Stroke::new(1.0, Color32::from_rgb(0xf0, 0xc0, 0x40))).corner_radius(4.0).inner_margin(6).show(ui, |ui| isi(ui));
+            egui::Frame::new().fill(Color32::from_rgb(0xff, 0xf8, 0xe1)).stroke(Stroke::new(1.0, Color32::from_rgb(0xf0, 0xc0, 0x40))).corner_radius(4.0).inner_margin(6).show(ui, |ui| {
+                crate::tema::mode_kertas(ui);
+                isi(ui)
+            });
         };
         if m.m.as_deref() == Some("v") && m.s.len() == 1 && (m.par.is_some() || !self.ms.dig) {
             saran_box(ui, &mut |ui| {

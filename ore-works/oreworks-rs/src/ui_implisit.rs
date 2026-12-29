@@ -685,7 +685,7 @@ impl App {
         let ac = [(TabIm::Dom, "Domain", self.im.data.doms.len()), (TabIm::Flag, "Flag", nf), (TabIm::Str, "String", self.im.data.str.len()), (TabIm::Wf, "Wireframe", self.im_wf_luar().len())];
         for (t, l, n) in ac {
             let on = self.im.tab == t;
-            let r = ui.add(egui::Button::new(egui::RichText::new(format!("{} {l}  ({n})", if on { "▾" } else { "▸" })).strong()).fill(if on { Color32::from_rgb(0xe8, 0xef, 0xfb) } else { Color32::TRANSPARENT }).min_size(egui::vec2(ui.available_width(), 24.0)));
+            let r = ui.add(egui::Button::new(egui::RichText::new(format!("{} {l}  ({n})", if on { "▾" } else { "▸" })).strong()).fill(if on { crate::tema::aksen_muda() } else { Color32::TRANSPARENT }).min_size(egui::vec2(ui.available_width(), 24.0)));
             if r.clicked() {
                 self.im.tab = t;
             }
@@ -725,7 +725,7 @@ impl App {
         for d in &urut {
             let akt = dt.act == Some(d.id);
             let kid = dt.is_kid(d);
-            let fr = egui::Frame::new().inner_margin(4.0).corner_radius(5.0).stroke(Stroke::new(1.0, if akt { c32(&d.col) } else { crate::tema::garis() })).fill(if akt { Color32::from_rgb(0xf6, 0xf9, 0xff) } else { Color32::WHITE });
+            let fr = egui::Frame::new().inner_margin(4.0).corner_radius(5.0).stroke(Stroke::new(1.0, if akt { c32(&d.col) } else { crate::tema::garis() })).fill(if akt { crate::tema::aksen_muda() } else { crate::tema::kertas() });
             ui.horizontal(|ui| {
                 if kid || d.env.is_some() {
                     ui.add_space(14.0);

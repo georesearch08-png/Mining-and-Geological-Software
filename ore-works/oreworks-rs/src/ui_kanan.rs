@@ -46,7 +46,7 @@ pub fn judul_objek(ui: &mut egui::Ui, nama: &str, jenis: &str) {
 pub fn swatch(ui: &mut egui::Ui, c: Color32, t: &str) {
     ui.horizontal(|ui| {
         let (r, _) = ui.allocate_exact_size(egui::vec2(13.0, 13.0), egui::Sense::hover());
-        ui.painter().rect(r, 2.0, c, Stroke::new(1.0, Color32::from_black_alpha(50)), egui::StrokeKind::Inside);
+        ui.painter().rect(r, 2.0, tema::angkat(c), Stroke::new(1.0, Color32::from_black_alpha(50)), egui::StrokeKind::Inside);
         ui.add(egui::Label::new(RichText::new(t).size(12.0)).truncate());
     });
 }

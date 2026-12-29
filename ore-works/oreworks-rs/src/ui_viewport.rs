@@ -280,7 +280,9 @@ impl App {
                     }
                 }
             }
+            r.angkat = if tema::p().gelap_mode() { tema::TERANG_MIN as f32 / 255.0 } else { 0.0 };
             r.gambar(&rs.device, &rs.queue, &self.kam, jangkau, &daftar);
+            r.angkat = 0.0; // simpan PNG & Intip 3D berlatar terang: warna asli
             self.lama_render = t0.elapsed();
             self.kotor = false;
         }
@@ -420,7 +422,7 @@ impl App {
     fn gizmo(&self, p: &egui::Painter, rect: Rect) {
         let c = rect.left_bottom() + egui::vec2(60.0, -60.0);
         let rad = 46.0;
-        let isi = if tema::p().gelap_mode() { Color32::from_rgba_unmultiplied(48, 58, 70, 225) } else { Color32::from_rgba_unmultiplied(214, 228, 244, 225) };
+        let isi = if tema::p().gelap_mode() { tema::seksi().gamma_multiply(0.9) } else { Color32::from_rgba_unmultiplied(214, 228, 244, 225) };
         p.circle(c, rad, isi, Stroke::new(1.0, Color32::from_rgb(150, 165, 185)));
         let (ka, at) = (self.kam.kanan(), self.kam.atas());
         let ke_layar = |v: glam::Vec3| egui::vec2(v.dot(ka), -v.dot(at));

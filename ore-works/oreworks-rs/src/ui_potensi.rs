@@ -196,7 +196,7 @@ impl App {
                 ui.label(oreworks::komposit::to_fixed_s(z.score, 1));
                 ui.horizontal(|ui| {
                     if ada {
-                        ui.label(RichText::new("✓ diusulkan").strong().color(Color32::from_rgb(0x2e, 0x7d, 0x32)));
+                        ui.label(RichText::new("✓ diusulkan").strong().color(crate::tema::jelas(Color32::from_rgb(0x2e, 0x7d, 0x32))));
                     }
                     for t in &z.ty {
                         let s = match *t {

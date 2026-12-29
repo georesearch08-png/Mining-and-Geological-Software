@@ -257,7 +257,7 @@ impl App {
         // bilah Log geologi (bila ada kolom geologi / assay pada dataset tampil)
         let rect = if !studio && self.ada_log() {
             let r_lg = Rect::from_min_size(rect.min, egui::vec2(rect.width(), 26.0));
-            ui.painter().rect_filled(r_lg, 0.0, Color32::from_rgb(0xf6, 0xf8, 0xfb));
+            ui.painter().rect_filled(r_lg, 0.0, tema::panel());
             ui.painter().line_segment([r_lg.left_bottom(), r_lg.right_bottom()], Stroke::new(1.0, tema::garis()));
             let mut blg = ui.new_child(egui::UiBuilder::new().max_rect(r_lg.shrink2(egui::vec2(8.0, 0.0))).layout(egui::Layout::left_to_right(egui::Align::Center)));
             egui::ScrollArea::horizontal().id_salt("pn-lg").show(&mut blg, |ui| self.bilah_log(ui));
@@ -270,7 +270,7 @@ impl App {
             rect
         } else {
             let r_ms = Rect::from_min_size(rect.min, egui::vec2(rect.width(), 28.0));
-            ui.painter().rect_filled(r_ms, 0.0, Color32::from_rgb(0xfb, 0xf5, 0xf8));
+            ui.painter().rect_filled(r_ms, 0.0, tema::panel());
             ui.painter().line_segment([r_ms.left_bottom(), r_ms.right_bottom()], Stroke::new(1.0, tema::garis()));
             let mut bms = ui.new_child(egui::UiBuilder::new().max_rect(r_ms.shrink2(egui::vec2(8.0, 0.0))).layout(egui::Layout::left_to_right(egui::Align::Center)));
             egui::ScrollArea::horizontal().id_salt("pn-ms").show(&mut bms, |ui| self.ms_bilah(ui));

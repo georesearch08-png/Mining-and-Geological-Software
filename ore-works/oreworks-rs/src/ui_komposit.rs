@@ -137,7 +137,7 @@ impl App {
             ui.checkbox(&mut k.show, "Tampilkan komposit (3D)");
             ui.add_enabled(k.show, egui::Checkbox::new(&mut k.lab, "Label panjang · kadar (penampang — menyusul)"));
             if !self.kmt.pesan.is_empty() {
-                ui.label(RichText::new(&self.kmt.pesan).small().color(Color32::from_rgb(0x17, 0x80, 0x6b)));
+                ui.label(RichText::new(&self.kmt.pesan).small().color(crate::tema::jelas(Color32::from_rgb(0x17, 0x80, 0x6b))));
             }
         });
         if simpan {

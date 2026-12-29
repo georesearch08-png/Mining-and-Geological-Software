@@ -283,7 +283,7 @@ impl App {
                     ui.close();
                 }
                 ui.separator();
-                if ui.button(egui::RichText::new("Hapus").color(Color32::from_rgb(0xc6, 0x28, 0x28))).clicked() {
+                if ui.button(egui::RichText::new("Hapus").color(crate::tema::jelas(Color32::from_rgb(0xc6, 0x28, 0x28)))).clicked() {
                     self.bt_catat(vec![(i, oreworks::batal::Isi::Stp(s.clone()))]);
                     if let Some(x) = self.stp_mut() {
                         x.remove(i);
@@ -310,7 +310,7 @@ impl App {
                     ui.close();
                 }
                 ui.separator();
-                if ui.button(egui::RichText::new("Hapus").color(Color32::from_rgb(0xc6, 0x28, 0x28))).clicked() {
+                if ui.button(egui::RichText::new("Hapus").color(crate::tema::jelas(Color32::from_rgb(0xc6, 0x28, 0x28)))).clicked() {
                     self.bt_catat(vec![(i, oreworks::batal::Isi::Fitur(f.clone()))]);
                     self.fm.edit = None;
                     self.fm.geom = None;
@@ -338,7 +338,7 @@ impl App {
                 }
                 ui.separator();
                 let t = if s.usulan { "Tolak usulan" } else { "Hapus" };
-                if ui.button(egui::RichText::new(t).color(Color32::from_rgb(0xc6, 0x28, 0x28))).clicked() {
+                if ui.button(egui::RichText::new(t).color(crate::tema::jelas(Color32::from_rgb(0xc6, 0x28, 0x28)))).clicked() {
                     let mut l = self.str_list_on();
                     if i < l.len() {
                         if s.src.starts_with("usul") {
