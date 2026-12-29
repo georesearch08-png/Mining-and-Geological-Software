@@ -3,7 +3,8 @@
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
 const akar = path.join(__dirname, '..');
-const acuan = fs.readFileSync(path.join(akar, 'nw-core/tests/acuan_ringkasan.csv'), 'utf8').replace(/\r\n/g, '\n');
+const baca = n => fs.readFileSync(path.join(akar, 'nw-core/tests', n), 'utf8').replace(/\r\n/g, '\n');
+const [acuan, acuanSim] = [baca('acuan_ringkasan.csv'), baca('acuan_simulasi.csv')];
 const [html, gambar] = [path.resolve(process.argv[2]), process.argv[3]];
 const lambat = +process.env.NW_LAMBAT || 1; // memperlambat CPU, meniru server CI
 const contoh = ['komposit.csv', 'block_model.csv', 'VN_01.obj', 'VN_02.obj', 'parameter.nwolf.json'].map(n => path.join(akar, 'contoh', n));
@@ -12,8 +13,8 @@ const contoh = ['komposit.csv', 'block_model.csv', 'VN_01.obj', 'VN_02.obj', 'pa
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const galat = [];
   // Tunggu layar berubah dari `lama`, lalu diam; bukan waktu tetap, supaya mesin lambat pun lulus.
-  const tenang = async (p, lama) => {
-    const batas = Date.now() + 20000;
+  const tenang = async (p, lama, detik = 20) => {
+    const batas = Date.now() + detik * 1000;
     let kini = await p.screenshot();
     while (lama && kini.equals(lama) && Date.now() < batas) { await p.waitForTimeout(150); kini = await p.screenshot(); }
     for (let sama = 0; sama < 2 && Date.now() < batas;) {
@@ -34,19 +35,27 @@ const contoh = ['komposit.csv', 'block_model.csv', 'VN_01.obj', 'VN_02.obj', 'pa
     await tenang(p);
     return p;
   };
-  const klik = async (p, x, y) => { await p.mouse.move(x, y); const lama = await tenang(p); await p.mouse.click(x, y); await tenang(p, lama); };
+  const klik = async (p, x, y, detik) => { await p.mouse.move(x, y); const lama = await tenang(p); await p.mouse.click(x, y); await tenang(p, lama, detik); };
   const foto = (p, n) => gambar && p.screenshot({ path: path.join(gambar, n + '.png') });
-  const cocok = async (p, nama) => {
+  const cocok = async (p, nama, y = 51, acu = acuan) => {
     await klik(p, 403, 19);
     await foto(p, 'laporan ' + nama);
-    const [d] = await Promise.all([p.waitForEvent('download', { timeout: 30000 }), klik(p, 475, 51)]);
+    const [d] = await Promise.all([p.waitForEvent('download', { timeout: 30000 }), klik(p, 475, y)]);
     const isi = fs.readFileSync(await d.path(), 'utf8').replace(/\r\n/g, '\n');
-    if (isi !== acuan) throw new Error(`${nama}: laporan HTML berbeda dari acuan native`);
+    if (isi !== acu) throw new Error(`${nama}: laporan HTML berbeda dari acuan native`);
     console.log(`LULUS ${nama}: laporan sama dengan acuan native (${isi.length} byte)`);
   };
   let p = await buka();
   await klik(p, 488, 496);
   await cocok(p, 'data contoh');
+  // kriging dengan setel otomatis, lalu simulasi; bilah kemajuan bergerak terus, jadi layar diam = selesai
+  await klik(p, 43, 337);
+  await klik(p, 1175, 745, 120);
+  await foto(p, 'kriging');
+  await klik(p, 45, 465);
+  await klik(p, 1185, 217, 600);
+  await foto(p, 'simulasi');
+  await cocok(p, 'kriging dan simulasi', 101, acuanSim);
   p = await buka();
   const [f] = await Promise.all([p.waitForEvent('filechooser', { timeout: 30000 }), klik(p, 180, 19)]);
   const kosong = await tenang(p);

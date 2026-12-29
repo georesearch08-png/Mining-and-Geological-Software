@@ -40,6 +40,33 @@ impl Pohon {
         cari(&self.p, 0, &q, &mut b);
         (b.1 != u32::MAX).then_some(b.1 as usize)
     }
+    /// Paling banyak `n` titik terdekat, dari yang paling dekat; bila sama jauh, indeks terkecil dulu.
+    pub fn terdekat_n(&self, q: [f64; 3], n: usize) -> Vec<usize> {
+        fn cari(p: &[([f64; 3], u32)], d: usize, q: &[f64; 3], n: usize, b: &mut Vec<(f64, u32)>) {
+            if p.is_empty() {
+                return;
+            }
+            let m = p.len() / 2;
+            let (x, i) = &p[m];
+            let j = ((0..3).map(|k| (x[k] - q[k]) * (x[k] - q[k])).sum::<f64>(), *i);
+            let di = b.partition_point(|a| *a < j);
+            if di < n {
+                b.truncate(n - 1);
+                b.insert(di, j);
+            }
+            let s = q[d] - x[d];
+            let (dekat, jauh) = if s < 0.0 { (&p[..m], &p[m + 1..]) } else { (&p[m + 1..], &p[..m]) };
+            cari(dekat, (d + 1) % 3, q, n, b);
+            if b.len() < n || s * s <= b[n - 1].0 {
+                cari(jauh, (d + 1) % 3, q, n, b);
+            }
+        }
+        let mut b = Vec::with_capacity(n + 1);
+        if n > 0 {
+            cari(&self.p, 0, &q, n, &mut b);
+        }
+        b.into_iter().map(|x| x.1 as usize).collect()
+    }
 }
 
 #[cfg(test)]
@@ -58,6 +85,9 @@ mod uji {
             let j = |a: &[f64; 3]| (0..3).map(|k| (a[k] - q[k]).powi(2)).sum::<f64>();
             let kasar = (0..p.len()).min_by(|&a, &b| j(&p[a]).total_cmp(&j(&p[b]))).unwrap();
             assert_eq!(t.terdekat(q), Some(kasar));
+            let mut urut: Vec<usize> = (0..p.len()).collect();
+            urut.sort_by(|&a, &b| j(&p[a]).total_cmp(&j(&p[b])));
+            assert_eq!(t.terdekat_n(q, 12), urut[..12]);
         }
         assert_eq!(super::Pohon::baru(std::iter::empty()).terdekat([0.0; 3]), None);
     }

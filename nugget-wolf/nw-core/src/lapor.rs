@@ -1,6 +1,7 @@
 //! Laporan CSV.
 use crate::data::Blok;
-use crate::hitung::{Hasil, Kurva, Par, Tanda};
+use crate::hitung::{Hasil, Kurva, Par, Tanda, Titik};
+use crate::simulasi::{HasilSim, Rentang};
 use std::fmt::Write;
 
 fn petik(s: &str) -> String {
@@ -36,14 +37,48 @@ pub fn ringkasan(h: &Hasil, par: &Par) -> String {
     o
 }
 
-/// Block model dengan domain dan kadar nearest neighbour.
-pub fn blok(b: &[Blok], t: &Tanda, h: &Hasil) -> String {
-    let mut o = String::from("X,Y,Z,DX,DY,DZ,DOMAIN,PASS,EST,NN\n");
+/// Rentang P10, P50, P90 per cut-off di samping kurva kriging.
+pub fn simulasi(s: &HasilSim, h: &Hasil) -> String {
+    let mut o = format!("Nugget Wolf {}\nRealisasi,{}\nBenih,{}\nP10 = nilai rendah: 10% realisasi di bawahnya\n\nVARIANS\nDomain,Varians blok simulasi / varians komposit,Target f\n", env!("CARGO_PKG_VERSION"), s.par.realisasi, s.par.benih);
+    s.domain.iter().for_each(|d| { let _ = writeln!(o, "{},{},{}", petik(&d.nama), d.nisbah, d.f); });
+    o.push_str("\nGRADE-TONASE\nDomain,Cut-off,Ton P10,Ton P50,Ton P90,Ton kriging,Kadar P10,Kadar P50,Kadar P90,Kadar kriging,Metal P10 (g),Metal P50 (g),Metal P90 (g),Metal kriging (g)\n");
+    let mut kurva = |n: &str, r: &[Rentang], k: &[Titik]| {
+        for ((c, r), k) in s.cutoff.iter().zip(r).zip(k) {
+            let _ = write!(o, "{},{c}", petik(n));
+            for (r, k) in [(r.ton, k.ton), (r.kadar, k.kadar()), (r.metal, k.metal)] {
+                for v in r.into_iter().chain([k]) {
+                    let _ = if v.is_finite() { write!(o, ",{v}") } else { write!(o, ",") };
+                }
+            }
+            o.push('\n');
+        }
+    };
+    for d in &s.domain {
+        if let Some(k) = h.domain.iter().find(|k| k.nama == d.nama) {
+            kurva(&d.nama, &d.rentang, &k.kurva.kriging);
+        }
+    }
+    kurva("TOTAL", &s.total, &h.total.kriging);
+    if !s.lewat.is_empty() {
+        o.push_str("\nDILEWATI\nDomain,Alasan\n");
+        s.lewat.iter().for_each(|(n, a)| { let _ = writeln!(o, "{},{}", petik(n), petik(a)); });
+    }
+    o
+}
+
+/// Block model dengan domain dan kadar nearest neighbour, ditambah kolom simulasi bila ada.
+pub fn blok(b: &[Blok], t: &Tanda, h: &Hasil, s: Option<&HasilSim>) -> String {
+    let mut o = String::from("X,Y,Z,DX,DY,DZ,DOMAIN,PASS,EST,NN");
+    o.push_str(if s.is_some() { ",SIM_RATA,SIM_P10,SIM_P50,SIM_P90\n" } else { "\n" });
     for (i, b) in b.iter().enumerate() {
         let d = t.blok[i].map_or("", |d| t.nama[d as usize].as_str());
         let e = b.kadar.map_or(String::new(), |k| k.to_string());
         let n = if h.nn[i].is_finite() { h.nn[i].to_string() } else { String::new() };
-        let _ = writeln!(o, "{},{},{},{},{},{},{},{},{e},{n}", b.p[0], b.p[1], b.p[2], b.uk[0], b.uk[1], b.uk[2], petik(d), petik(&b.pas));
+        let _ = write!(o, "{},{},{},{},{},{},{},{},{e},{n}", b.p[0], b.p[1], b.p[2], b.uk[0], b.uk[1], b.uk[2], petik(d), petik(&b.pas));
+        for v in s.map_or(&[][..], |s| &s.blok[i]) {
+            let _ = if v.is_finite() { write!(o, ",{v}") } else { write!(o, ",") };
+        }
+        o.push('\n');
     }
     o
 }

@@ -5,7 +5,7 @@ Pemilik seorang geolog, bukan programmer: jawab dalam Bahasa Indonesia, singkat.
 
 - `nw-core/`: semua hitungan, tanpa tampilan. `nw-app/`: tampilan egui untuk exe dan HTML. `web/`: pembungkus HTML.
 - Fungsi matematika di `nw-core` memakai `libm`, bukan `f64::ln` dan sejenisnya, supaya angka exe dan HTML identik.
-- `nw-core/tests/acuan_ringkasan.csv` mengunci angka. Bila aturan hitung sengaja berubah, sebutkan di PR dan tulis ulang dengan
+- `nw-core/tests/acuan_ringkasan.csv` dan `acuan_simulasi.csv` mengunci angka. Bila aturan hitung sengaja berubah, sebutkan di PR dan tulis ulang dengan
   `NW_TULIS_ACUAN=1 cargo test --release -p nw-core`. Jangan melemahkan uji.
 - `contoh/` seluruhnya rekaan (`cargo run --release -p nw-core --example buat_contoh`). Data proyek nyata, nama perusahaan, Hole ID,
   dan koordinat nyata tidak pernah masuk repo. Dokumen Isatis.neo rahasia: jangan disalin.

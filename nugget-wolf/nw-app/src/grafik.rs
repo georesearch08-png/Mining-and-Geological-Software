@@ -35,8 +35,8 @@ pub fn ribuan(v: f64, d: usize) -> String {
     format!("{}{depan}{}{b}", if negatif { "-" } else { "" }, if b.is_empty() { "" } else { "," })
 }
 
-/// Grafik garis dari sumbu y = 0; menunjuk grafik memperlihatkan nilai di titik terdekat.
-pub fn garis(ui: &mut egui::Ui, tinggi: f32, judul_x: &str, judul_y: &str, l: &[Garis], tegak: Option<(f64, &str)>) {
+/// Grafik garis dari sumbu y = 0; menunjuk grafik memperlihatkan nilai di titik terdekat. `pita` = dua garis yang daerah di antaranya diisi.
+pub fn garis(ui: &mut egui::Ui, tinggi: f32, judul_x: &str, judul_y: &str, l: &[Garis], tegak: Option<(f64, &str)>, pita: Option<(usize, usize)>) {
     let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width().max(160.0), tinggi), Sense::hover());
     let p = ui.painter_at(r);
     p.rect_filled(r, 4.0, tema::PANEL);
@@ -68,6 +68,13 @@ pub fn garis(ui: &mut egui::Ui, tinggi: f32, judul_x: &str, judul_y: &str, l: &[
         p.extend(egui::Shape::dashed_line(&[pos2(x, g.top()), pos2(x, g.bottom())], Stroke::new(1.0, tema::REDUP), 4.0, 4.0));
         p.text(pos2(x + 4.0, g.top()), Align2::LEFT_TOP, t, kecil.clone(), tema::REDUP);
     }
+    if let Some((a, b)) = pita {
+        let (a, b) = (&l[a], &l[b]);
+        let t: Vec<[Pos2; 2]> = a.titik.iter().zip(&b.titik).filter(|(a, b)| a[1].is_finite() && b[1].is_finite()).map(|(a, b)| [ke(*a), ke(*b)]).collect();
+        for s in t.windows(2) {
+            p.add(egui::Shape::convex_polygon(vec![s[0][0], s[1][0], s[1][1], s[0][1]], a.warna.gamma_multiply(0.18), Stroke::NONE));
+        }
+    }
     for l in l {
         let t: Vec<Pos2> = l.titik.iter().filter(|t| t[1].is_finite()).map(|t| ke(*t)).collect();
         let st = Stroke::new(2.0, l.warna);
@@ -76,7 +83,8 @@ pub fn garis(ui: &mut egui::Ui, tinggi: f32, judul_x: &str, judul_y: &str, l: &[
     let mut x = r.right() - 12.0;
     for l in l.iter().rev() {
         let t = p.text(pos2(x, r.top() + 7.0), Align2::RIGHT_TOP, l.nama, kecil.clone(), tema::TX);
-        p.hline(egui::Rangef::new(t.left() - 20.0, t.left() - 5.0), t.center().y, Stroke::new(3.0, l.warna));
+        let (a, b, st) = (pos2(t.left() - 21.0, t.center().y), pos2(t.left() - 5.0, t.center().y), Stroke::new(3.0, l.warna));
+        if l.putus { p.extend(egui::Shape::dashed_line(&[a, b], st, 4.0, 2.0)) } else { p.line_segment([a, b], st); }
         x = t.left() - 32.0;
     }
     let Some(k) = resp.hover_pos().filter(|k| g.expand(6.0).contains(*k)) else { return };

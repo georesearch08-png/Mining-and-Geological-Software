@@ -6,8 +6,10 @@ use crate::tiga::{Adegan, Kotak, Ruas, Titik};
 use eframe::egui::{self, Color32};
 use nw_core::data::{self, Blok, Catatan, Komposit, Peta, Tabel};
 use nw_core::hitung::{self, Hasil, Par, Tanda};
+use nw_core::kriging::{Kriging, blok_dari_wireframe};
 use nw_core::mesh::{self, Mesh};
 use nw_core::padat::Padat;
+use nw_core::simulasi::{HasilSim, Simulasi};
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -19,15 +21,18 @@ pub enum Simpul {
     Wireframe,
     Domain,
     Variogram,
+    Kriging,
     Kalibrasi,
     Dukungan,
     GradeTonase,
+    Simulasi,
 }
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Tab {
     Tiga,
     Kalibrasi,
     GradeTonase,
+    Simulasi,
 }
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Warna {
@@ -35,9 +40,42 @@ pub enum Warna {
     Nn,
     Domain,
     Pass,
+    /// 1 = P10, 2 = P50, 3 = P90
+    Sim(usize),
 }
 impl Warna {
-    pub const SEMUA: [(Warna, &str); 4] = [(Warna::Kriging, "Kadar kriging"), (Warna::Nn, "Kadar nearest neighbour"), (Warna::Domain, "Domain"), (Warna::Pass, "Pass")];
+    pub const SEMUA: [(Warna, &str); 7] = [
+        (Warna::Kriging, "Kadar kriging"),
+        (Warna::Nn, "Kadar nearest neighbour"),
+        (Warna::Domain, "Domain"),
+        (Warna::Pass, "Pass"),
+        (Warna::Sim(1), "Simulasi P10"),
+        (Warna::Sim(2), "Simulasi P50"),
+        (Warna::Sim(3), "Simulasi P90"),
+    ];
+}
+
+/// Hitungan panjang yang dicicil tiap bingkai layar.
+pub enum Kerja {
+    Kriging(Box<Kriging>),
+    Simulasi(Box<Simulasi>),
+}
+impl Kerja {
+    pub fn nama(&self) -> &'static str {
+        if let Kerja::Kriging(_) = self { "Kriging" } else { "Simulasi" }
+    }
+    pub fn kemajuan(&self) -> f64 {
+        match self {
+            Kerja::Kriging(k) => k.kemajuan(),
+            Kerja::Simulasi(s) => s.kemajuan(),
+        }
+    }
+    fn jalan(&mut self, n: usize) -> bool {
+        match self {
+            Kerja::Kriging(k) => k.jalan(n),
+            Kerja::Simulasi(s) => s.jalan(n),
+        }
+    }
 }
 
 /// Kelas warna kadar Au (g/t), sama dengan GC-Ex Drill Hole.
@@ -103,6 +141,16 @@ pub struct App {
     pub hasil: Option<Hasil>,
     /// data atau parameter berubah sejak hitungan terakhir
     pub basi: bool,
+    pub sim: Option<HasilSim>,
+    pub kerja: Option<Kerja>,
+    /// blok per langkah, disesuaikan dengan kecepatan perangkat
+    langkah: usize,
+    /// block model dibuat dari wireframe, bukan dari CSV
+    pub b_buatan: bool,
+    /// parameter kriging terakhir; None = kadar dari CSV
+    pub krig: Option<Par>,
+    /// data berubah sejak kriging terakhir
+    krig_basi: bool,
     pub simpul: Simpul,
     pub tab: Tab,
     pub domain: usize,
@@ -142,6 +190,12 @@ impl App {
             par: Par::default(),
             hasil: None,
             basi: false,
+            sim: None,
+            kerja: None,
+            langkah: 16,
+            b_buatan: false,
+            krig: None,
+            krig_basi: false,
             simpul: Simpul::Komposit,
             tab: Tab::Tiga,
             domain: 0,
@@ -228,6 +282,7 @@ impl App {
             data::blok(&i.tabel, &i.peta, None).map(|(isi, catatan)| {
                 let uk = isi[0].uk;
                 self.b = Sumber { nama: i.nama.clone(), isi, catatan };
+                (self.b_buatan, self.krig) = (false, None);
                 self.par.smu = uk;
                 self.simpul = Simpul::Blok;
                 // wireframe di depan blok mengubah warna kadarnya
@@ -272,6 +327,9 @@ impl App {
         self.domain = self.domain.min(self.tanda.nama.len().saturating_sub(1));
         self.gt = None;
         self.hasil = None;
+        self.sim = None;
+        self.kerja = None;
+        self.krig_basi = true;
         self.basi = true;
         self.muat = true;
         self.kotor = true;
@@ -279,7 +337,76 @@ impl App {
     pub fn siap(&self) -> bool {
         !self.k.isi.is_empty() && !self.b.isi.is_empty()
     }
+    /// Kadar di layar berasal dari kriging aplikasi ini, tetapi data atau parameternya sudah berubah.
+    pub fn krig_lama(&self) -> bool {
+        let inti = |p: &Par| p.domain.iter().map(|(n, d)| (n.clone(), d.vario.clone(), d.top_cut, d.pas.clone())).collect::<Vec<_>>();
+        self.krig.as_ref().is_some_and(|p| self.krig_basi || inti(p) != inti(&self.par) || (self.b_buatan && p.smu != self.par.smu))
+    }
+    /// Block model yang dibuka dipakai apa adanya; tanpa block model, blok seukuran SMU dibuat dari wireframe.
+    pub fn mulai_kriging(&mut self, setel: bool) {
+        if self.b.isi.is_empty() || self.b_buatan {
+            match blok_dari_wireframe(&self.padat, self.par.smu) {
+                Ok(isi) => {
+                    self.b = Sumber { nama: "dibuat dari wireframe".into(), catatan: Catatan { baris: isi.len(), ..Default::default() }, isi };
+                    self.b_buatan = true;
+                    self.lapis[0] = false;
+                    self.data_berubah();
+                }
+                Err(e) => return self.gagal(e),
+            }
+        }
+        match Kriging::siapkan(&self.k.isi, &self.b.isi, &self.tanda, &self.par, setel) {
+            Ok(k) => (self.kerja, self.langkah, self.pesan) = (Some(Kerja::Kriging(Box::new(k))), 64, None),
+            Err(e) => self.gagal(e),
+        }
+    }
+    pub fn mulai_simulasi(&mut self) {
+        if self.basi || self.hasil.is_none() {
+            self.hitung();
+        }
+        let Some(h) = &self.hasil else { return };
+        match Simulasi::siapkan(&self.k.isi, &self.b.isi, &self.tanda, &self.par, h) {
+            Ok(s) => (self.kerja, self.langkah, self.pesan) = (Some(Kerja::Simulasi(Box::new(s))), 16, None),
+            Err(e) => self.gagal(e),
+        }
+    }
+    /// Mencicil hitungan yang berjalan; `dt` = lama bingkai sebelumnya (detik).
+    fn lanjut_kerja(&mut self, dt: f32) {
+        let Some(k) = &mut self.kerja else { return };
+        if dt < 0.05 {
+            self.langkah = (self.langkah * 3 / 2).min(20_000);
+        } else if dt > 0.12 {
+            self.langkah = (self.langkah * 2 / 3).max(4);
+        }
+        if !k.jalan(self.langkah) {
+            return;
+        }
+        let lewat = |l: &[(String, String)]| l.iter().map(|(n, e)| format!("; {n} dilewati: {e}")).collect::<String>();
+        match self.kerja.take().unwrap() {
+            Kerja::Kriging(k) => {
+                k.tulis(&mut self.b.isi);
+                self.b.catatan.tanpa_kadar = k.hasil.iter().filter(|h| h.is_none()).count();
+                self.par = k.par().clone();
+                (self.krig, self.krig_basi) = (Some(self.par.clone()), false);
+                self.hitung();
+                if self.hasil.is_some() {
+                    let (n, kosong) = (self.b.isi.len(), self.b.catatan.tanpa_kadar);
+                    let t = if kosong > 0 { format!(", {} tidak terjangkau", nw_core::js::ribuan(kosong)) } else { String::new() };
+                    self.pesan = Some((true, format!("Kriging selesai: {} blok terisi{t}{}", nw_core::js::ribuan(n - kosong), lewat(&k.lewat))));
+                    self.tab = Tab::Kalibrasi;
+                }
+            }
+            Kerja::Simulasi(s) => {
+                let s = s.hasil();
+                self.pesan = Some((true, format!("Simulasi selesai: {} realisasi{}", s.par.realisasi, lewat(&s.lewat))));
+                self.sim = Some(s);
+                self.tab = Tab::Simulasi;
+            }
+        }
+        self.kotor = true;
+    }
     pub fn hitung(&mut self) {
+        self.sim = None;
         match hitung::hitung(&self.k.isi, &self.b.isi, &self.tanda, &self.par) {
             Ok(h) => {
                 self.pesan = Some((true, format!("Selesai: {} domain dihitung{}", h.domain.len(), if h.lewat.is_empty() { String::new() } else { format!(", {} dilewati", h.lewat.len()) })));
@@ -340,6 +467,7 @@ impl App {
                     Warna::Kriging => b.kadar.map_or(TANPA, warna_kadar),
                     Warna::Nn => self.hasil.as_ref().map(|h| h.nn[n]).filter(|v| v.is_finite()).map_or(TANPA, |v| warna_kadar(v as f64)),
                     Warna::Domain => self.warna_domain(self.tanda.blok[n]),
+                    Warna::Sim(i) => self.sim.as_ref().map(|s| s.blok[n][i]).filter(|v| v.is_finite()).map_or(TANPA, |v| warna_kadar(v as f64)),
                     Warna::Pass => b.kadar.and_then(|_| pas.get(&b.pas)).map_or(TANPA, |p| tema::DOMAIN[(p + 1) % tema::DOMAIN.len()]),
                 };
                 // 0,94: celah tipis supaya batas blok terbaca
@@ -398,6 +526,10 @@ impl eframe::App for App {
         if !jatuh.is_empty() {
             berkas_io::jatuh(jatuh, self.tx.clone(), ui.ctx().clone());
         }
+        if self.kerja.is_some() {
+            self.lanjut_kerja(ui.input(|i| i.unstable_dt));
+            ui.ctx().request_repaint();
+        }
         self.lukis(ui);
         if std::mem::take(&mut self.kotor) {
             self.susun_adegan();
@@ -427,6 +559,44 @@ mod uji {
         // mengganti data membuang hasil lama
         a.data_berubah();
         assert!(a.hasil.is_none() && a.basi);
+    }
+    fn tuntas(a: &mut App) {
+        assert!(a.kerja.is_some(), "{:?}", a.pesan);
+        while a.kerja.is_some() {
+            a.lanjut_kerja(0.01);
+        }
+        assert!(a.pesan.as_ref().is_some_and(|p| p.0), "{:?}", a.pesan);
+    }
+    /// Hanya komposit, wireframe, dan parameter: blok, kriging, kalibrasi, dan simulasi dibuat aplikasi.
+    #[test]
+    fn kriging_dan_simulasi_tanpa_block_model() {
+        let mut a = App::baru(false);
+        a.buka_contoh();
+        let luar = a.b.isi.len();
+        (a.b, a.par.simulasi.realisasi) = (Sumber::default(), 20);
+        a.data_berubah();
+        assert!(!a.siap());
+        a.mulai_kriging(true);
+        tuntas(&mut a);
+        assert!(a.b.isi.len() == luar && a.hasil.is_some() && !a.basi && a.tab == Tab::Kalibrasi && !a.krig_lama());
+        // laporan simulasi dari aplikasi memakai parameter yang sudah disetel
+        assert_ne!(a.par.domain["VN_01"].pas[0].maks, 16);
+        a.mulai_simulasi();
+        tuntas(&mut a);
+        assert!(a.sim.is_some() && a.tab == Tab::Simulasi);
+        a.warna = Warna::Sim(2);
+        a.susun_adegan();
+        assert_eq!(a.adegan.kotak.len(), luar);
+        // Hitung ulang membuang simulasi lama; ukuran SMU baru menandai kriging lama
+        a.par.smu = [10.0; 3];
+        assert!(a.krig_lama());
+        a.hitung();
+        assert!(a.sim.is_none());
+        // data berubah di tengah jalan: hitungan dihentikan
+        a.mulai_kriging(false);
+        assert!(a.kerja.is_some() && a.b.isi.len() < luar);
+        a.data_berubah();
+        assert!(a.kerja.is_none());
     }
     #[test]
     fn jenis_csv_ditebak() {

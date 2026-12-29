@@ -38,13 +38,13 @@ pub struct Blok {
     tabel: Vec<[f64; 4]>,
 }
 
-struct Anam {
+pub(crate) struct Anam {
     /// kadar kelas naik dan batas atas gaussian-nya
     z: Vec<f64>,
     y: Vec<f64>,
 }
 impl Anam {
-    fn baru(data: &[(f64, f64)]) -> Anam {
+    pub(crate) fn baru(data: &[(f64, f64)]) -> Anam {
         let mut d: Vec<(f64, f64)> = data.iter().copied().filter(|x| x.1 > 0.0).collect();
         d.sort_by(|a, b| a.0.total_cmp(&b.0));
         let tot: f64 = d.iter().map(|x| x.1).sum();
@@ -63,7 +63,7 @@ impl Anam {
         }
         Anam { z, y }
     }
-    fn blok(&self, y: f64, r: f64) -> f64 {
+    pub(crate) fn blok(&self, y: f64, r: f64) -> f64 {
         let s = (1.0 - r * r).max(1e-12).sqrt();
         let n = self.z.len();
         let mut o = self.z[n - 1];
@@ -76,7 +76,7 @@ impl Anam {
         let h = 2.0 * Y / n as f64;
         (0..n).map(|i| -Y + (i as f64 + 0.5) * h).map(|y| (y, self.blok(y, r), pdf(y) * h)).collect()
     }
-    fn var(&self, r: f64) -> f64 {
+    pub(crate) fn var(&self, r: f64) -> f64 {
         rata_var(self.kisi(r, 160).into_iter().map(|k| (k.1, k.2))).1
     }
 }

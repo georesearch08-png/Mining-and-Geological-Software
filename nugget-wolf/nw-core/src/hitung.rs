@@ -1,8 +1,10 @@
 //! Alur utama: domain, nearest neighbour, kalibrasi pass, change of support, grade-tonase.
 use crate::data::{Blok, Komposit};
 use crate::dukungan::{self, rata_var};
+use crate::kriging::{Pas, pas_bawaan};
 use crate::padat::Padat;
 use crate::pohon::Pohon;
+use crate::simulasi::ParSim;
 use crate::vario::Variogram;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashSet};
@@ -14,10 +16,13 @@ pub struct ParDomain {
     pub top_cut: Option<f64>,
     /// t/m3, dipakai bila block model tidak punya kolom density
     pub density: f64,
+    /// pencarian kriging; tidak ada di berkas parameter versi 0.1
+    #[serde(default = "pas_bawaan")]
+    pub pas: Vec<Pas>,
 }
 impl Default for ParDomain {
     fn default() -> Self {
-        ParDomain { vario: Variogram::default(), top_cut: None, density: 2.5 }
+        ParDomain { vario: Variogram::default(), top_cut: None, density: 2.5, pas: pas_bawaan() }
     }
 }
 
@@ -30,10 +35,13 @@ pub struct Par {
     pub toleransi: f64,
     pub cutoff: Vec<f64>,
     pub domain: BTreeMap<String, ParDomain>,
+    /// tidak ada di berkas parameter versi 0.1
+    #[serde(default)]
+    pub simulasi: ParSim,
 }
 impl Default for Par {
     fn default() -> Self {
-        Par { dari_wireframe: false, smu: [5.0; 3], toleransi: 0.10, cutoff: (0..=20).map(|i| i as f64 / 4.0).collect(), domain: BTreeMap::new() }
+        Par { dari_wireframe: false, smu: [5.0; 3], toleransi: 0.10, cutoff: (0..=20).map(|i| i as f64 / 4.0).collect(), domain: BTreeMap::new(), simulasi: ParSim::default() }
     }
 }
 
@@ -176,13 +184,37 @@ pub struct Hasil {
     pub lewat: Vec<(String, String)>,
 }
 
-/// Komposit terdekat tiap blok di domain yang sama (hard boundary), jarak mengikuti anisotropi variogram.
-fn terdekat(v: &Variogram, k: &[[f64; 3]], b: impl Iterator<Item = [f64; 3]>) -> Vec<usize> {
-    let s = v.sumbu();
+/// Koordinat sepanjang sumbu variogram dalam satuan range struktur terjauh.
+pub(crate) fn satuan(v: &Variogram, s: &[[f64; 3]; 3], p: [f64; 3]) -> [f64; 3] {
     let a = v.struktur.iter().rev().find(|s| s.sill > 0.0).map_or([1.0; 3], |s| s.range);
-    let u = |p: [f64; 3]| [0, 1, 2].map(|i| (s[i][0] * p[0] + s[i][1] * p[1] + s[i][2] * p[2]) / a[i]);
-    let t = Pohon::baru(k.iter().map(|p| u(*p)));
-    b.map(|p| t.terdekat(u(p)).expect("ada komposit")).collect()
+    [0, 1, 2].map(|i| (s[i][0] * p[0] + s[i][1] * p[1] + s[i][2] * p[2]) / a[i])
+}
+/// Data satu domain: blok, komposit sesudah top-cut, dan komposit terdekat tiap blok (hard boundary).
+pub(crate) struct DataDomain {
+    pub blok: Vec<usize>,
+    pub kadar: Vec<f64>,
+    pub titik: Vec<[f64; 3]>,
+    pub dekat: Vec<usize>,
+}
+impl DataDomain {
+    /// Histogram yang sudah di-decluster: bobot = volume blok yang diwakili tiap komposit.
+    pub fn bobot(&self, b: &[Blok]) -> Vec<(f64, f64)> {
+        let mut w = vec![0.0; self.kadar.len()];
+        for (&i, &j) in self.blok.iter().zip(&self.dekat) {
+            w[j] += b[i].uk[0] * b[i].uk[1] * b[i].uk[2];
+        }
+        self.kadar.iter().copied().zip(w).collect()
+    }
+}
+pub(crate) fn dekat_blok(k: &[Komposit], b: &[Blok], t: &Tanda, d: u16, p: &ParDomain, berkadar: bool) -> DataDomain {
+    let blok: Vec<usize> = (0..b.len()).filter(|&i| t.blok[i] == Some(d) && (!berkadar || b[i].kadar.is_some())).collect();
+    let ik: Vec<usize> = (0..k.len()).filter(|&i| t.komposit[i] == Some(d)).collect();
+    let kadar = ik.iter().map(|&i| p.top_cut.map_or(k[i].kadar, |c| k[i].kadar.min(c))).collect();
+    let titik: Vec<[f64; 3]> = ik.iter().map(|&i| k[i].p).collect();
+    let s = p.vario.sumbu();
+    let pohon = Pohon::baru(titik.iter().map(|q| satuan(&p.vario, &s, *q)));
+    let dekat = if ik.is_empty() { vec![] } else { blok.iter().map(|&i| pohon.terdekat(satuan(&p.vario, &s, b[i].p)).expect("ada komposit")).collect() };
+    DataDomain { blok, kadar, titik, dekat }
 }
 
 pub fn hitung(k: &[Komposit], b: &[Blok], t: &Tanda, par: &Par) -> Result<Hasil, String> {
@@ -197,13 +229,12 @@ pub fn hitung(k: &[Komposit], b: &[Blok], t: &Tanda, par: &Par) -> Result<Hasil,
     }
     let mut h = Hasil { nn: vec![f32::NAN; b.len()], total: Kurva { kriging: vec![Titik::default(); cutoff.len()], smu: vec![Titik::default(); cutoff.len()], nn: vec![Titik::default(); cutoff.len()] }, cutoff, ..Default::default() };
     for (d, nama) in t.nama.iter().enumerate() {
-        let ib: Vec<usize> = (0..b.len()).filter(|&i| t.blok[i] == Some(d as u16) && b[i].kadar.is_some()).collect();
-        let ik: Vec<usize> = (0..k.len()).filter(|&i| t.komposit[i] == Some(d as u16)).collect();
         let bawaan = ParDomain::default();
         let p = par.domain.get(nama).unwrap_or(&bawaan);
-        let alasan = if ib.is_empty() {
+        let c = dekat_blok(k, b, t, d as u16, p, true);
+        let alasan = if c.blok.is_empty() {
             Some("tidak ada blok berkadar".to_string())
-        } else if ik.is_empty() {
+        } else if c.kadar.is_empty() {
             Some("tidak ada komposit".to_string())
         } else {
             p.vario.periksa().err()
@@ -212,12 +243,10 @@ pub fn hitung(k: &[Komposit], b: &[Blok], t: &Tanda, par: &Par) -> Result<Hasil,
             h.lewat.push((nama.clone(), a));
             continue;
         }
-        let kadar: Vec<f64> = ik.iter().map(|&i| p.top_cut.map_or(k[i].kadar, |c| k[i].kadar.min(c))).collect();
-        let pk: Vec<[f64; 3]> = ik.iter().map(|&i| k[i].p).collect();
-        let dekat = terdekat(&p.vario, &pk, ib.iter().map(|&i| b[i].p));
+        let (ib, kadar, dekat) = (&c.blok, &c.kadar, &c.dekat);
         let vol = |i: usize| b[i].uk[0] * b[i].uk[1] * b[i].uk[2];
         let est = |i: usize| b[i].kadar.unwrap_or(0.0);
-        for (&i, &j) in ib.iter().zip(&dekat) {
+        for (&i, &j) in ib.iter().zip(dekat) {
             h.nn[i] = kadar[j] as f32;
         }
         let f = p.vario.faktor_f(par.smu);
@@ -247,13 +276,7 @@ pub fn hitung(k: &[Komposit], b: &[Blok], t: &Tanda, par: &Par) -> Result<Hasil,
             kal.extend(pas.iter().map(|(p, n)| baris(Some(if p.is_empty() { "-".into() } else { p.to_string() }), n)));
         }
 
-        // histogram komposit yang sudah di-decluster: bobot = volume blok yang diwakili tiap komposit
-        let mut bobot = vec![0.0; ik.len()];
-        for (&i, &j) in ib.iter().zip(&dekat) {
-            bobot[j] += vol(i);
-        }
-        let hist: Vec<(f64, f64)> = kadar.iter().copied().zip(bobot).collect();
-        let teori = match dukungan::dgm(&hist, f) {
+        let teori = match dukungan::dgm(&c.bobot(b), f) {
             Ok(x) => x,
             Err(a) => {
                 h.lewat.push((nama.clone(), a));

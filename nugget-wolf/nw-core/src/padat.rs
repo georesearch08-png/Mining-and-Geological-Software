@@ -9,7 +9,7 @@ pub struct Padat {
     pub tepi_terbuka: usize,
     v: Vec<[f64; 3]>,
     t: Vec<[u32; 3]>,
-    kotak: [[f64; 3]; 2],
+    pub(crate) kotak: [[f64; 3]; 2],
     /// kisi XY: daftar segitiga per sel
     sel: Vec<Vec<u32>>,
     n: [usize; 2],
