@@ -4631,13 +4631,13 @@ function rpSubAwas(S){
   return '';}
 function rpSubSet(k,v){var U=BX.ui;if(!U)return;var I=k==='semua'?v:(U.subMin||[null,null,null]).slice();if(k!=='semua'){v=parseFloat(String(v).replace(',','.'));I[k]=v>0?v:null;}
   if(I&&I.some(function(q){return q>0;}))U.subMin=I;else delete U.subMin;if(window.SA&&SA.dirty)SA.dirty();try{bxPanel();}catch(e){}}
-/* pilihan bila header dan berkas berbeda */
+/* peringatan, dan pilihan bila header dan berkas berbeda; tetap terlihat walau petunjuk (.hint) disembunyikan (tutup.js) */
 function rpSubPilih(S,ulang){var t=rpSubAwas(S);if(!t)return '';
-  return '<div class=sgw>&#9888; '+t+(S.berkas?' <button type=button onclick="rpSubSet(\'semua\',['+S.berkas.join(',')+'])'+(ulang?';rpRun()':'')+'">Pakai blok terkecil di berkas</button>':'')+'</div>';}
+  return '<div class=sgw style="font-size:11.5px;color:#8a5a00;background:#fff4d6;border:1px solid #f2a900;padding:4px 6px;border-radius:4px;margin-bottom:5px">&#9888; '+t+(S.berkas?' <button type=button onclick="rpSubSet(\'semua\',['+S.berkas.join(',')+'])'+(ulang?';rpRun()':'')+'">Pakai blok terkecil di berkas</button>':'')+'</div>';}
 /* kotak "Sub-blok minimum" di panel Block Model */
 function rpSubUi(){var m=BX.m,U=BX.ui;if(!m||!U)return '';var S=rpSubMin(m),I=U.subMin||[];
   return '<div class=rpsub><div class=lab>Sub-blok minimum (m)</div><div class=g3>'+['X','Y','Z'].map(function(a,k){return '<div><label>'+a+'</label><input type=number min=0 step=any value="'+(I[k]>0?I[k]:'')+'" placeholder="'+S.oto[k]+'" onchange="rpSubSet('+k+',this.value)"></div>';}).join('')+'</div>'+
-    '<div class=hint>Dipakai Reporting dan ringkasan per RL: '+rpSubTeks(S)+'. Kosongkan untuk otomatis.</div>'+rpSubPilih(S)+'</div>';}
+    '<div class=hint style="color:var(--mu)">Dipakai Reporting dan ringkasan per RL: '+rpSubTeks(S)+'. Kosongkan untuk otomatis.</div>'+rpSubPilih(S)+'</div>';}
 
 /* ================= ringkasan SELURUH block model per RL (dihitung backend dari cache, model besar) ================= */
 /* Dulu ringkasan ini HANYA untuk .mdl besar yang dibuka lewat backend, dan model lain ditolak dengan
@@ -4665,7 +4665,7 @@ function bsRender(R){var d=$('bsDlg');if(!d)return;var S=bsPar(),m=BX.m,A=bsAttr
     '<div class=hint>Elemen: <b>'+A.map(bxE).join(', ')+'</b> (daftar Elemen laporan; atribut kalkulasi IIF tidak ikut). SG: '+(U.sgCol?'kolom '+bxE(U.sgCol)+(', &le;0 / kosong = '+bxSGeff()+(bxSGkos()==='rep'?' (SG pengganti, cara GC-Ex)':' (seperti Surpac)')):'tetap '+U.sg)+'. Blok masuk bench menurut titik tengahnya (di atas RL bawah, tidak di atas RL atas), sama dengan metode Seperti Surpac; blok induk octree dipecah dulu ke ukuran sub-blok minimum.</div>';
   if(R&&R.err)h+='<div class=warn>&#9888; '+bxE(R.err)+'</div>'+(R.cache&&SA.mdlCacheHtml?SA.mdlCacheHtml():'');
   if(R&&R.busy)h+='<div class=hint>&#8987; '+(R.msg?bxE(R.msg):'Menghitung&hellip;')+'</div>';
-  if(R&&R.rows&&R.sub)h+='<div class=hint>'+bxE(rpSubTeks(R.sub))+'</div>'+rpSubPilih(R.sub);
+  if(R&&R.rows&&R.sub)h+='<div class=hint style="color:var(--mu)">'+bxE(rpSubTeks(R.sub))+'</div>'+rpSubPilih(R.sub);
   if(R&&R.rows&&R.con)h+='<div class=hint><b>'+bxE(R.con)+'</b></div>';
   if(R&&R.rows){var f=function(a,v){return v==null?'-':(window.elF?elF(a,v):v.toFixed(3));};
     h+='<div class=bstb><table class=pltb><tr><th>RL atas</th><th>RL bawah</th><th>Blok</th><th>Volume (m3)</th><th>Ton</th>'+A.map(function(a){return '<th>'+bxE(a)+'</th>';}).join('')+'</tr>'+
@@ -5039,7 +5039,7 @@ function rpPanel(){var b=$('rpBody');if(!b)return;var m=window.BX&&BX.m;if(!m){b
     h+='<label class=sw style="margin-top:6px"><input type=checkbox '+(o.show?'checked':'')+' onchange="RP.o.show=this.checked"> Tampilkan hanya blok terlapor</label>';
     h+='<button class=btn-pri id=rpGo style="width:100%;height:32px;margin-top:8px" onclick="rpRun()">&#9654; Hitung reporting</button><div id=rpMsg class=hint></div>';}
   else{var R=RP.res;if(!R){h+='<div class="box gmstate">Belum ada hasil. Atur atribut &amp; constraint lalu klik <b>Hitung reporting</b>.</div><button class=btn-pri style="width:100%" onclick="RP.sec=\'c\';rpPanel()">Ke constraint</button>';}
-    else{h+='<div class="box gmstate rpsum"><b>'+rpN(R.nb)+' dari '+rpN(R.nTot)+' blok</b> memenuhi constraint ('+R.ms+' ms)<br><small>'+rpE(rpDesc())+'</small><br><small>Dikeluarkan: '+([['dom','domain'],['surf','permukaan'],['ext','di luar DTM'],['z','elevasi'],['poly','poligon'],['f','filter'],['nan','kadar kosong'],['sg','SG 0']].filter(function(p){return R.nOut[p[0]];}).map(function(p){return p[1]+' '+rpN(R.nOut[p[0]]);}).join(' · ')||'—')+'</small></div>';if(R.sub)h+='<div class=hint>'+rpE(rpCara(R))+'</div>'+rpSubPilih(R.sub,true);if(R.dtmW)h+=R.dtmW;
+    else{h+='<div class="box gmstate rpsum"><b>'+rpN(R.nb)+' dari '+rpN(R.nTot)+' blok</b> memenuhi constraint ('+R.ms+' ms)<br><small>'+rpE(rpDesc())+'</small><br><small>Dikeluarkan: '+([['dom','domain'],['surf','permukaan'],['ext','di luar DTM'],['z','elevasi'],['poly','poligon'],['f','filter'],['nan','kadar kosong'],['sg','SG 0']].filter(function(p){return R.nOut[p[0]];}).map(function(p){return p[1]+' '+rpN(R.nOut[p[0]]);}).join(' · ')||'—')+'</small></div>';if(R.sub)h+='<div class=hint style="color:var(--mu)">'+rpE(rpCara(R))+'</div>'+rpSubPilih(R.sub,true);if(R.dtmW)h+=R.dtmW;
       h+='<h4>Grade × tonase per cut-off</h4>'+rpTable()+'<div id=rpGT class=rpchart></div>';
       if(R.grp!=='none')h+='<h4>'+(R.grp==='bench'?'Ringkasan per RL':'Per kategori')+'</h4><div class="g2 f"><label style="align-self:center">Cut-off</label>'+sel('rpCi',R.rows.map(function(r,i){return[i,'≥ '+r.c];}),RP.ci||0,"RP.ci=+this.value;rpPanel()")+'</div>'+rpGroupTable(RP.ci||0);
       h+='<div class="g2 f" style="margin-top:8px"><button class=btn-pri onclick="rpCsv()">&#8681; Export CSV</button><button onclick="rpShow('+(BX.rpOnly?0:1)+')">'+(BX.rpOnly?'Tampilkan semua blok':'&#128065; Hanya blok terlapor')+'</button></div>';}}

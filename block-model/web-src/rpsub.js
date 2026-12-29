@@ -41,10 +41,10 @@ function rpSubAwas(S){
   return '';}
 function rpSubSet(k,v){var U=BX.ui;if(!U)return;var I=k==='semua'?v:(U.subMin||[null,null,null]).slice();if(k!=='semua'){v=parseFloat(String(v).replace(',','.'));I[k]=v>0?v:null;}
   if(I&&I.some(function(q){return q>0;}))U.subMin=I;else delete U.subMin;if(window.SA&&SA.dirty)SA.dirty();try{bxPanel();}catch(e){}}
-/* pilihan bila header dan berkas berbeda */
+/* peringatan, dan pilihan bila header dan berkas berbeda; tetap terlihat walau petunjuk (.hint) disembunyikan (tutup.js) */
 function rpSubPilih(S,ulang){var t=rpSubAwas(S);if(!t)return '';
-  return '<div class=sgw>&#9888; '+t+(S.berkas?' <button type=button onclick="rpSubSet(\'semua\',['+S.berkas.join(',')+'])'+(ulang?';rpRun()':'')+'">Pakai blok terkecil di berkas</button>':'')+'</div>';}
+  return '<div class=sgw style="font-size:11.5px;color:#8a5a00;background:#fff4d6;border:1px solid #f2a900;padding:4px 6px;border-radius:4px;margin-bottom:5px">&#9888; '+t+(S.berkas?' <button type=button onclick="rpSubSet(\'semua\',['+S.berkas.join(',')+'])'+(ulang?';rpRun()':'')+'">Pakai blok terkecil di berkas</button>':'')+'</div>';}
 /* kotak "Sub-blok minimum" di panel Block Model */
 function rpSubUi(){var m=BX.m,U=BX.ui;if(!m||!U)return '';var S=rpSubMin(m),I=U.subMin||[];
   return '<div class=rpsub><div class=lab>Sub-blok minimum (m)</div><div class=g3>'+['X','Y','Z'].map(function(a,k){return '<div><label>'+a+'</label><input type=number min=0 step=any value="'+(I[k]>0?I[k]:'')+'" placeholder="'+S.oto[k]+'" onchange="rpSubSet('+k+',this.value)"></div>';}).join('')+'</div>'+
-    '<div class=hint>Dipakai Reporting dan ringkasan per RL: '+rpSubTeks(S)+'. Kosongkan untuk otomatis.</div>'+rpSubPilih(S)+'</div>';}
+    '<div class=hint style="color:var(--mu)">Dipakai Reporting dan ringkasan per RL: '+rpSubTeks(S)+'. Kosongkan untuk otomatis.</div>'+rpSubPilih(S)+'</div>';}
