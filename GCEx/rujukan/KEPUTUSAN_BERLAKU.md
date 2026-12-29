@@ -151,4 +151,5 @@ Butir di bawah berasal dari 7 November 2026 dan belum diperiksa ulang. Daftar te
 - Dua Jalan Masuk tampil paling atas di halaman awal; jalur aktif terlihat di samping nama proyek dan bisa diklik.
 - Studio Estimasi ada di kedua jalur (sebelumnya hanya Lanjutkan). Di Mulai dari nol, domain dan solidnya dari pemodelan Drill Hole.
 - Demo mengikuti jalur: di Lanjutkan tidak memutar langkah pembuatan solid, di Mulai dari nol tidak memutar impor wireframe.
+- Logo tetap dua baris "GC-Ex / DRILL HOLE ULTIMATE" (permintaan pemilik 29 Des 2026); segitiga di gambar acuan tidak dipakai.
 - Versi native (Rust) dikerjakan sesudah desain HTML disetujui pemilik.

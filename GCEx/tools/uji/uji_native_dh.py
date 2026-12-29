@@ -14,6 +14,7 @@
   N13 yang menutupi gambar bisa dikecilkan dan dibuka lagi: legenda 3D dan 2D, kompas, skala, Log sesi (tinggi <= 32 px).
   N14 Demo mengikuti jalan masuk: Lanjutkan tanpa langkah pembuatan solid, Mulai dari nol tanpa langkah wireframe impor.
   N15 Studio Estimasi terbuka di jalur Mulai dari nol; tahap Domain membuka Geomodeller.
+  N16 logo dua baris GC-Ex / DRILL HOLE ULTIMATE seperti semula, tanpa ikon segitiga.
   N7 teks utama terbaca (kontras >= 4,5:1) dan tidak ada galat halaman.
 Pakai: python tools/uji/uji_native_dh.py"""
 import sys
@@ -81,6 +82,8 @@ with sync_playwright() as pw:
     pg.evaluate("window.__a=PT.u.ask;PT.u.ask=()=>'Uji_Nol';document.getElementById('stBaru').click();PT.u.ask=window.__a"); pg.wait_for_timeout(900); z3 = pg.evaluate("[].map.call(document.querySelectorAll('#stBar .stChip'),e=>e.textContent)")
     pg.screenshot(path='/tmp/uji_native_studio_nol.png'); pg.click('#stExit'); pg.wait_for_timeout(800); z2 = pg.evaluate("document.body.classList.contains('studio')"); pg.evaluate("JLR.mode=window.__m;JLR.terapkan();PT.select('bm');PT.render(true)"); pg.wait_for_timeout(1200)
     cek(z[0] and str(z[1]).startswith('gm') and z[2] == 'dom' and z[3] and z[4] > 300 and not z2 and any('Uji_Nol' in q for q in z3), "N15 Studio di Mulai dari nol %s; domain baru %s" % (z, z3))
+    z = pg.evaluate("(()=>{var w=document.querySelector('#top .gcxw'),a=w.querySelector('.gcx').getBoundingClientRect(),b=w.querySelector('.gcxm').getBoundingClientRect(),t=document.getElementById('top').getBoundingClientRect();return [getComputedStyle(w,'::before').content,b.top>=a.bottom-1,b.bottom<=t.bottom&&a.top>=t.top,w.textContent]})()")
+    cek(z[0] in ('none', 'normal') and z[1] and z[2] and z[3].upper() == 'GC-EXDRILL HOLE ULTIMATE', "N16 logo %s" % z)
     KT = """(()=>{var o=[];document.querySelectorAll('#top button,#bmTb button,#vTab button,#lapis button,#ptree .ptl,#side label,#side button,#status span').forEach(function(e){if(!e.offsetWidth||e.disabled||!e.textContent.trim())return;
       var c=getComputedStyle(e),bg='';for(var p=e;p;p=p.parentElement){var g=getComputedStyle(p).backgroundColor,m=g.match(/[\\d.]+/g);if(m&&(m.length<4||+m[3]>=0.9)){bg=g;break;}}o.push([e.textContent.trim().slice(0,30),c.color,bg]);});return o;})()"""
     K = [(t, round(kontras(rgb(a), rgb(g)), 2)) for t, a, g in pg.evaluate(KT) if rgb(a) and rgb(g)]
