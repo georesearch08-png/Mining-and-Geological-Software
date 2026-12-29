@@ -94,7 +94,7 @@ with sync_playwright() as pw:
     k8 = pg.evaluate("[window.gkCi?gkCi('lith'):-9, window.gkCi?gkCi('str'):-9, (SA.D.geoCat||[]).map(function(c){return c.n+':'+c.kat;})]")
     cek(k8[0] >= 0 and k8[1] >= 0, "V8 kategori geologi ikut ke proyek & 3D: %s" % k8[2])
     # V9 sesudah diproses
-    pg.evaluate("PT.render(true)"); pg.wait_for_timeout(300)
+    pg.evaluate("PT.open['db']=1;PT.render(true)"); pg.wait_for_timeout(300)
     cek(pg.evaluate("!!document.querySelector(\"#ptree .ptr[data-id='db.vg']\")"), "V9 node Database Bor › Validasi & edit tabel ada")
     pg.evaluate("VG.openDs('collar')"); pg.wait_for_timeout(500)
     o9 = pg.evaluate("""()=>{var V=VG.state(),t=V.T.collar,i=t.tb.rows.findIndex(function(r){return r[0]==='DH-10';});return {i:i,hd:t.tb.hd0,w:[].some.call(document.querySelectorAll('#vgrules div'),function(d){return /Koordinat jauh/.test(d.textContent);})};}""")

@@ -107,7 +107,7 @@ body.rg-log #rgLog{display:block}body.studio #rgLog,body.studio #vTab{display:no
 .rgL:last-child{height:24px;font-size:14.5px;color:var(--tx)}
 .rgL b{flex:none;font:650 10px/1 var(--ui-font);padding:3px 5px;border-radius:3px}
 .rgL:last-child b{font-size:11px;padding:4px 6px}
-.rgL.gcex b{background:var(--acs);color:var(--rg-tg,var(--tx))}
+.rgL.gcex b{background:var(--rg-tb,var(--tx));color:var(--rg-tg,var(--bg))}
 .rgL.geolog b{background:var(--prs);color:var(--pr2,var(--pr))}
 .rgL span{overflow:hidden;text-overflow:ellipsis}
 
@@ -123,7 +123,10 @@ body.rg-log #rgLog{display:block}body.studio #rgLog,body.studio #vTab{display:no
 :root.app-dh .ptr :is(.pti,.pts,.ptk.no){display:none}
 :root.app-dh .ptr .ptl{font-weight:400}
 :root.app-dh .ptr.dim .ptl,:root.app-dh .ptr:has(.ptk:not(.on):not(.no)) .ptl{opacity:.55}
-:root.app-dh .ptr :is(.ptk,.ptx){display:none}
+:root.app-dh .ptr .ptk{display:none}
+/* tombol menu baris tetap bisa ditekan (layar sentuh), hanya tidak digambar sebelum baris disorot */
+:root.app-dh .ptr{position:relative}
+:root.app-dh .ptr:not(:hover):not(.sel):not(:focus-within) .ptx{position:absolute;right:14px;opacity:0}
 :root.app-dh .ptr:is(:hover,.sel,:focus-within) :is(.ptk:not(.no),.ptx){display:inline-flex}
 :root.app-dh .ptr .ptc{opacity:.8}
 :root.app-dh .ptr:hover .ptc{opacity:1}
@@ -190,7 +193,7 @@ body:not(.rg-ring) #statsCard{display:none!important}
   --bs-top:#15161b;--bs-btn:#292b31;--bs-btnhv:#32353d;--bs-btnon:#18191e;--bs-btnln:#373a42;--bs-btnbt:#373a42;
   --bs-face:#232429;--bs-facehv:#2f3239;--bs-ln:#3b3e47;--bs-lnbt:#3b3e47;--bs-hard:#101115;--bs-dis:#232429;--bs-distx:#74777f;--bs-pop:#3b3e47;--bs-thumb:#4b4f59;
   --ptfold:#6b5c32;--ptfoldln:#c9a24a;--ptsel:#2c3a51;--ptselln:#2c3a51;--pthov:#2c2e35;--ink:#3f70c6;
-  --rg-log:#101114;--rg-am:#f0a030;--rg-tg:#ffd9a0;--rg-kp:#18191e;
+  --rg-log:#101114;--rg-am:#f0a030;--rg-tg:#ffd9a0;--rg-tb:#43341d;--rg-kp:#18191e;
   background:var(--bg);color:var(--tx);color-scheme:dark}
 :root.app-dh body.dark[data-palet=native] #top{border-bottom:1px solid var(--bd)!important}
 :root.app-dh body.dark[data-palet=native] #bmTb .tb:not(.pri):not(.on),:root.app-dh body.dark[data-palet=native] #bmTb .seg button:not(.on){background:transparent!important;color:var(--tx)!important}
