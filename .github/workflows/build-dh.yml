@@ -4,7 +4,7 @@ name: Build GC-Ex Drillhole HA (Windows 64-bit)
 on:
   push:
     branches: [main]
-    paths: ['GCEx/**', '.github/workflows/build-dh.yml']   # repo berisi banyak software: hanya perubahan GC-Ex yang memicu build ini
+    paths: ['GCEx/**', '!GCEx/drillhole-rs/**', '.github/workflows/build-dh.yml']   # repo berisi banyak software: hanya perubahan GC-Ex yang memicu build ini
   workflow_dispatch:
 
 concurrency:

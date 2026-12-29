@@ -211,3 +211,41 @@
   window.RUANG = { ubah: ubah, jalan: jalan, sinkron: sinkron, sumbu: function () { return saklar('sumbu', false); } };
   jalan(); ok(function () { updatePlot(); }); setInterval(jalan, 1000);
 })();
+
+/* ---------- skala dan kompas bisa digeser (pemilik 29 Des 2026) ----------
+   Geseran memakai CSS translate, jadi letak bawaan yang dihitung skala.js tetap berlaku. Klik dua kali = kembali. */
+(function () {
+  var SEL = '#cpBox,.gxSkala', J = null, tunda = 0, usai = 0;
+  function pasang(b, x, y) { b._gsr = x || y ? [x, y] : null; b.style.translate = b._gsr ? x + 'px ' + y + 'px' : ''; }
+  /* tidak bisa keluar dari area gambarnya */
+  function jepit(b, x, y) {
+    var g = b._gsr || [0, 0], r = b.getBoundingClientRect(), p = b.parentNode.getBoundingClientRect(), t = 4;
+    if (!r.width) return;
+    var l = r.left - g[0], a = r.top - g[1];
+    pasang(b, Math.round(Math.max(p.left + t - l, Math.min(p.right - t - r.width - l, x))), Math.round(Math.max(p.top + t - a, Math.min(p.bottom - t - r.height - a, y))));
+  }
+  function kotak(e) { return e.target.closest && !e.target.closest('.gxX') && !(window.UKUR && UKUR.aktif) ? e.target.closest(SEL) : null; }
+  document.addEventListener('pointerdown', function (e) {
+    var b = kotak(e); usai = 0; if (!b || e.button) return;
+    var g = b._gsr || [0, 0]; J = { b: b, id: e.pointerId, x: e.clientX - g[0], y: e.clientY - g[1], x0: e.clientX, y0: e.clientY, on: 0 };
+  }, true);
+  document.addEventListener('pointermove', function (e) {
+    if (!J || e.pointerId !== J.id) return;
+    if (!J.on && Math.hypot(e.clientX - J.x0, e.clientY - J.y0) < 4) return;
+    J.on = 1; J.b.classList.add('geser'); jepit(J.b, e.clientX - J.x, e.clientY - J.y); e.preventDefault(); e.stopPropagation();
+  }, true);
+  ['pointerup', 'pointercancel'].forEach(function (n) { document.addEventListener(n, function (e) { if (!J || e.pointerId !== J.id) return; J.b.classList.remove('geser'); usai = J.on; J = null; }, true); });
+  /* gambar di bawahnya tidak ikut berputar / bergeser */
+  document.addEventListener('mousedown', function (e) { if (kotak(e)) { e.stopPropagation(); e.preventDefault(); } }, true);
+  /* kamera 3D membaca gerak mouse di window */
+  ['mousemove', 'mouseover', 'mouseout', 'mouseenter', 'mouseleave'].forEach(function (n) { document.addEventListener(n, function (e) { if (J) e.stopPropagation(); }, true); });
+  document.addEventListener('click', function (e) {
+    if (usai) { usai = 0; e.stopPropagation(); e.preventDefault(); return; }
+    var b = kotak(e); if (!b || b.id !== 'cpBox') return;
+    /* tunggu sebentar: klik dua kali mengembalikan letak tanpa memutar tampilan */
+    e.stopPropagation(); clearTimeout(tunda); if (e.detail < 2) tunda = setTimeout(cpNorth, 260);
+  }, true);
+  document.addEventListener('dblclick', function (e) { var b = kotak(e); if (!b) return; clearTimeout(tunda); e.stopPropagation(); pasang(b, 0, 0); if (window.SKL && b.id !== 'cpBox') SKL.upd(b.parentNode); }, true);
+  window.addEventListener('resize', function () { setTimeout(function () { document.querySelectorAll(SEL).forEach(function (b) { if (b._gsr) jepit(b, b._gsr[0], b._gsr[1]); }); }, 300); });
+  var k = document.getElementById('cpBox'); if (k) k.title = 'Klik: menghadap Utara. Geser: pindahkan. Klik dua kali: kembali ke tempat semula.';
+})();
