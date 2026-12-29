@@ -162,6 +162,18 @@ atas dan bawah yang tidak bisa dipasangkan rapi dapat menghasilkan solid **tidak
 | Kartu "Kinerja" | GPU dan 40 aksi terakhir | GPU, waktu gambar, dan hitungan terakhir; tetap ada tombol salin |
 | .mdl besar | backend Python + cache disk | dibaca langsung berpotongan; bisa dibatalkan; tidak ada cache |
 
+## Beda yang disengaja (P08, batas permukaan, 0.13.0)
+HTML acuan di `acuan_html/` tetap versi lama; installer 0.24.129 memakai aturan yang sama dengan native. Kunci jawaban tidak direkam ulang: semua
+angkanya tetap sama. Yang disisihkan di uji paritas:
+
+| Tempat | HTML acuan | Native 0.13.0 |
+|---|---|---|
+| CSV Reporting, metode tonase, per pit, ringkasan per RL | tanpa keterangan ukuran | satu baris tambahan: ukuran sub-blok minimum dan asalnya (`reporting_paritas.rs` memeriksa lalu menyisihkannya) |
+| Ukuran sub-blok minimum (4a) | blok terkecil yang dimuat | isian pemakai, header `.mdl`, blok terkecil di berkas, lalu blok terkecil yang dimuat |
+| Ketinggian permukaan (4b) | dibulatkan per 0,5 m | koordinat pusat sebenarnya |
+| Filter area saat membaca `.mdl` (4c) | pusat blok | kotak blok untuk blok induk; `blok_paritas.rs` membandingkan pembacanya dengan header bertingkat 1 (tanpa blok induk) |
+| Blok di atas 65.536 sub-blok (4d) | dipecah lebih kasar | dihitung per kolom, tanpa batas |
+
 ## Aturan menyimpan di jendela (`sesi.rs`)
 - Simpanan di komputer ini dan simpanan ke folder berjalan di antrean terpisah; jaringan yang macet tidak menahan simpanan lokal.
 - Menutup, membuka project lain, dan melepas folder selalu lewat `sesudah_aman`: simpan dulu, tunggu, tanya bila gagal / 20 detik.

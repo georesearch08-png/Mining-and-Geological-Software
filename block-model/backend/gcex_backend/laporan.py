@@ -210,6 +210,14 @@ def _sub_n(SX: np.ndarray, SY: np.ndarray, SZ: np.ndarray, mins: Optional[Sequen
     return N
 
 
+def _kolom_unik(X: np.ndarray, Y: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+    """Kolom XY yang persis sama (blok bertumpuk) cukup dinilai sekali: (indeks wakil, peta kolom -> wakil)."""
+    ix = np.unique(X, return_inverse=True)[1]
+    uy, iy = np.unique(Y, return_inverse=True)
+    _, wakil, balik = np.unique(ix.astype(np.int64) * uy.size + iy, return_index=True, return_inverse=True)
+    return wakil, balik
+
+
 def _pertama(uji, n: np.ndarray, tebak: np.ndarray) -> np.ndarray:
     """c terkecil di 0..n yang uji(c, indeks) benar (n = tidak ada); uji salah lalu benar menurut c. `tebak` hanya titik awal:
     hasilnya dibetulkan dengan perbandingan pusat yang sebenarnya, sama dengan rpRentang di web-src/rpsub.js."""
@@ -391,9 +399,11 @@ def run(payload: Dict[str, Any]) -> Dict[str, Any]:
     #    permukaan SELALU dibuang, seperti Surpac dan JS (0.24.68 / 0.24.81).
     def batasi(nilai, kunci_z) -> None:
         """nilai(k) = ketinggian permukaan di kolom k (NaN = di luar jangkauan); kunci_z menyempitkan rentang Z."""
-        k = np.flatnonzero(hidup)
-        zs = np.full(par.size, np.nan)
-        zs[k] = nilai(k)
+        perlu = np.zeros(wakil.size, dtype=bool)
+        perlu[balik[hidup]] = True
+        zu = np.full(wakil.size, np.nan)
+        zu[perlu] = nilai(wakil[perlu])
+        zs = np.where(hidup, zu[balik], np.nan)
         kosong = np.isnan(zs)
         catat("ext", kosong[awal])
         hidup[kosong] = False
@@ -423,6 +433,8 @@ def run(payload: Dict[str, Any]) -> Dict[str, Any]:
         W = Idw(spek["idw"])
         return lambda k: W.nilai(xl[k], yl[k])
 
+    if S0.get("atas") or S0.get("bawah") or o.get("sx"):
+        wakil, balik = _kolom_unik(X, Y)
     if S0.get("atas"):
         batasi(permukaan(S0["atas"], 1), di_bawah)
     if S0.get("bawah"):

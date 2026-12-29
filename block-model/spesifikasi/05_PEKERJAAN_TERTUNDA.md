@@ -7,15 +7,15 @@ Tanda: **[bukti]** menunggu hasil Surpac Anda, **[kode]** bisa dikerjakan sekara
 | # | Butir | Tanda | Dikerjakan di |
 |---|---|---|---|
 | A1 | Aturan blok di batas permukaan belum dicocokkan dengan laporan Surpac (uji C) | bukti | P09 |
-| A2 | Ukuran sub-blok minimum diambil dari blok yang termuat; S4 berbeda 750 m³ dari 24.750 m³ | kode | P08 |
-| A3 | Nilai permukaan disimpan per 0,5 m; meleset untuk sub-blok < 0,5 m | kode | P08 |
-| A4 | Filter area saat membaca `.mdl` menilai blok induk dari pusatnya; induk > 65.536 sub-blok dibagi kasar | kode | P08 |
+| A2 | Ukuran sub-blok minimum diambil dari blok yang termuat; S4 berbeda 750 m³ dari 24.750 m³ | **selesai** | P08 (0.24.129, native 0.13.0) |
+| A3 | Nilai permukaan disimpan per 0,5 m; meleset untuk sub-blok < 0,5 m | **selesai** | P08 (0.24.129, native 0.13.0) |
+| A4 | Filter area saat membaca `.mdl` menilai blok induk dari pusatnya; induk > 65.536 sub-blok dibagi kasar | **selesai** | P08 (0.24.129, native 0.13.0) |
 | A5 | *Partial percentage* belum ada; pecahan per tingkat ketelitian belum diketahui | bukti | P09 |
 | A6 | Tonase flitch dan dig block "cara Surpac" tidak memecah blok induk octree: 74.750 m³, Reporting 73.250 m³. **Jangan diubah** sebelum laporan L3 untuk `uji_a_octree.mdl` ada | bukti | P09 |
 | A7 | Tiga perbaikan sudah ada di native tetapi belum di installer: tonase as-mined volume nol = 0 t; pulau vein tidak tertutup tidak dijumlahkan; tonase dan dig block pada model berotasi | putusan | P11 |
 | A8 | Cocokkan Reporting satu bulan nyata dengan Surpac sesudah blok induk dipecah. **Dikerjakan di komputer Anda**, data tidak masuk repo | bukti | manual |
 | A9 | Rotasi di `.mdl` belum dibaca (butuh `uji_b.mdl` dari Surpac); Bearing bawaan 0 atau 90 belum dicatat | bukti | P10 |
-| A10 | Ukuran minimum dari header `.mdl` asli Surpac belum diperiksa (akar ÷ 2ᴸ hanya terbukti pada berkas GC-Ex) | bukti | P08 |
+| A10 | Ukuran minimum dari header `.mdl` asli Surpac belum diperiksa (akar ÷ 2ᴸ hanya terbukti pada berkas GC-Ex). Buka satu `.mdl` Surpac di aplikasi, lalu kirim ukuran dan peringatan di kotak *Sub-blok minimum* panel Block Model | bukti | P08 |
 | A11 | Model berotasi: as-mined ditolak; komposit warna flitch dan statistik per kelas belum ada, jadi blok tidak tergambar di PDF | kode | P10 |
 | A12 | Kirim register ke Excel baru dicoba pada workbook buatan. Perlu dicoba di Excel sungguhan dengan salinan register Anda | bukti | manual |
 | A13 | Exe native belum dicoba di laptop kantor dengan salinan proyek nyata | bukti | manual |

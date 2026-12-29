@@ -3,6 +3,7 @@
 use bm_core::mdl::{OpsiMdl, baca_kepala, baca_mdl};
 use bm_core::mesh;
 use bm_core::model::Model;
+use bm_core::permukaan::{self, Cakupan, Grid};
 use bm_core::pilih;
 use bm_core::reporting::{self as r, Atur, Batas, Grup, Kelompok, Sumber};
 use bm_core::rujukan::{Muka, Rujukan};
@@ -60,6 +61,62 @@ fn m1_sama_dengan_jawaban_emas() {
         let i = &h.baris[0][&Grup::Bench(b)];
         if (i.vol - v[0].as_f64().unwrap()).abs() > 1e-2 || (i.ton - v[1].as_f64().unwrap()).abs() > 1e-2 {
             salah.push(format!("S5 {n}: harap {v}, native {} m3 {} t", i.vol, i.ton));
+        }
+    }
+    assert!(salah.is_empty(), "{salah:#?}");
+}
+
+/// 4a-4d lawan `jawaban_p08.json` (`buat_p08.py`, dihitung tanpa kode GC-Ex); kasus dan angkanya sama dengan uji JavaScript dan Python.
+#[test]
+fn p08_sama_dengan_jawaban_emas() {
+    let j: Value = serde_json::from_slice(&isi("jawaban_p08.json")).unwrap();
+    let angka = |v: &Value| -> Vec<f64> { v.as_array().unwrap().iter().map(|x| x.as_f64().unwrap_or(0.0)).collect() };
+    let asal = angka(&j["asal"]);
+    let mut salah = vec![];
+    for k in j["kasus"].as_array().unwrap() {
+        let (nama, n, l, w) = (k["nama"].as_str().unwrap(), k["model"].as_str().unwrap(), &k["lapor"], &k["harap"]);
+        let mut u = isi(&format!("{n}.mdl"));
+        let mut kep = baca_kepala(&mut Cursor::new(&u), "uji.mdl").unwrap();
+        if k["header"] == false {
+            u[kep.nm.1 + 2..kep.nm.1 + 14].fill(0);
+            kep = baca_kepala(&mut Cursor::new(&u), "uji.mdl").unwrap();
+        }
+        let pit = k["pit"].is_array().then(|| Grid::dari(&permukaan::garis(Some(&k["pit"])), Cakupan::Crest).unwrap());
+        let mut m = baca_mdl(&mut Cursor::new(&u), &kep, &OpsiMdl { z_min: k["lo"].as_f64(), pit: pit.as_ref(), ..Default::default() }, &mut |_, _, _| true).unwrap();
+        if k["seluruh"] == false {
+            m.mdl.as_object_mut().unwrap().remove("maxF");
+        }
+        let mut b = blok(&m);
+        if k["isian"].is_array() {
+            b.setel_sub_isian(std::array::from_fn(|i| k["isian"][i].as_f64()));
+        }
+        let mut s = sumber(vec![]);
+        let mut o = Atur { z1: l["z1"].as_f64().map_or(String::new(), |z| z.to_string()), ..polos(&m) };
+        if let Some(h) = l["bh"].as_f64() {
+            (o.grup, o.tinggi) = (Kelompok::Bench, h);
+        }
+        if let Some(p) = l["poly"].as_array() {
+            o.poligon = "uji".into();
+            s.poligon = vec![r::Poligon { id: "uji".into(), label: "uji".into(), cincin: vec![p.iter().map(|q| [q[0].as_f64().unwrap(), q[1].as_f64().unwrap()]).collect()] }];
+        }
+        let ganti = l["topo"].is_array().then(|| {
+            let (t, a) = (angka(&l["topo"]), asal.clone());
+            (Some(std::sync::Arc::new(move |x: f64, y: f64| Some(t[0] + t[1] * (x - a[0]) + t[2] * (y - a[1]))) as r::Fz), None)
+        });
+        let h = r::hitung(&m, &b, &o, &s, ganti.as_ref()).unwrap();
+        let t = r::total(&h.baris[0]);
+        let f = |x: &str| w[x].as_f64().unwrap();
+        let dekat = |a: f64, b: f64, t: f64| (a - b).abs() <= t * b.abs().max(1.0);
+        let mut ok = m.n as f64 == f("dimuat") && t.n as f64 == f("blok") && dekat(t.vol, f("volume"), 1e-9) && dekat(t.ton, f("ton"), 1e-9) && dekat(t.kadar(0), f("au"), 1e-7);
+        if let Some(q) = w["bench"].as_object() {
+            ok &= q.len() == h.baris[0].len() && q.iter().all(|(k, v)| h.baris[0].get(&Grup::Bench(k.parse().unwrap())).is_some_and(|i| dekat(i.vol, v.as_f64().unwrap(), 1e-9)));
+        }
+        let q = h.sub.unwrap();
+        ok &= q.u.to_vec() == angka(&w["ukuran"]) && q.asal.kunci() == w["asal"] && h.csv("", "").1.contains(&q.teks());
+        ok &= q.awas().is_some_and(|t| t.contains("tidak diketahui")) == (w["asal"] == "muat");
+        println!("{nama}: harap {} m3, native {} m3, {} blok dimuat, {}", f("volume"), t.vol, m.n, q.teks());
+        if !ok {
+            salah.push(format!("{nama}: harap {w}, native {} blok dimuat, {} blok, {} m3, {} t, {}", m.n, t.n, t.vol, t.ton, q.teks()));
         }
     }
     assert!(salah.is_empty(), "{salah:#?}");

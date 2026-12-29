@@ -32,7 +32,7 @@ selesai atau ditinggalkan.
   - `python web-src/build.py` (hasil `app/index.html` ikut di-commit)
   - `python tools/uji/uji_regresi_bm.py`
   - `python backend/ci_test.py`
-  - `python uji_emas/permukaan/uji_permukaan_app.py app/index.html` (tambahkan `--ketat` setelah P08 selesai)
+  - `python uji_emas/permukaan/uji_permukaan_app.py app/index.html --ketat`
   - uji di `tools/uji/` yang menyangkut bagian yang diubah
   - bila `blockmodel-rs/` berubah: `python tools/uji/uji_regresi_bm_native.py`
 - Uji lambat dijalankan paralel, port acak.
