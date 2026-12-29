@@ -1,0 +1,10 @@
+node_modules/
+dist/
+dist-owrs/
+oreworks-rs/target/
+oreworks-rs/out/
+__pycache__/
+*.pyc
+# kunci privat lisensi TIDAK PERNAH masuk repo
+*KUNCI_PRIVAT*
+*.gcexlic

@@ -1,0 +1,137 @@
+name: Ore Works (Windows 64-bit)
+
+# Dua aplikasi dalam satu repo:
+#   native  = oreworks-rs/ (Rust + egui + wgpu) -> Ore-Works-Native-Portabel-<v>.zip   (versi: oreworks-rs/Cargo.toml)
+#   html    = app-ow/index.html + Electron       -> Ore-Works-Setup-<v>.exe             (versi: builder-ow.json extraMetadata.version)
+# Uji regresi wajib LULUS sebelum masing-masing dikemas. Release `ore-works-v<versi native>` diterbitkan / diperbarui pada push ke main.
+# Repo gabungan (Mining-and-Geological-Software): workflow ini hanya jalan bila ore-works/ berubah.
+on:
+  push:
+    branches: [main]
+    paths: ["ore-works/**", ".github/workflows/ore-works.yml"]
+  pull_request:
+    paths: ["ore-works/**", ".github/workflows/ore-works.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: ore-works-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[lompat]') }}
+
+jobs:
+  native:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: ore-works/oreworks-rs
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ore-works/oreworks-rs/target
+          key: owrs-${{ runner.os }}-${{ hashFiles('ore-works/oreworks-rs/Cargo.lock') }}
+          restore-keys: owrs-${{ runner.os }}-
+      - name: Uji regresi native (tools/uji/uji_regresi_ow_native.py)
+        env:
+          PYTHONIOENCODING: utf-8
+          PYTHONUTF8: '1'
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          python ../tools/uji/uji_regresi_ow_native.py
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::uji regresi native GAGAL - lihat baris GAGAL di atas"; exit 1 }
+      - name: Bangun & kemas zip portabel
+        run: |
+          cargo build --release --locked --bins
+          if ($LASTEXITCODE -ne 0) { throw "cargo build gagal" }
+          $v = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          $d = "../dist-owrs/Ore-Works-Native-Portabel-$v"
+          python alat/kemas.py target/release $d
+          if ($LASTEXITCODE -ne 0) { throw "kemas gagal" }
+          Compress-Archive -Path $d -DestinationPath "$d.zip" -Force
+      - uses: actions/upload-artifact@v6
+        with:
+          name: native
+          path: ore-works/dist-owrs/*.zip
+          retention-days: 30
+
+  html:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: ore-works
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+      - name: Uji regresi Ore Works HTML (tools/uji/uji_regresi_ow.py)
+        env:
+          PYTHONIOENCODING: utf-8
+          PYTHONUTF8: '1'
+        run: |
+          pip install playwright==1.63.0
+          python -m playwright install chromium
+          python web-src-ow/cap_versi_ow.py
+          git diff --quiet -- app-ow/index.html
+          if ($LASTEXITCODE -ne 0) { throw "cap versi app-ow/index.html tidak sama dengan builder-ow.json - jalankan python web-src-ow/cap_versi_ow.py" }
+          python tools/uji/uji_regresi_ow.py
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::uji regresi Ore Works GAGAL - lihat baris GAGAL di atas"; exit 1 }
+      - name: Lisensi Electron & Chromium
+        run: |
+          npm install --no-audit --no-fund
+          if (-not (Test-Path node_modules/electron/dist/LICENSE)) { node node_modules/electron/install.js }
+          Copy-Item node_modules/electron/dist/LICENSE legal/LISENSI_ELECTRON.txt
+          Copy-Item node_modules/electron/dist/LICENSES.chromium.html legal/LISENSI_CHROMIUM.html
+      - name: Bangun installer (electron-builder, sampai 3 kali bila unduhan gagal sesaat)
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: |
+          for ($i = 1; $i -le 3; $i++) { npx electron-builder --config builder-ow.json --win nsis --x64 --publish never; if ($LASTEXITCODE -eq 0) { break }; if ($i -eq 3) { exit 1 }; Start-Sleep 60 }
+          foreach ($f in @("resources/app.asar","resources/legal/SYARAT_PENGGUNAAN.txt","resources/legal/LISENSI_ELECTRON.txt","resources/legal/LISENSI_THREEJS.txt")) {
+            if (-not (Test-Path "dist/win-unpacked/$f")) { throw "tidak ada: $f" }
+          }
+          if (-not (Get-ChildItem dist/Ore-Works-Setup-*.exe)) { throw "installer Ore-Works-Setup-*.exe tidak ada" }
+      - uses: actions/upload-artifact@v6
+        with:
+          name: html
+          path: ore-works/dist/Ore-Works-Setup-*.exe
+          retention-days: 30
+
+  rilis:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [native, html]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v7
+        with:
+          path: rilis
+          merge-multiple: true
+      - name: Terbitkan / perbarui Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          vn=$(grep -m1 '^version' ore-works/oreworks-rs/Cargo.toml | cut -d'"' -f2)
+          vh=$(python3 -c "import json;print(json.load(open('ore-works/builder-ow.json'))['extraMetadata']['version'])")
+          tag="ore-works-v$vn"   # awalan ore-works- supaya tidak bertabrakan dengan tag aplikasi lain di repo gabungan
+          printf 'Ore Works native %s (zip portabel, tanpa instalasi) dan Ore Works HTML/Electron %s (installer).\n\nCommit %s.\n' "$vn" "$vh" "${GITHUB_SHA::7}" > catatan.md
+          ls -la rilis
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release edit "$tag" --notes-file catatan.md
+            gh release upload "$tag" rilis/* --clobber
+          else
+            gh release create "$tag" rilis/* --target "$GITHUB_SHA" --title "Ore Works $vn" --notes-file catatan.md
+          fi

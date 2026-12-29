@@ -1,0 +1,24 @@
+{
+  "name": "oreworks",
+  "productName": "Ore Works",
+  "version": "0.40.4",
+  "description": "Ore Works - pemetaan lapangan, struktur & visual 3D bijih (offline), keluarga GC-Ex",
+  "main": "electron/main.js",
+  "author": "Habil Abdillah",
+  "license": "UNLICENSED",
+  "private": true,
+  "gcex": {
+    "page": "app-ow/index.html",
+    "title": "Ore Works",
+    "icon": "build/ow-icon.ico",
+    "theme": "ow"
+  },
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --config builder-ow.json --win nsis --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "44.10.0",
+    "electron-builder": "26.18.1"
+  }
+}
