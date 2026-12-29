@@ -1,0 +1,18 @@
+{
+  "dari_wireframe": true,
+  "smu": [5.0, 10.0, 5.0],
+  "toleransi": 0.1,
+  "cutoff": [0.0, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0],
+  "domain": {
+    "VN_01": {
+      "vario": { "nugget": 0.43, "struktur": [{ "jenis": "Exponential", "sill": 0.57, "range": [121.0, 70.0, 13.0] }], "dip_dir": 270.0, "dip": 70.0, "pitch": 5.0 },
+      "top_cut": null,
+      "density": 2.5
+    },
+    "VN_02": {
+      "vario": { "nugget": 0.36, "struktur": [{ "jenis": "Exponential", "sill": 0.64, "range": [93.0, 56.0, 11.0] }], "dip_dir": 270.0, "dip": 70.0, "pitch": 5.0 },
+      "top_cut": null,
+      "density": 2.5
+    }
+  }
+}

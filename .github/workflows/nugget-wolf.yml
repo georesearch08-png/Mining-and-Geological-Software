@@ -1,0 +1,113 @@
+name: Nugget Wolf
+
+# exe portabel Windows + satu berkas HTML dari satu mesin hitung (nugget-wolf/).
+# Uji wajib lulus sebelum dikemas. Release `nugget-wolf-v<versi>` diterbitkan / diperbarui pada push ke main.
+on:
+  push:
+    branches: [main]
+    paths: ["nugget-wolf/**", ".github/workflows/nugget-wolf.yml"]
+  pull_request:
+    paths: ["nugget-wolf/**", ".github/workflows/nugget-wolf.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: nugget-wolf-${{ github.ref }}
+
+jobs:
+  exe:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: nugget-wolf
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            nugget-wolf/target
+          key: nw-exe-${{ hashFiles('nugget-wolf/Cargo.lock') }}
+      - name: Uji
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          cargo test --locked --release
+          if ($LASTEXITCODE -ne 0) { throw "uji gagal" }
+      - name: Bangun & kemas zip portabel
+        run: |
+          cargo build --locked --release -p nw-app
+          if ($LASTEXITCODE -ne 0) { throw "cargo build gagal" }
+          $v = (Select-String -Path nw-app/Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          $d = "dist/Nugget-Wolf-$v-Windows"
+          New-Item -ItemType Directory -Force "$d/legal" | Out-Null
+          Copy-Item target/release/NuggetWolf.exe, README.md $d
+          Copy-Item legal/*.txt "$d/legal"
+          Copy-Item contoh $d -Recurse
+          Compress-Archive -Path $d -DestinationPath "$d.zip" -Force
+      - uses: actions/upload-artifact@v6
+        with:
+          name: exe
+          path: nugget-wolf/dist/*.zip
+          retention-days: 30
+
+  html:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: nugget-wolf
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/bin/wasm-bindgen
+            nugget-wolf/target
+          key: nw-html-${{ hashFiles('nugget-wolf/Cargo.lock') }}
+      - name: Bangun HTML
+        run: |
+          rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+          rustup default stable
+          command -v wasm-bindgen || cargo install wasm-bindgen-cli --version 0.2.131 --locked
+          python3 web/bangun.py
+      - name: Uji HTML (angka = acuan native)
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pw" --no-audit --no-fund playwright@1.63.0
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+          NODE_PATH="$RUNNER_TEMP/pw/node_modules" node web/uji.js dist/Nugget-Wolf-*.html
+      - uses: actions/upload-artifact@v6
+        with:
+          name: html
+          path: nugget-wolf/dist/*.html
+          retention-days: 30
+
+  rilis:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [exe, html]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v7
+        with:
+          path: rilis
+          merge-multiple: true
+      - name: Terbitkan / perbarui Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=$(grep -m1 '^version' nugget-wolf/nw-app/Cargo.toml | cut -d'"' -f2)
+          tag="nugget-wolf-v$v"
+          cp nugget-wolf/legal/LISENSI_*.txt rilis/
+          printf 'Nugget Wolf %s: exe Windows portabel (zip) dan satu berkas HTML, tanpa instalasi.\n\nCommit %s.\n' "$v" "${GITHUB_SHA::7}" > catatan.md
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release edit "$tag" --notes-file catatan.md
+            gh release upload "$tag" rilis/* --clobber
+          else
+            gh release create "$tag" rilis/* --target "$GITHUB_SHA" --title "Nugget Wolf $v" --notes-file catatan.md
+          fi

@@ -1,0 +1,291 @@
+//! Alur utama: domain, nearest neighbour, kalibrasi pass, change of support, grade-tonase.
+use crate::data::{Blok, Komposit};
+use crate::dukungan::{self, rata_var};
+use crate::padat::Padat;
+use crate::pohon::Pohon;
+use crate::vario::Variogram;
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ParDomain {
+    pub vario: Variogram,
+    /// top-cut yang dipakai saat kriging; kosong = tanpa top-cut
+    pub top_cut: Option<f64>,
+    /// t/m3, dipakai bila block model tidak punya kolom density
+    pub density: f64,
+}
+impl Default for ParDomain {
+    fn default() -> Self {
+        ParDomain { vario: Variogram::default(), top_cut: None, density: 2.5 }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Par {
+    /// domain dari wireframe, bukan dari kolom tabel
+    pub dari_wireframe: bool,
+    pub smu: [f64; 3],
+    /// toleransi varians terhadap target (0,10 = 10%)
+    pub toleransi: f64,
+    pub cutoff: Vec<f64>,
+    pub domain: BTreeMap<String, ParDomain>,
+}
+impl Default for Par {
+    fn default() -> Self {
+        Par { dari_wireframe: false, smu: [5.0; 3], toleransi: 0.10, cutoff: (0..=20).map(|i| i as f64 / 4.0).collect(), domain: BTreeMap::new() }
+    }
+}
+
+/// Penandaan domain. `None` = di luar semua domain.
+#[derive(Debug, Clone, Default)]
+pub struct Tanda {
+    pub nama: Vec<String>,
+    pub komposit: Vec<Option<u16>>,
+    pub blok: Vec<Option<u16>>,
+    /// di lebih dari satu wireframe: dipakai yang pertama
+    pub rangkap: usize,
+    /// kolom domain berbeda dengan wireframe
+    pub beda: usize,
+}
+
+pub fn tandai(k: &[Komposit], b: &[Blok], w: &[Padat], dari_wireframe: bool) -> Tanda {
+    let mut t = Tanda::default();
+    if dari_wireframe && !w.is_empty() {
+        t.nama = w.iter().map(|w| w.nama.clone()).collect();
+        let mut cari = |p: [f64; 3], kolom: &str| {
+            let mut i = w.iter().enumerate().filter(|x| x.1.memuat(p)).map(|x| x.0 as u16);
+            let a = i.next();
+            t.rangkap += i.next().is_some() as usize;
+            t.beda += (!kolom.is_empty() && a.map(|a| w[a as usize].nama.as_str()) != Some(kolom)) as usize;
+            a
+        };
+        t.komposit = k.iter().map(|k| cari(k.p, &k.domain)).collect();
+        t.blok = b.iter().map(|b| cari(b.p, &b.domain)).collect();
+    } else {
+        // tanpa kolom domain sama sekali: semua data satu domain. Selain itu domain kosong = waste
+        let ada = |mut i: Box<dyn Iterator<Item = &String> + '_>| i.any(|d| !d.is_empty());
+        let (ak, ab) = (ada(Box::new(k.iter().map(|k| &k.domain))), ada(Box::new(b.iter().map(|b| &b.domain))));
+        if !ak && !ab {
+            t.nama = vec!["Semua".into()];
+            t.komposit = vec![Some(0); k.len()];
+            t.blok = vec![Some(0); b.len()];
+        } else {
+            let s: BTreeSet<&String> = b.iter().map(|b| &b.domain).chain(k.iter().map(|k| &k.domain)).filter(|d| !d.is_empty()).collect();
+            t.nama = s.into_iter().cloned().collect();
+            let no = |s: &String| t.nama.binary_search(s).ok().map(|i| i as u16);
+            t.komposit = k.iter().map(|k| no(&k.domain)).collect();
+            t.blok = b.iter().map(|b| no(&b.domain)).collect();
+        }
+    }
+    t
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Putusan {
+    Sesuai,
+    TerlaluHalus,
+    TerlaluBeragam,
+    DataKurang,
+}
+impl Putusan {
+    pub fn teks(self) -> &'static str {
+        match self {
+            Putusan::Sesuai => "Sesuai",
+            Putusan::TerlaluHalus => "Terlalu halus",
+            Putusan::TerlaluBeragam => "Terlalu beragam",
+            Putusan::DataKurang => "Data kurang",
+        }
+    }
+    pub fn saran(self) -> &'static str {
+        match self {
+            Putusan::Sesuai => "Varians kriging sudah dekat dengan target.",
+            Putusan::TerlaluHalus => "Kurangi jumlah maksimum komposit pada pass ini, lalu kriging ulang.",
+            Putusan::TerlaluBeragam => "Tambah jumlah maksimum komposit pada pass ini, lalu kriging ulang.",
+            Putusan::DataKurang => "Blok atau komposit terlalu sedikit untuk dinilai.",
+        }
+    }
+}
+/// Batas minimum supaya varians layak dinilai.
+pub const MIN_BLOK: usize = 30;
+pub const MIN_KOMPOSIT: usize = 10;
+
+/// Satu baris tabel kalibrasi: satu pass, atau seluruh domain (`pas` = None).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Kalibrasi {
+    pub pas: Option<String>,
+    pub blok: usize,
+    /// komposit berbeda yang menjadi nearest neighbour
+    pub komposit: usize,
+    pub rata_est: f64,
+    pub rata_nn: f64,
+    pub var_est: f64,
+    pub var_nn: f64,
+    /// varians kriging / varians nearest neighbour
+    pub nisbah: f64,
+    pub putusan: Putusan,
+}
+impl Kalibrasi {
+    /// Selisih rata-rata kriging terhadap nearest neighbour (0,05 = 5%).
+    pub fn bias(&self) -> f64 {
+        self.rata_est / self.rata_nn - 1.0
+    }
+}
+
+/// Di atas satu cut-off.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Titik {
+    pub ton: f64,
+    /// gram
+    pub metal: f64,
+}
+impl Titik {
+    pub fn kadar(&self) -> f64 {
+        if self.ton > 0.0 { self.metal / self.ton } else { f64::NAN }
+    }
+}
+/// Tiga kurva pada daftar cut-off yang sama.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Kurva {
+    pub kriging: Vec<Titik>,
+    /// teori pada ukuran SMU
+    pub smu: Vec<Titik>,
+    /// nearest neighbour (ukuran komposit)
+    pub nn: Vec<Titik>,
+}
+
+#[derive(Debug, Clone)]
+pub struct HasilDomain {
+    pub nama: String,
+    pub f: f64,
+    /// koefisien change of support DGM
+    pub r: f64,
+    pub volume_blok: f64,
+    pub kal: Vec<Kalibrasi>,
+    pub kurva: Kurva,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct Hasil {
+    pub cutoff: Vec<f64>,
+    pub domain: Vec<HasilDomain>,
+    pub total: Kurva,
+    /// kadar nearest neighbour per blok
+    pub nn: Vec<f32>,
+    /// domain yang dilewati dan alasannya
+    pub lewat: Vec<(String, String)>,
+}
+
+/// Komposit terdekat tiap blok di domain yang sama (hard boundary), jarak mengikuti anisotropi variogram.
+fn terdekat(v: &Variogram, k: &[[f64; 3]], b: impl Iterator<Item = [f64; 3]>) -> Vec<usize> {
+    let s = v.sumbu();
+    let a = v.struktur.iter().rev().find(|s| s.sill > 0.0).map_or([1.0; 3], |s| s.range);
+    let u = |p: [f64; 3]| [0, 1, 2].map(|i| (s[i][0] * p[0] + s[i][1] * p[1] + s[i][2] * p[2]) / a[i]);
+    let t = Pohon::baru(k.iter().map(|p| u(*p)));
+    b.map(|p| t.terdekat(u(p)).expect("ada komposit")).collect()
+}
+
+pub fn hitung(k: &[Komposit], b: &[Blok], t: &Tanda, par: &Par) -> Result<Hasil, String> {
+    if par.smu.iter().any(|x| !x.is_finite() || *x <= 0.0) {
+        return Err("ukuran SMU harus lebih dari 0".into());
+    }
+    let mut cutoff: Vec<f64> = par.cutoff.iter().copied().filter(|c| c.is_finite() && *c >= 0.0).collect();
+    cutoff.sort_by(f64::total_cmp);
+    cutoff.dedup();
+    if cutoff.is_empty() {
+        return Err("daftar cut-off kosong".into());
+    }
+    let mut h = Hasil { nn: vec![f32::NAN; b.len()], total: Kurva { kriging: vec![Titik::default(); cutoff.len()], smu: vec![Titik::default(); cutoff.len()], nn: vec![Titik::default(); cutoff.len()] }, cutoff, ..Default::default() };
+    for (d, nama) in t.nama.iter().enumerate() {
+        let ib: Vec<usize> = (0..b.len()).filter(|&i| t.blok[i] == Some(d as u16) && b[i].kadar.is_some()).collect();
+        let ik: Vec<usize> = (0..k.len()).filter(|&i| t.komposit[i] == Some(d as u16)).collect();
+        let bawaan = ParDomain::default();
+        let p = par.domain.get(nama).unwrap_or(&bawaan);
+        let alasan = if ib.is_empty() {
+            Some("tidak ada blok berkadar".to_string())
+        } else if ik.is_empty() {
+            Some("tidak ada komposit".to_string())
+        } else {
+            p.vario.periksa().err()
+        };
+        if let Some(a) = alasan {
+            h.lewat.push((nama.clone(), a));
+            continue;
+        }
+        let kadar: Vec<f64> = ik.iter().map(|&i| p.top_cut.map_or(k[i].kadar, |c| k[i].kadar.min(c))).collect();
+        let pk: Vec<[f64; 3]> = ik.iter().map(|&i| k[i].p).collect();
+        let dekat = terdekat(&p.vario, &pk, ib.iter().map(|&i| b[i].p));
+        let vol = |i: usize| b[i].uk[0] * b[i].uk[1] * b[i].uk[2];
+        let est = |i: usize| b[i].kadar.unwrap_or(0.0);
+        for (&i, &j) in ib.iter().zip(&dekat) {
+            h.nn[i] = kadar[j] as f32;
+        }
+        let f = p.vario.faktor_f(par.smu);
+
+        let baris = |pas: Option<String>, pilih: &[usize]| {
+            let (rata_est, var_est) = rata_var(pilih.iter().map(|&n| (est(ib[n]), vol(ib[n]))));
+            let (rata_nn, var_nn) = rata_var(pilih.iter().map(|&n| (kadar[dekat[n]], vol(ib[n]))));
+            let komposit = pilih.iter().map(|&n| dekat[n]).collect::<HashSet<_>>().len();
+            let nisbah = var_est / var_nn;
+            let putusan = if pilih.len() < MIN_BLOK || komposit < MIN_KOMPOSIT || !nisbah.is_finite() || f <= 0.0 {
+                Putusan::DataKurang
+            } else if nisbah < f * (1.0 - par.toleransi) {
+                Putusan::TerlaluHalus
+            } else if nisbah > f * (1.0 + par.toleransi) {
+                Putusan::TerlaluBeragam
+            } else {
+                Putusan::Sesuai
+            };
+            Kalibrasi { pas, blok: pilih.len(), komposit, rata_est, rata_nn, var_est, var_nn, nisbah, putusan }
+        };
+        let mut pas: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
+        for (n, &i) in ib.iter().enumerate() {
+            pas.entry(&b[i].pas).or_default().push(n);
+        }
+        let mut kal = vec![baris(None, &(0..ib.len()).collect::<Vec<_>>())];
+        if pas.len() > 1 || !pas.contains_key("") {
+            kal.extend(pas.iter().map(|(p, n)| baris(Some(if p.is_empty() { "-".into() } else { p.to_string() }), n)));
+        }
+
+        // histogram komposit yang sudah di-decluster: bobot = volume blok yang diwakili tiap komposit
+        let mut bobot = vec![0.0; ik.len()];
+        for (&i, &j) in ib.iter().zip(&dekat) {
+            bobot[j] += vol(i);
+        }
+        let hist: Vec<(f64, f64)> = kadar.iter().copied().zip(bobot).collect();
+        let teori = match dukungan::dgm(&hist, f) {
+            Ok(x) => x,
+            Err(a) => {
+                h.lewat.push((nama.clone(), a));
+                continue;
+            }
+        };
+        let ton = |i: usize| vol(i) * b[i].density.unwrap_or(p.density);
+        let ton_total: f64 = ib.iter().map(|&i| ton(i)).sum();
+        let di_atas = |zc: f64, z: &dyn Fn(usize) -> f64| {
+            let mut o = Titik::default();
+            for n in (0..ib.len()).filter(|&n| z(n) >= zc) {
+                o.ton += ton(ib[n]);
+                o.metal += ton(ib[n]) * z(n);
+            }
+            o
+        };
+        let kurva = Kurva {
+            kriging: h.cutoff.iter().map(|&c| di_atas(c, &|n| est(ib[n]))).collect(),
+            nn: h.cutoff.iter().map(|&c| di_atas(c, &|n| kadar[dekat[n]])).collect(),
+            smu: h.cutoff.iter().map(|&c| teori.di_atas(c)).map(|(t, q)| Titik { ton: t * ton_total, metal: q * ton_total }).collect(),
+        };
+        for (a, b) in [(&mut h.total.kriging, &kurva.kriging), (&mut h.total.smu, &kurva.smu), (&mut h.total.nn, &kurva.nn)] {
+            for (a, b) in a.iter_mut().zip(b) {
+                a.ton += b.ton;
+                a.metal += b.metal;
+            }
+        }
+        h.domain.push(HasilDomain { nama: nama.clone(), f, r: teori.r, volume_blok: ib.iter().map(|&i| vol(i)).sum(), kal, kurva });
+    }
+    if h.domain.is_empty() {
+        let s: Vec<String> = h.lewat.iter().map(|(n, a)| format!("{n}: {a}")).collect();
+        return Err(format!("Belum ada domain yang bisa dihitung. {}", s.join("; ")));
+    }
+    Ok(h)
+}

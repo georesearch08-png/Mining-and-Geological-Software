@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Nugget Wolf @VERSI@</title>
+<link rel="icon" type="image/png" href="data:image/png;base64,@IKON@">
+<style>
+html, body { margin: 0; height: 100%; background: #1B1C1F; color: #E2E2E2; overflow: hidden; font: 15px/1.5 system-ui, sans-serif; overscroll-behavior: none; }
+#kanvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; outline: none; }
+#muat { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 24px; text-align: center; background: #1B1C1F; }
+#muat img { width: 88px; }
+#pesan { color: #A4A8AD; max-width: 34em; white-space: pre-line; }
+</style>
+</head>
+<body>
+<canvas id="kanvas"></canvas>
+<div id="muat"><img alt="" src="data:image/png;base64,@IKON@"><b>Nugget Wolf @VERSI@</b><div id="pesan">Menyiapkan…</div></div>
+<script>@JS@</script>
+<script>
+(function () {
+  var pesan = document.getElementById("pesan");
+  function gagal(e) {
+    console.error(e);
+    pesan.textContent = "Nugget Wolf tidak bisa dibuka di browser ini.\nPerbarui browser, atau pakai versi exe Windows.\n\n" + (e && e.message || e);
+  }
+  // dipanggil dari Rust sesudah tampilan siap; e = galat atau null
+  window.nwSiap = function (e) { if (e) gagal(e); else document.getElementById("muat").remove(); };
+  window.addEventListener("unhandledrejection", function (e) { if (document.getElementById("muat")) gagal(e.reason); });
+  (async function () {
+    var b = Uint8Array.from(atob("@WASM@"), function (c) { return c.charCodeAt(0); });
+    var wasm = await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+    await wasm_bindgen({ module_or_path: wasm });
+  })().catch(gagal);
+})();
+</script>
+</body>
+</html>
