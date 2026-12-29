@@ -14,7 +14,7 @@ Tugas pertama: <tulis tugas Anda di sini>
 ```
 
 ## Keadaan
-- Versi **0.28.2** (`oreworks-rs/Cargo.toml`, baris 1 `README.md`). **Ikut Release GC-Ex** sebagai
+- Versi **0.28.3** (`oreworks-rs/Cargo.toml`, baris 1 `README.md`). **Ikut Release GC-Ex** sebagai
   `Ore-Works-Native-Portabel-<versi>.zip`: langkah CI *Ore Works native* di `build-windows.yml` menjalankan
   `tools/uji/uji_regresi_ow_native.py`, membangun exe, lalu `alat/kemas.py` mengemas exe + README + BACA_SAYA + Legal
   (daftar lisensi crate); `tools/rilis/kemas_rilis.py` bagian 5c memasukkannya ke Release. Runtime C statis
