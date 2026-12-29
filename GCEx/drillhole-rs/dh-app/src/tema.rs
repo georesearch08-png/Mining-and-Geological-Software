@@ -107,7 +107,7 @@ pub fn sakelar(t: &str, on: bool) -> egui::Button<'static> {
 /// Angka gaya Indonesia: titik ribuan, koma desimal.
 pub fn angka(v: f64, desimal: usize) -> String {
     let s = format!("{:.*}", desimal, v.abs());
-    let (b, d) = s.split_once('.').map_or((s.as_str(), ""), |p| p);
+    let (b, d) = s.split_once('.').unwrap_or((s.as_str(), ""));
     let mut o = String::new();
     for (i, c) in b.chars().enumerate() {
         if i > 0 && (b.len() - i) % 3 == 0 {

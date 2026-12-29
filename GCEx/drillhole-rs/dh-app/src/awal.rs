@@ -63,7 +63,7 @@ impl Awal {
         self.latar("Membaca data latihan…", ctx, move || Pesan::Bor(Box::new(baca_latihan()), jalur));
     }
     /// `peran` kosong = dikenali dari kolomnya.
-    fn baca(&mut self, berkas: Vec<PathBuf>, peran: Option<usize>, ctx: &egui::Context) {
+    pub fn baca(&mut self, berkas: Vec<PathBuf>, peran: Option<usize>, ctx: &egui::Context) {
         self.galat.clear();
         self.latar("Membaca berkas…", ctx, move || {
             Pesan::Tabel(berkas.into_iter().map(|p| {
@@ -84,6 +84,10 @@ impl Awal {
 }
 
 impl App {
+    #[cfg(test)]
+    pub fn awal_sibuk(&self) -> bool {
+        self.awal.tunggu.is_some()
+    }
     pub fn awal_detak(&mut self, ctx: &egui::Context) {
         let Some((_, rx)) = &self.awal.tunggu else { return };
         let p = match rx.try_recv() {
@@ -134,9 +138,11 @@ impl App {
             ui.add_space(8.0);
         };
         egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
-            let sisi = ((ui.available_width() - 1040.0) / 2.0).max(16.0);
-            egui::Frame::new().inner_margin(egui::Margin::symmetric(sisi as i8, 28)).show(ui, |ui| {
-                ui.set_width(ui.available_width().min(1040.0));
+            ui.add_space(28.0);
+            let lebar = (ui.available_width() - 32.0).min(1040.0);
+            ui.vertical_centered(|ui| {
+                ui.set_max_width(lebar);
+                ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
                 kartu(ui, &mut |ui| {
                     ui.label(tema::tebal("Dari mana proyek ini dimulai?").size(16.0));
                     ui.label(tema::redup("Pilih satu jalan masuk. Project Tree menyesuaikan."));
@@ -220,6 +226,7 @@ impl App {
                             }
                         });
                     });
+                });
                 });
             });
         });

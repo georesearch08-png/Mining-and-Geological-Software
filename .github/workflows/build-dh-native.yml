@@ -1,0 +1,53 @@
+name: Uji GC-Ex Drill Hole native (Rust)
+
+# Dibangun bertahap (GCEx/drillhole-rs/MIGRASI.md): diuji dan dibangun di Windows, BELUM menerbitkan Release.
+on:
+  push:
+    branches: [main]
+    paths: &jalur ['GCEx/drillhole-rs/**', '.github/workflows/build-dh-native.yml']
+  pull_request:
+    paths: *jalur
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-dh-native-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  native:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: GCEx/drillhole-rs
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            GCEx/drillhole-rs/target
+          key: dhrs-${{ runner.os }}-${{ hashFiles('GCEx/drillhole-rs/Cargo.lock') }}
+          restore-keys: dhrs-${{ runner.os }}-
+      - name: Uji dan bangun
+        run: |
+          rustup toolchain install stable --profile minimal; rustup default stable
+          cargo test --release --locked
+          if ($LASTEXITCODE -ne 0) { throw "uji Drill Hole native GAGAL" }
+          cargo build -p dh-app --release --locked
+          if ($LASTEXITCODE -ne 0) { throw "cargo build gagal" }
+      - name: Exe terbuka dan jendelanya muncul
+        run: |
+          $p = Start-Process -FilePath (Resolve-Path target/release/GCEx-DrillHole.exe) -PassThru; $judul = ""
+          for ($i = 0; $i -lt 60 -and -not $judul; $i++) { Start-Sleep 1; $p.Refresh(); if ($p.HasExited) { throw "exe berhenti sendiri, kode $($p.ExitCode)" }; $judul = $p.MainWindowTitle }
+          Start-Sleep 5; $p.Refresh(); if ($p.HasExited) { throw "exe berhenti sendiri, kode $($p.ExitCode)" }
+          Write-Host "Judul jendela: $judul"; $p.Kill()
+          if ($judul -notlike "GC-Ex Drill Hole native*") { throw "jendela tidak muncul atau judulnya lain" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GCEx-DrillHole-native-tahap
+          path: GCEx/drillhole-rs/target/release/GCEx-DrillHole.exe

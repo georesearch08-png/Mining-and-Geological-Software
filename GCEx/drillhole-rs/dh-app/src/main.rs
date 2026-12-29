@@ -15,7 +15,7 @@ mod uji_ui;
 use dh_core::bor::Bor;
 use dh_core::periksa::Temuan;
 use dh_core::sayatan::Bidang;
-use dh_core::statistik::{Kelas, Statistik};
+use dh_core::statistik::Kelas;
 use eframe::egui::{self, Color32, RichText, Stroke};
 use std::sync::Arc;
 
@@ -89,11 +89,14 @@ pub struct App {
     /// (dari pengguna, teks)
     pub log: Vec<(bool, String)>,
     pub tentang: bool,
+    /// area gambar frame terakhir
+    pub layar: egui::Rect,
+    pub tinggi_bilah: f32,
 }
 
 impl Default for App {
     fn default() -> Self {
-        App { awal: Default::default(), kerja: None, kotak: Kotak { legenda: true, kompas: true, skala: true, bilah: true }, log_tampil: true, log_buka: false, panel_data: false, log: vec![], tentang: false }
+        App { awal: Default::default(), kerja: None, kotak: Kotak { legenda: true, kompas: true, skala: true, bilah: true }, log_tampil: true, log_buka: false, panel_data: false, log: vec![], tentang: false, layar: egui::Rect::NOTHING, tinggi_bilah: 42.0 }
     }
 }
 
@@ -126,7 +129,7 @@ impl App {
             kelas,
             tampil_bor: true,
             tab: Tab::TigaD,
-            bidang: Bidang { dip: 90.0, dip_az: 0.0, pusat: c },
+            bidang: Bidang { dip: 90.0, dip_az: 180.0, pusat: c },
             pos: 0.0,
             elevasi: c[2].round(),
             tebal: 10.0,
@@ -178,19 +181,15 @@ impl App {
             ui.separator();
             if let Some(k) = &self.kerja {
                 ui.label(tema::tebal(&k.bor.nama));
-                ui.add(egui::Label::new(RichText::new(k.jalur.nama()).size(12.0))).on_hover_text("Jalan masuk proyek ini");
+                let chip = egui::Button::new(RichText::new(k.jalur.nama()).size(12.0)).fill(Color32::TRANSPARENT).stroke(Stroke::new(1.0, tema::GARIS)).corner_radius(12).sense(egui::Sense::hover());
+                ui.add(chip).on_hover_text("Jalan masuk proyek ini");
                 ui.separator();
             }
-            for m in [Self::menu_berkas as fn(&mut Self, &mut egui::Ui), Self::menu_tampilan] {
-                let t = if m as usize == Self::menu_berkas as fn(&mut Self, &mut egui::Ui) as usize { "Berkas ▾" } else { "Tampilan ▾" };
-                if t.starts_with('T') && self.kerja.is_none() {
-                    continue;
-                }
-                ui.scope(|ui| {
-                    let w = &mut ui.visuals_mut().widgets.inactive;
-                    (w.weak_bg_fill, w.bg_stroke) = (Color32::TRANSPARENT, Stroke::NONE);
-                    ui.menu_button(t, |ui| m(self, ui));
-                });
+            let w = &mut ui.visuals_mut().widgets.inactive;
+            (w.weak_bg_fill, w.bg_stroke) = (Color32::TRANSPARENT, Stroke::NONE);
+            ui.menu_button("Berkas ▾", |ui| self.menu_berkas(ui));
+            if self.kerja.is_some() {
+                ui.menu_button("Tampilan ▾", |ui| self.menu_tampilan(ui));
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| ui.label(tema::redup("Grade Control Excellence")));
         });
@@ -233,6 +232,9 @@ impl App {
             let Some(k) = &mut self.kerja else { return };
             if ui.add(tema::sakelar("Slicer", k.potong)).on_hover_text("3D hanya menampilkan data di dalam slab sayatan").clicked() {
                 k.potong = !k.potong;
+                if k.potong && k.tab != Tab::Split {
+                    k.tab = Tab::TigaD;
+                }
                 let t = if k.potong { "Slicer menyala: 3D dipotong slab" } else { "Slicer mati: semua data tampil" };
                 self.catat(true, t);
             }
@@ -277,43 +279,37 @@ impl App {
     }
 
     fn ui_log(&mut self, ui: &mut egui::Ui) {
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
-            ui.spacing_mut().interact_size.y = 20.0;
-            ui.add_space(-4.0);
-            ui.vertical(|ui| {
-                ui.add_space(4.0);
-                if ui.add(egui::Button::new("−").small().fill(Color32::TRANSPARENT).stroke(Stroke::NONE)).on_hover_text("Kecilkan log sesi").clicked() {
-                    self.log_tampil = false;
+        ui.spacing_mut().interact_size.y = 20.0;
+        let baris = |ui: &mut egui::Ui, (p, t): &(bool, String)| {
+            let (n, l, w) = if *p { ("GEOLOG", tema::PILIH, tema::AKSEN_TX) } else { ("GC-EX", tema::KUNING_LATAR, Color32::from_rgb(0xFF, 0xD9, 0xA0)) };
+            egui::Frame::new().fill(l).corner_radius(3).inner_margin(egui::Margin::symmetric(5, 1)).show(ui, |ui| ui.label(tema::tebal(n).size(10.0).color(w)));
+            ui.add(egui::Label::new(tema::mono(t)).truncate());
+        };
+        ui.add_space(3.0);
+        ui.horizontal(|ui| {
+            let t = tema::tebal(if self.log_buka { "Log sesi ▾" } else { "Log sesi ▸" }).size(12.0).color(tema::KUNING);
+            if ui.add(egui::Label::new(t).sense(egui::Sense::click())).on_hover_text("Buka atau lipat seluruh log sesi").clicked() {
+                self.log_buka = !self.log_buka;
+            }
+            let sisa = ui.available_width() - 30.0;
+            ui.allocate_ui_with_layout(egui::vec2(sisa, 20.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                ui.set_width(sisa);
+                if let Some(l) = self.log.last().filter(|_| !self.log_buka) {
+                    baris(ui, l);
                 }
             });
-            ui.with_layout(egui::Layout::left_to_right(egui::Align::Min), |ui| {
-                let baris = |ui: &mut egui::Ui, (p, t): &(bool, String)| {
-                    let (n, l, w) = if *p { ("GEOLOG", tema::PILIH, tema::AKSEN_TX) } else { ("GC-EX", tema::KUNING_LATAR, Color32::from_rgb(0xFF, 0xD9, 0xA0)) };
-                    egui::Frame::new().fill(l).corner_radius(3).inner_margin(egui::Margin::symmetric(5, 1)).show(ui, |ui| ui.label(tema::tebal(n).size(10.0).color(w)));
-                    ui.add(egui::Label::new(tema::mono(t)).truncate());
-                };
-                ui.vertical(|ui| {
-                    ui.add_space(5.0);
-                    let t = tema::tebal(if self.log_buka { "Log sesi ▾" } else { "Log sesi ▸" }).size(12.0).color(tema::KUNING);
-                    if ui.add(egui::Label::new(t).sense(egui::Sense::click())).on_hover_text("Buka atau lipat seluruh log sesi").clicked() {
-                        self.log_buka = !self.log_buka;
-                    }
-                });
-                if self.log_buka {
-                    egui::ScrollArea::vertical().auto_shrink(false).stick_to_bottom(true).show(ui, |ui| {
-                        ui.add_space(4.0);
-                        for l in &self.log {
-                            ui.horizontal(|ui| baris(ui, l));
-                        }
-                    });
-                } else if let Some(l) = self.log.last() {
-                    ui.vertical(|ui| {
-                        ui.add_space(3.0);
-                        ui.horizontal(|ui| baris(ui, l));
-                    });
-                }
-            });
+            if ui.add(egui::Button::new("−").small().fill(Color32::TRANSPARENT).stroke(Stroke::NONE)).on_hover_text("Kecilkan log sesi").clicked() {
+                self.log_tampil = false;
+            }
         });
+        if self.log_buka {
+            egui::ScrollArea::vertical().auto_shrink(false).stick_to_bottom(true).show(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = 3.0;
+                for l in &self.log {
+                    ui.horizontal(|ui| baris(ui, l));
+                }
+            });
+        }
     }
 
     fn bilah_status(&mut self, ui: &mut egui::Ui) {
@@ -331,9 +327,6 @@ impl App {
 }
 
 impl Kerja {
-    pub fn statistik(&mut self) -> Arc<Statistik> {
-        self.g.statistik(&self.bor, self.unsur, &self.kelas)
-    }
     pub fn ket_sayatan(&self) -> String {
         if self.tab == Tab::Denah || (self.tab != Tab::Penampang && self.bidang.datar()) {
             return format!("Bidang mendatar RL {} m, tebal {} m", tema::angka(self.elevasi, 1), tema::angka(self.tebal, 1));

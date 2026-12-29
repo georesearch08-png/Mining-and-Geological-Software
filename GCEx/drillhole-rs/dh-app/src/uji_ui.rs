@@ -1,0 +1,187 @@
+//! Uji jendela tanpa layar: dilukis lewat `egui::Context::run_ui`, diklik lewat teks yang tampil.
+use crate::{App, Jalur, Tab, awal, tema};
+use eframe::egui::{self, Event, PointerButton, Pos2, Shape};
+use std::time::{Duration, Instant};
+
+struct Meja {
+    a: App,
+    ctx: egui::Context,
+    ukuran: egui::Vec2,
+    waktu: f64,
+}
+impl Meja {
+    fn baru() -> Meja {
+        let ctx = egui::Context::default();
+        tema::pasang(&ctx);
+        Meja { a: App::default(), ctx, ukuran: egui::vec2(1480.0, 900.0), waktu: 0.0 }
+    }
+    fn latihan() -> Meja {
+        let mut m = Meja::baru();
+        m.a.buka(awal::baca_latihan().unwrap(), Jalur::Nol);
+        m.lukis(vec![]);
+        m
+    }
+    /// Satu frame; hasilnya teks yang tampil beserta letaknya.
+    fn lukis(&mut self, events: Vec<Event>) -> Vec<(String, Pos2)> {
+        self.waktu += 0.1;
+        let raw = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, self.ukuran)), time: Some(self.waktu), events, ..Default::default() };
+        let a = &mut self.a;
+        let mut o = self.ctx.run_ui(raw, |ui| a.lukis(ui));
+        o.textures_delta.clear();
+        fn kumpul(s: &Shape, h: &mut Vec<(String, Pos2)>) {
+            match s {
+                Shape::Text(t) => h.push((t.galley.text().to_string(), t.pos + t.galley.rect.center().to_vec2())),
+                Shape::Vec(v) => v.iter().for_each(|s| kumpul(s, h)),
+                _ => {}
+            }
+        }
+        let mut h = vec![];
+        o.shapes.iter().for_each(|s| kumpul(&s.shape, &mut h));
+        h
+    }
+    fn ada(&mut self, t: &str) -> bool {
+        self.lukis(vec![]);
+        self.lukis(vec![]).iter().any(|x| x.0 == t)
+    }
+    fn klik_di(&mut self, p: Pos2) {
+        let b = |pressed| Event::PointerButton { pos: p, button: PointerButton::Primary, pressed, modifiers: Default::default() };
+        self.lukis(vec![Event::PointerMoved(p)]);
+        self.lukis(vec![b(true)]);
+        self.lukis(vec![b(false)]);
+        self.waktu += 1.0; // bukan klik ganda
+        self.lukis(vec![Event::PointerGone]);
+    }
+    fn klik(&mut self, t: &str) {
+        self.lukis(vec![]);
+        let h = self.lukis(vec![]);
+        let p = h.iter().rev().find(|x| x.0 == t).unwrap_or_else(|| panic!("\"{t}\" tidak tampil; yang ada: {:?}", h.iter().map(|x| &x.0).collect::<Vec<_>>())).1;
+        self.klik_di(p);
+    }
+    fn tunggu_baca(&mut self) {
+        let t = Instant::now();
+        while self.a.awal_sibuk() {
+            assert!(t.elapsed() < Duration::from_secs(60), "pembacaan tidak selesai");
+            std::thread::sleep(Duration::from_millis(20));
+            self.lukis(vec![]);
+        }
+    }
+}
+
+#[test]
+fn semua_tab_terlukis_di_layar_kecil_dan_besar() {
+    let mut m = Meja::latihan();
+    // jendela terkecil yang diizinkan 1000 × 600: semua tab dan panel masih bisa diklik
+    for u in [[1000.0, 600.0], [1480.0, 900.0], [2560.0, 1400.0]] {
+        m.ukuran = u.into();
+        for t in ["Split", "Level plan", "Penampang", "3D", "Log"] {
+            m.klik(t);
+            for d in ["Data", "Properti"] {
+                m.klik(d);
+            }
+        }
+    }
+}
+
+#[test]
+fn dua_jalan_masuk_dan_data_latihan() {
+    for (judul, j) in [("Mulai dari nol", Jalur::Nol), ("Lanjutkan dari Surpac / Leapfrog", Jalur::Lanjut)] {
+        let mut m = Meja::baru();
+        assert!(m.ada("Dari mana proyek ini dimulai?"));
+        m.klik(judul);
+        m.klik("Buka data latihan");
+        m.tunggu_baca();
+        let k = m.a.kerja.as_ref().expect("proyek terbuka");
+        assert_eq!((k.jalur, k.bor.lubang.len(), k.tab), (j, 610, Tab::TigaD));
+        assert!(m.ada(j.nama()));
+        assert_eq!(m.ada("Import Wireframe Geologi"), j == Jalur::Lanjut);
+    }
+}
+
+/// Berkas dijatuhkan sekaligus: tiap berkas masuk ke tempatnya, lalu Tampilkan membuka proyek.
+#[test]
+fn berkas_dikenali_dan_ditampilkan() {
+    let d = std::env::temp_dir().join(format!("dhui_{}", std::process::id()));
+    std::fs::create_dir_all(&d).unwrap();
+    let tulis = |n: &str, s: &str| {
+        std::fs::write(d.join(n), s).unwrap();
+        d.join(n)
+    };
+    let f = vec![
+        tulis("a.csv", "Hole_ID,From,To,Au\nX1,0,1,0.2\nX1,1,2,3.5\n"),
+        tulis("b.csv", "Hole_ID,East,North,RL,Depth\nX1,1000,2000,50,10\nX2,1010,2000,50,10\n"),
+        tulis("c.xlsx", "PK"),
+    ];
+    let mut m = Meja::baru();
+    m.a.awal.baca(f, None, &m.ctx.clone());
+    m.tunggu_baca();
+    assert_eq!(m.a.awal.masukan.tabel.each_ref().map(Option::is_some), [true, false, true, false]);
+    assert!(m.a.awal.galat.len() == 1 && m.a.awal.galat[0].contains("CSV"), "{:?}", m.a.awal.galat);
+    m.klik("Tampilkan");
+    m.tunggu_baca();
+    let k = m.a.kerja.as_ref().expect("proyek terbuka");
+    assert_eq!((k.bor.lubang.len(), k.bor.n_assay()), (2, 2));
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+/// Permintaan pemilik: yang menutupi gambar bisa dikecilkan, lalu dikembalikan.
+#[test]
+fn kotak_di_atas_gambar_bisa_dikecilkan() {
+    let mut m = Meja::latihan();
+    m.klik("Level plan");
+    for (n, isi) in [("Legenda", "Data bor, Au"), ("Kompas", "U")] {
+        assert!(m.ada(isi), "{n} tampil");
+        m.lukis(vec![]);
+        let h = m.lukis(vec![]);
+        let y = h.iter().rfind(|x| x.0 == n).unwrap().1;
+        let p = h.iter().filter(|x| x.0 == "−" && (x.1.y - y.y).abs() < 6.0).min_by(|a, b| (a.1.x - y.x).abs().total_cmp(&(b.1.x - y.x).abs())).unwrap_or_else(|| panic!("tombol − {n} tidak ada di dekat {y:?}: {h:?}")).1;
+        m.klik_di(p);
+        assert!(!m.ada(isi), "{n} mengecil");
+        m.klik(&format!("{n} +"));
+        assert!(m.ada(isi), "{n} kembali");
+    }
+    assert!(m.a.log_tampil);
+    let h = m.lukis(vec![]);
+    let y = h.iter().find(|x| x.0 == "Log sesi ▸").unwrap().1.y;
+    let p = h.iter().find(|x| x.0 == "−" && (x.1.y - y).abs() < 10.0).unwrap().1;
+    m.klik_di(p);
+    assert!(!m.a.log_tampil);
+    m.klik("Log sesi +");
+    assert!(m.a.log_tampil);
+}
+
+#[test]
+fn klik_lubang_di_denah_memilihnya() {
+    let mut m = Meja::latihan();
+    m.klik("Level plan");
+    let k = m.a.kerja.as_ref().unwrap();
+    // lubang yang memotong elevasi sayatan dan berada di dalam layar
+    let (s, l) = (k.slab(), m.a.layar);
+    let (i, p) = k.bor.lubang.iter().enumerate().find_map(|(i, h)| h.garis().windows(2).find_map(|g| s.potong(g[0], g[1])).map(|q| (i, k.g.p2[0].ke_layar([(q[0][0] + q[1][0]) / 2.0, (q[0][1] + q[1][1]) / 2.0], l, 1.0)))).unwrap();
+    m.klik_di(p);
+    let k = m.a.kerja.as_ref().unwrap();
+    let di = k.lubang.expect("ada yang terpilih");
+    let jarak = |a: usize| (0..2).map(|j| (k.bor.lubang[a].collar[j] - k.bor.lubang[i].collar[j]).powi(2)).sum::<f64>().sqrt();
+    assert!(di == i || jarak(di) < 60.0, "terpilih {di}, dituju {i}");
+    let id = k.bor.lubang[di].id.clone();
+    assert!(m.ada("Buka di tab Log"));
+    m.klik("Buka di tab Log");
+    assert!(m.ada(&id));
+}
+
+/// Jumlah interval berwarna di gambar sama dengan jumlah di legenda.
+#[test]
+fn gambar_cocok_dengan_statistik() {
+    let mut m = Meja::latihan();
+    let k = m.a.kerja.as_mut().unwrap();
+    for (tab, slab) in [(Tab::TigaD, false), (Tab::Denah, true), (Tab::Penampang, true)] {
+        k.tab = tab;
+        k.lubang = None;
+        let s = k.slab();
+        let st = k.statistik(slab);
+        let ruas = crate::pandang::susun_ruas(&k.bor, k.unsur, &k.kelas, slab.then_some(&s), None);
+        for (i, j) in st.as_ref().as_ref().unwrap().kelas.iter().enumerate() {
+            let c = dh_core::statistik::WARNA[i];
+            assert_eq!(ruas.iter().filter(|r| r.warna[..3] == c).count(), j.n, "{tab:?} kelas {i}");
+        }
+    }
+}
