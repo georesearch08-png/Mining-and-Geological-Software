@@ -6,7 +6,7 @@ AKAR = pathlib.Path(__file__).resolve().parent.parent
 
 
 def main():
-    subprocess.run(["cargo", "build", "--locked", "--profile", "web", "--target", "wasm32-unknown-unknown", "-p", "nw-app"], cwd=AKAR, check=True)
+    subprocess.run(["cargo", "build", "--locked", "--profile", "web", "--target", "wasm32-unknown-unknown", "-p", "nw-app", "--target-dir", "target"], cwd=AKAR, check=True)
     keluar = AKAR / "target" / "web-bindgen"
     subprocess.run(["wasm-bindgen", "--target", "no-modules", "--no-typescript", "--out-dir", keluar, AKAR / "target/wasm32-unknown-unknown/web/NuggetWolf.wasm"], check=True)
     versi = re.search(r'^version = "(.+)"', (AKAR / "nw-app/Cargo.toml").read_text(encoding="utf-8"), re.M)[1]
