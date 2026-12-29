@@ -702,29 +702,31 @@ impl App {
         });
         ui.add_space(12.0);
         // tabel boleh digulir ke samping, tetapi saran harus terbaca utuh
-        ui.set_max_width(terlihat);
-        ui.label(tebal("Yang perlu dilihat"));
-        let mut ada = false;
-        for d in &h.domain {
-            for k in d.kal.iter().filter(|k| k.pas.is_some() || d.kal.len() == 1) {
-                let n = format!("{}{}", d.nama, k.pas.as_ref().map_or(String::new(), |p| format!(" pass {p}")));
-                if k.putusan != Putusan::Sesuai {
-                    ada = true;
-                    ui.label(format!("• {n}: {}. {}", k.putusan.teks().to_lowercase(), k.putusan.saran()));
-                }
-                if k.bias().abs() > 0.05 {
-                    ada = true;
-                    ui.label(format!("• {n}: rata-rata kriging {} % {} nearest neighbour. Periksa sebaran bor dan ekstrapolasi.", ribuan(k.bias().abs() * 100.0, 1), if k.bias() > 0.0 { "di atas" } else { "di bawah" }));
+        ui.allocate_ui(vec2(terlihat, 0.0), |ui| {
+            ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
+            ui.label(tebal("Yang perlu dilihat"));
+            let mut ada = false;
+            for d in &h.domain {
+                for k in d.kal.iter().filter(|k| k.pas.is_some() || d.kal.len() == 1) {
+                    let n = format!("{}{}", d.nama, k.pas.as_ref().map_or(String::new(), |p| format!(" pass {p}")));
+                    if k.putusan != Putusan::Sesuai {
+                        ada = true;
+                        ui.label(format!("• {n}: {}. {}", k.putusan.teks().to_lowercase(), k.putusan.saran()));
+                    }
+                    if k.bias().abs() > 0.05 {
+                        ada = true;
+                        ui.label(format!("• {n}: rata-rata kriging {} % {} nearest neighbour. Periksa sebaran bor dan ekstrapolasi.", ribuan(k.bias().abs() * 100.0, 1), if k.bias() > 0.0 { "di atas" } else { "di bawah" }));
+                    }
                 }
             }
-        }
-        for (n, a) in &h.lewat {
-            ada = true;
-            awas(ui, format!("• {n} tidak dihitung: {a}."));
-        }
-        if !ada {
-            ui.label("Semua pass sesuai target dan tanpa bias berarti.");
-        }
+            for (n, a) in &h.lewat {
+                ada = true;
+                awas(ui, format!("• {n} tidak dihitung: {a}."));
+            }
+            if !ada {
+                ui.label("Semua pass sesuai target dan tanpa bias berarti.");
+            }
+        });
     }
 
     fn isi_gt(&mut self, ui: &mut Ui) {
