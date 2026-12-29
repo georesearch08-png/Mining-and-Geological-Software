@@ -1,0 +1,115 @@
+{
+  "appId": "com.gcex.drillhole.ha",
+  "productName": "GC-Ex Drillhole HA",
+  "copyright": "Copyright © 2026 Habil Abdillah",
+  "extraMetadata": {
+    "version": "0.24.134",
+    "name": "gcex-drillhole-ha",
+    "productName": "GC-Ex Drillhole HA",
+    "description": "GC-Ex Drillhole HA Ultimate - aplikasi desktop",
+    "gcex": {
+      "page": "app-dh/index.html",
+      "title": "GC-Ex Drillhole HA",
+      "icon": "build/icon-dh.ico",
+      "theme": "dh"
+    }
+  },
+  "directories": {
+    "output": "dist",
+    "buildResources": "build"
+  },
+  "files": [
+    "electron/**/*",
+    "app-dh/**/*",
+    "package.json",
+    "build/icon*.ico"
+  ],
+  "extraResources": [
+    {
+      "from": "dist-backend/gcex-backend",
+      "to": "backend",
+      "filter": [
+        "**/*"
+      ]
+    },
+    {
+      "from": "legal",
+      "to": "legal",
+      "filter": [
+        "*.txt",
+        "*.html",
+        "!SYARAT_PENGGUNAAN.txt",
+        "!PENAFIAN_MEREK.txt",
+        "!LISENSI_PIHAK_KETIGA.txt",
+        "!LISENSI_FONT_OFL.txt",
+        "!LISENSI_QT_*"
+      ]
+    },
+    {
+      "from": "legal-gcex",
+      "to": "legal",
+      "filter": [
+        "*.txt"
+      ]
+    },
+    {
+      "from": "docs/tutorial-gcex/data",
+      "to": "data-latihan",
+      "filter": [
+        "SIM_collar.csv",
+        "SIM_survey.csv",
+        "SIM_assay.csv",
+        "SIM_geologi.csv",
+        "SIM_topo_xyz.csv",
+        "QV_Lensa2_Leapfrog.obj",
+        "SIM_pit_fase1.dxf",
+        "SIM_pit_fase2.dxf",
+        "SIM_topo_akhir_juni.dxf",
+        "SIM_topo_akhir_juli.dxf",
+        "SIM_BM_GC_kadar.csv"
+      ]
+    }
+  ],
+  "win": {
+    "target": [
+      {
+        "target": "nsis",
+        "arch": [
+          "x64"
+        ]
+      }
+    ],
+    "icon": "build/icon-dh.ico",
+    "artifactName": "GC-Ex-Drillhole-HA-Setup-${version}.${ext}",
+    "legalTrademarks": "GC-Ex dan Grade Control Excellence adalah nama produk milik Habil Abdillah"
+  },
+  "nsis": {
+    "oneClick": false,
+    "perMachine": false,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "shortcutName": "GC-Ex Drillhole HA",
+    "uninstallDisplayName": "GC-Ex Drillhole HA ${version}",
+    "license": "legal-gcex/SYARAT_PENGGUNAAN.txt"
+  },
+  "fileAssociations": [
+    {
+      "ext": "prj",
+      "name": "GC-Ex Drillhole HA Project",
+      "description": "Proyek GC-Ex Drillhole HA",
+      "icon": "icon-dh.ico",
+      "role": "Editor"
+    }
+  ],
+  "electronFuses": {
+    "runAsNode": false,
+    "enableCookieEncryption": true,
+    "enableNodeOptionsEnvironmentVariable": false,
+    "enableNodeCliInspectArguments": false,
+    "enableEmbeddedAsarIntegrityValidation": true,
+    "onlyLoadAppFromAsar": true
+  },
+  "asar": true,
+  "publish": null
+}

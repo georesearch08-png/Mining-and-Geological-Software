@@ -1,0 +1,197 @@
+name: Build GC-Ex Drillhole HA (Windows 64-bit)
+
+# Diturunkan dari workflow repo lama (rujukan/build-windows_ASLI.yml); hanya langkah Drillhole.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: build-dh-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[lompat]') }}
+
+jobs:
+  sumber:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+      - name: app-dh/index.html harus sama dengan hasil build dari sumber
+        run: |
+          python3 web-src-dh/build_dh.py
+          git diff --exit-code --stat -- app-dh/index.html || { echo "::error::app-dh/index.html tidak sama dengan sumber: jalankan python web-src-dh/build_dh.py lalu commit"; exit 1; }
+  build:
+    needs: sumber
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0      # riwayat & tag lengkap: daftar perubahan sejak rilis sebelumnya di catatan rilis
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          # Cache pip bawaan setup-python: kunci dari berkas requirements, jadi ia otomatis
+          # batal begitu daftar paketnya berubah -- tidak mungkin memasang paket basi.
+          cache: pip
+          cache-dependency-path: |
+            backend/requirements.txt
+
+      - name: Pasang paket Python
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements.txt pyinstaller==6.22.3
+
+      - name: Uji backend
+        run: python backend/ci_test.py
+
+      - name: Bangun backend (PyInstaller)
+        run: pyinstaller --noconfirm --onedir --name gcex-backend --distpath dist-backend --workpath build-py --collect-submodules uvicorn --paths tools/pitshell backend/run_backend.py
+
+      - name: Cek backend hasil build
+        shell: pwsh
+        run: |
+          # token backend: exe hanya menjawab permintaan bertoken (kecuali /health)
+          $env:GCEX_TOKEN = [guid]::NewGuid().ToString("N"); $h = @{ "X-GCEX-Token" = $env:GCEX_TOKEN }
+          $p = Start-Process -FilePath dist-backend/gcex-backend/gcex-backend.exe -ArgumentList "--port","8799" -PassThru -WindowStyle Hidden
+          $ok = $false
+          for ($i=0; $i -lt 40; $i++) { try { $r = Invoke-RestMethod http://127.0.0.1:8799/health; if ($r.ok) { $ok = $true; break } } catch {}; Start-Sleep -Milliseconds 500 }
+          if (-not $ok) { Stop-Process -Id $p.Id -Force; throw "backend.exe tidak merespons /health" }
+          $st = (Invoke-WebRequest -UseBasicParsing -SkipHttpErrorCheck http://127.0.0.1:8799/info).StatusCode
+          if ($st -ne 401) { Stop-Process -Id $p.Id -Force; throw "backend.exe menjawab $st untuk permintaan tanpa token (seharusnya 401)" }
+          # DB-Ex: proyek foto + thumbnail (Pillow ikut terbundel) + cek Ollama (tidak ada di server: harus tetap menjawab)
+          New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP/foto_core/LTH-1" | Out-Null
+          python -c "from PIL import Image; Image.new('RGB',(1200,500),(120,100,80)).save(r'$env:RUNNER_TEMP/foto_core/LTH-1/LTH-1_Box1_0.0-3.5.jpg')"
+          $body = @{ folder = "$env:RUNNER_TEMP/foto_core"; by = "CI" } | ConvertTo-Json
+          $o = Invoke-RestMethod -Method Post -Headers $h -ContentType "application/json" -Body $body http://127.0.0.1:8799/core/open
+          if ($o.scan.total -ne 1) { Stop-Process -Id $p.Id -Force; throw "core/open: foto tidak terbaca" }
+          $rows = Invoke-RestMethod -Method Post -Headers $h -ContentType "application/json" -Body $body http://127.0.0.1:8799/core/rows
+          $id = $rows.rows[0].id
+          $img = Invoke-WebRequest -UseBasicParsing -Headers $h ("http://127.0.0.1:8799/core/img?w=200&id=" + $id + "&folder=" + [uri]::EscapeDataString("$env:RUNNER_TEMP/foto_core"))
+          if ($img.Headers["Content-Type"] -notlike "image/jpeg*") { Stop-Process -Id $p.Id -Force; throw "core/img: thumbnail gagal (Pillow?)" }
+          $ol = Invoke-RestMethod -Method Post -Headers $h -ContentType "application/json" -Body '{"host":"http://127.0.0.1:11434"}' http://127.0.0.1:8799/core/ollama
+          Write-Host ("core OK: hole " + $rows.rows[0].hole_id + ", thumbnail " + $img.RawContentLength + " byte, ollama running=" + $ol.running)
+          Stop-Process -Id $p.Id -Force
+          Write-Host "backend.exe OK"
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+
+      - name: Cache unduhan Electron / electron-builder
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/AppData/Local/electron/Cache
+            ~/AppData/Local/electron-builder/Cache
+          key: electron-${{ runner.os }}-${{ hashFiles('package.json') }}
+          restore-keys: electron-${{ runner.os }}-
+
+      - name: Cache unduhan npm
+        uses: actions/cache@v4
+        with:
+          path: ~/AppData/Local/npm-cache
+          key: npm-${{ runner.os }}-${{ hashFiles('package.json') }}
+          restore-keys: npm-${{ runner.os }}-
+
+      - name: Pasang paket Node
+        run: npm install --no-audit --no-fund
+
+      - name: Kumpulkan lisensi pihak ketiga
+        shell: pwsh
+        run: |
+          python legal/gen_licenses.py legal/LISENSI_PYTHON.txt
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::gen_licenses.py gagal (exit $LASTEXITCODE)"; exit 1 }
+          # Electron baru tidak lagi mengunduh binary saat npm install: unduh sekarang (perlu LICENSE & LICENSES.chromium.html)
+          if (-not (Test-Path node_modules/electron/dist/LICENSE)) { node node_modules/electron/install.js; if ($LASTEXITCODE -ne 0) { Write-Host "::error::unduh binary Electron gagal"; exit 1 } }
+          foreach ($p in @(@("node_modules/electron/dist/LICENSE","legal/LISENSI_ELECTRON.txt"),@("node_modules/electron/dist/LICENSES.chromium.html","legal/LISENSI_CHROMIUM.html"))) {
+            if (-not (Test-Path $p[0])) { Write-Host ("::error::tidak ada " + $p[0] + "; isi dist: " + ((Get-ChildItem node_modules/electron/dist -ErrorAction SilentlyContinue | Select-Object -First 30 -ExpandProperty Name) -join ", ")); exit 1 }
+            Copy-Item $p[0] $p[1]
+          }
+          try { Invoke-WebRequest -UseBasicParsing https://unpkg.com/plotly.js@2.27.0/dist/plotly.min.js.LICENSE.txt -OutFile legal/LISENSI_PLOTLY_BUNDEL.txt } catch { Write-Host "plotly.min.js.LICENSE.txt tidak tersedia: lewati" }
+          Get-ChildItem legal | Format-Table Name, Length
+
+      - name: Cek teks syarat penggunaan (halaman lisensi installer)
+        run: python -c "b=open('legal/SYARAT_PENGGUNAAN.txt','rb').read(); assert b and all(x < 128 for x in b), 'SYARAT_PENGGUNAAN.txt harus ASCII'; print('OK', len(b))"
+
+      - name: Uji regresi GC-Ex Drillhole HA (tools/uji/uji_regresi_dh.py)
+        shell: pwsh
+        env:
+          PYTHONIOENCODING: utf-8
+          PYTHONUTF8: '1'
+        run: |
+          pip install playwright==1.63.0
+          python -m playwright install chromium
+          python tools/uji/uji_regresi_dh.py
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::uji regresi Drillhole gagal - lihat baris GAGAL di atas"; exit 1 }
+
+      - name: Uji token backend pada Electron 
+        shell: pwsh
+        env:
+          PYTHONIOENCODING: utf-8
+          PYTHONUTF8: '1'
+        run: |
+          python tools/uji/uji_token_backend.py
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::uji token backend gagal - lihat baris GAGAL di atas"; exit 1 }
+
+      - name: Bangun installer GC-Ex Drillhole HA
+        shell: pwsh
+        # unduhan electron-builder (winCodeSign / NSIS dari GitHub) kadang 504 sesaat: coba sampai 3 kali
+        run: |
+          for ($i = 1; $i -le 3; $i++) { npm run dist:dh; if ($LASTEXITCODE -eq 0) { exit 0 }; Write-Host "::warning::npm run dist:dh gagal (percobaan $i), ulang 60 detik lagi"; Start-Sleep 60 }
+          exit 1
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+
+      - name: Uji jalan GC-Ex Drillhole HA (fuses, asar, gerbang lisensi)
+        shell: pwsh
+        run: |
+          $exe = "dist/win-unpacked/GC-Ex Drillhole HA.exe"; if (-not (Test-Path $exe)) { $exe = (Get-ChildItem dist/win-unpacked/*.exe | Where-Object { $_.Name -notlike 'Uninstall*' } | Select-Object -First 1).FullName }
+          $log = Join-Path $env:APPDATA "GC-Ex Drillhole HA/logs"; Remove-Item -Recurse -Force $log -ErrorAction SilentlyContinue
+          # syarat penggunaan dianggap sudah disetujui (dialog itu diuji manual); yang diuji: aplikasi jalan sampai gerbang lisensi
+          $sd = Join-Path $env:APPDATA "GC-Ex Drillhole HA"; New-Item -ItemType Directory -Force -Path $sd | Out-Null
+          $tv = (Select-String -Path electron/main.js -Pattern "const TERMS_VERSION = '([^']+)'").Matches[0].Groups[1].Value
+          Set-Content -Path (Join-Path $sd "settings.json") -Value ('{"termsAccepted":"' + $tv + '"}') -Encoding utf8
+          $p = Start-Process -FilePath $exe -PassThru
+          $ok = $false; for ($i=0; $i -lt 40; $i++) { Start-Sleep -Milliseconds 500; $t = Get-ChildItem $log -Filter *.log -ErrorAction SilentlyContinue | Get-Content -Raw -ErrorAction SilentlyContinue; if ($t -match 'lisensi\] belum aktif') { $ok = $true; break } }
+          $alive = -not $p.HasExited
+          Get-Process | Where-Object { $_.Path -like "*win-unpacked*" } | Stop-Process -Force -ErrorAction SilentlyContinue
+          Write-Host ($t)
+          if (-not $ok -or -not $alive) { Write-Host "::error::GC-Ex Drillhole HA: aplikasi tidak sampai ke jendela aktivasi (alive=$alive)"; exit 1 }
+          Write-Host "GC-Ex Drillhole HA: jendela aktivasi lisensi tampil, aplikasi berjalan"
+
+      - name: Cek file lisensi di GC-Ex Drillhole HA
+        shell: pwsh
+        run: |
+          $d = "dist/win-unpacked"
+          foreach ($f in @("resources/legal/LISENSI_PIHAK_KETIGA.txt","resources/legal/PENAFIAN_MEREK.txt","resources/legal/SYARAT_PENGGUNAAN.txt","resources/legal/LISENSI_MANIFOLD_APACHE2.txt","resources/legal/LISENSI_PYTHON.txt","resources/legal/LISENSI_ELECTRON.txt","resources/legal/LISENSI_CHROMIUM.html","LICENSE.electron.txt","LICENSES.chromium.html")) {
+            if (-not (Test-Path "$d/$f")) { throw "tidak ada: $f" } else { Write-Host ("OK " + $f + " " + (Get-Item "$d/$f").Length) }
+          }
+          # legal-gcex/ (27 Nov 2026) menggantikan berkas umum: syarat yang terkemas harus versi GC-Ex BM & DH, tanpa font OFL / Qt
+          if (-not (Select-String -Path "$d/resources/legal/SYARAT_PENGGUNAAN.txt" -SimpleMatch "GC-Ex Block Model dan GC-Ex Drillhole" -Quiet)) { throw "SYARAT_PENGGUNAAN bukan versi legal-gcex" }
+
+      - name: Cek data latihan bawaan di GC-Ex Drillhole HA
+        shell: pwsh
+        run: |
+          $d = "dist/win-unpacked"
+          foreach ($f in @("resources/data-latihan/SIM_collar.csv","resources/data-latihan/SIM_survey.csv","resources/data-latihan/SIM_assay.csv","resources/data-latihan/SIM_geologi.csv","resources/data-latihan/SIM_topo_xyz.csv","resources/data-latihan/SIM_BM_GC_kadar.csv","resources/data-latihan/QV_Lensa2_Leapfrog.obj","resources/data-latihan/SIM_pit_fase1.dxf","resources/data-latihan/SIM_topo_akhir_juni.dxf","resources/data-latihan/SIM_topo_akhir_juli.dxf")) {
+            if (-not (Test-Path "$d/$f")) { throw "data latihan tidak ikut terkemas: $f" } else { Write-Host ("OK " + $f + " " + (Get-Item "$d/$f").Length) }
+          }
+
+      - name: Terbitkan GitHub Release
+        if: github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = (Get-Content builder-dh.json -Raw | ConvertFrom-Json).extraMetadata.version; $tag = "v$v"
+          $f = "dist/GC-Ex-Drillhole-HA-Setup-$v.exe"; if (-not (Test-Path $f)) { throw "installer tidak ada: $f" }
+          ((Get-FileHash $f -Algorithm SHA256).Hash.ToLower() + "  " + (Split-Path $f -Leaf)) | Set-Content -Encoding ascii dist/SHA256SUMS.txt
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -ne 0) { gh release create $tag --target $env:GITHUB_SHA --title "GC-Ex Drillhole HA $v" --generate-notes; if ($LASTEXITCODE -ne 0) { throw "membuat Release gagal" } }
+          gh release upload $tag $f dist/SHA256SUMS.txt --clobber
+          if ($LASTEXITCODE -ne 0) { throw "mengunggah installer gagal" }

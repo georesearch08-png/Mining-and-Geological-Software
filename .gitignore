@@ -1,0 +1,34 @@
+node_modules/
+dist/
+dist-backend/
+build-py/
+*.spec
+__pycache__/
+*.pyc
+.pytest_cache/
+*.log
+legal/LISENSI_PYTHON.txt
+legal/LISENSI_ELECTRON.txt
+legal/LISENSI_CHROMIUM.html
+legal/LISENSI_PLOTLY_BUNDEL.txt
+docs/tutorial-aktivasi/demo_priv.json
+docs/tutorial-aktivasi/gen_*.html
+legal/LISENSI_QT_LGPL-3.0.txt
+legal/LISENSI_QT_GPL-3.0.txt
+app_core_qt/version.txt
+dist-qt/
+build-pyqt/
+
+# model ONNX (diunduh tools/ai_models/unduh_model.py, tidak masuk git)
+models/
+
+# folder penyajian sementara untuk uji paritas (dibuat ulang oleh tools/uji/paritas_geostat.py)
+tools/uji/_srv_dh/
+tools/uji/_srv_bm/
+docs/tutorial-gcex/src/fig_ogs/
+dist-portabel/
+dist-psrs/
+docs/geo-pocket/gambar/
+pso-rs/target/
+dist-psonat/
+dist-bmrs/
