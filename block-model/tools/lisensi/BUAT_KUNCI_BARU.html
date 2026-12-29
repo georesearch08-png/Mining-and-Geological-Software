@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Buat kunci lisensi baru GC-Ex</title>
+<style>
+body{margin:0;background:#e7e4dd;color:#2a2d31;font:15px/1.5 'Segoe UI',Tahoma,Arial,sans-serif}
+.w{max-width:640px;margin:0 auto;padding:24px 16px}h1{font-size:22px;margin:0 0 4px;color:#2c3b57}
+.c{background:#f8f6f1;border:1px solid #d3cdc1;border-radius:8px;padding:14px 16px;margin-top:14px}
+button{font:inherit;padding:8px 16px;border-radius:6px;border:1px solid #2c3b57;background:#2c3b57;color:#fff;font-weight:600;cursor:pointer}button:disabled{opacity:.5;cursor:default}
+input{width:100%;box-sizing:border-box;font:14px Consolas,monospace;padding:8px;border:1px solid #d3cdc1;border-radius:6px;background:#efece5;color:inherit}
+.err{color:#9b3d2f}.ok{color:#2f6b3a}
+</style></head><body><div class="w">
+<h1>Buat kunci lisensi baru</h1>
+<div>Halaman ini bekerja tanpa internet. Buka di Edge atau Chrome terbaru. Cukup dilakukan <b>satu kali</b>.</div>
+<div class="c"><b>1. Buat dan simpan kunci privat</b><p>Berkas <code>GCEx_KUNCI_PRIVAT_LISENSI.json</code> akan terunduh. Pindahkan ke flashdisk dan buat satu cadangan. Jangan dikirim lewat obrolan, email, atau repo.</p>
+<button id="go">Buat kunci baru</button> <span id="m" role="status"></span></div>
+<div class="c" id="p" hidden><b>2. Salin kunci publik ke prompt</b><p>Kode ini aman dibagikan. Tempel di baris "Kunci publik" pada prompt pertama.</p>
+<label for="x">Kunci publik</label><input id="x" readonly> <p><button id="cp">Salin kunci publik</button></p></div>
+</div><script>
+(function(){'use strict';const $=i=>document.getElementById(i);
+$('go').onclick=async()=>{try{
+  const k=await crypto.subtle.generateKey({name:'Ed25519'},true,['sign','verify']),j=await crypto.subtle.exportKey('jwk',k.privateKey);
+  const t=JSON.stringify({jwk:{kty:'OKP',crv:'Ed25519',d:j.d,x:j.x}},null,1),l=document.createElement('a');
+  l.href=URL.createObjectURL(new Blob([t],{type:'application/json'}));l.download='GCEx_KUNCI_PRIVAT_LISENSI.json';document.body.appendChild(l);l.click();setTimeout(()=>{URL.revokeObjectURL(l.href);l.remove();},800);
+  $('x').value=j.x;$('p').hidden=false;$('go').disabled=true;$('m').className='ok';$('m').textContent='Kunci dibuat. Periksa folder Unduhan.';
+ }catch(e){$('m').className='err';$('m').textContent='Kunci belum bisa dibuat di browser ini. Perbarui Edge atau Chrome, lalu coba lagi.';}};
+$('cp').onclick=async()=>{try{await navigator.clipboard.writeText($('x').value);}catch(e){$('x').select();document.execCommand('copy');}$('cp').textContent='Tersalin';};
+})();</script></body></html>

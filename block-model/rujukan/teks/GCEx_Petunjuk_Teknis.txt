@@ -1,0 +1,1615 @@
+          GRADE CONTROL EXCELLENCE · KELUARGA GC-EX
+
+
+
+          Petunjuk Teknis GC-Ex
+          Cara kerja, alur data, format impor / ekspor, algoritme yang dipakai, kerangka blok AOI,
+          estimasi waste (vein & berlapis), sub-blocking di batas solid, batasan dan masalah
+          umum. Pendamping Tutorial Update GC-Ex. Berlaku untuk GC-Ex Drill Hole Ultimate
+          dan GC-Ex Block Model.
+
+
+
+
+    Isi
+    1. Cara kerja singkat                                                11. Kerangka blok AOI, estimasi waste & proporsi
+    2. Memasang & menjalankan                                            volume
+    3. Folder proyek dan apa yang disimpan                               12. Klasifikasi keyakinan sumber daya
+    4. Alur kerja data                                                   13. Laporan beberapa desain pit & progres topo-
+                                                                         ke-topo
+    5. Data bor: format & aturan
+                                                                         14. Topografi & orthofoto resolusi tinggi
+    6. Kampanye pemboran, dataset aktif & filter
+    data                                                                 15. Format impor / ekspor
+    7. Autorun: menjahit langkah, bukan mengambil                        16. GC-Ex Block Model: flitch, dig block, as-
+    keputusan                                                            mined
+    8. Wireframe geologi (Leapfrog / Surpac): satu                       17. Dikerjakan bersama beberapa geologist
+    node & sebagai domain                                                18. Batasan yang perlu diketahui
+    9. Dua jalur estimasi: vein dan berlapis                             19. Masalah umum
+    10. Algoritme yang dipakai                                           20. Hak cipta & syarat penggunaan
+
+
+
+GC-Ex Block Model 0.24.120 · GC-Ex Drill Hole Ultimate 0.24.119 · disusun otomatis 30 November 2026.
+Semua nama perusahaan, lubang bor, koordinat dan kadar pada contoh di dokumen ini fiktif.
+Copyright © Habil Abdillah 2026. Seluruh hak dilindungi.
+
+
+
+
+                                        Petunjuk Teknis GC-Ex 0.24.120 / 0.24.119 · halaman 1 / 37
+1. Cara kerja singkat
+GC-Ex adalah dua aplikasi desktop terpisah yang dipasang sendiri-sendiri: GC-Ex Drill Hole Ultimate
+(basis data bor, pemodelan domain vein, geostatistik, estimasi, reporting) dan GC-Ex Block Model (flitch,
+dig block, additional flagging, as-mined). Keduanya berjalan sepenuhnya di komputer Anda: tidak butuh
+internet, tidak ada data yang dikirim keluar, dan tidak ada pemeriksaan pembaruan daring.
+
+
+
+
+Gambar 1. Susunan aplikasi. Hampir semua pekerjaan terjadi di dalam jendela aplikasi; backend Python hanya dipanggil untuk block
+model .mdl berukuran besar.
+
+Isi aplikasi ada di satu berkas HTML dengan pustaka grafik Plotly tertanam di dalamnya (tidak diambil
+dari internet). Pembungkusnya adalah Electron, yang menyediakan jendela, menu, akses berkas, dan
+gerbang lisensi. Untuk block model yang terlalu besar dibaca di dalam jendela, ada backend Python kecil
+yang dijalankan aplikasi di localhost dan dimatikan lagi saat aplikasi ditutup.
+
+
+2. Memasang & menjalankan
+ 1. Jalankan GC-Ex-Setup-<versi>.exe (Block Model) atau GC-Ex-Drillhole-Setup-<versi>.exe . Tidak
+    perlu hak administrator; terpasang ke %LOCALAPPDATA%\Programs .
+ 2. Saat pertama dibuka, setujui Syarat Penggunaan lalu aktifkan lisensi (lihat Tutorial Aktivasi Lisensi
+    GC-Ex).
+ 3. Pilih atau buat folder proyek. Seluruh pekerjaan disimpan di folder itu.
+
+  Kedua aplikasi dipasang terpisah dan boleh berdampingan. Keduanya memakai folder proyek
+  dengan bentuk yang sama, jadi Block Model dapat membuka folder proyek yang dibuat Drill Hole
+  Ultimate dan sebaliknya; masing-masing hanya memakai bagian yang relevan baginya.
+
+Pembaruan tidak diunduh aplikasi. Versi baru diambil dari GitHub Release dan dipasang menimpa versi
+lama — pengaturan, lisensi dan folder proyek tidak tersentuh.
+
+
+
+
+                                        Petunjuk Teknis GC-Ex 0.24.120 / 0.24.119 · halaman 2 / 37
+3. Folder proyek dan apa yang disimpan
+ Isi folder proyek        Keterangan
+  gcex_proyek.db          basis data SQLite: dig block & as-mined per flitch (Block Model); database bor, domain, flag,
+                          run estimasi (Drill Hole Ultimate); beserta riwayat perubahan dan view rekap seperti
+                           rekap_flitch dan assay_domain
+
+  sumber/                 salinan berkas yang Anda impor (block model, topografi, pit, wireframe, orthofoto). Disalin
+                          supaya versi lama tetap bisa diaktifkan lagi dan proyek dapat dibuka orang lain
+ berkas hasil export      ditulis ke tempat yang Anda pilih saat export (.mdl, .str, .dxf, .obj, CSV, Excel, gambar layout)
+
+Karena seluruh keadaan pekerjaan ada di folder itu, memindahkan proyek antar komputer cukup dengan
+menyalin foldernya. Lisensi tetap terikat ke komputer masing-masing.
+
+
+4. Alur kerja data
+
+
+
+
+Gambar 2. Urutan kerja yang diasumsikan aplikasi. Project Tree di sisi kiri mengikuti urutan ini, lengkap dengan status tiap langkah.
+
+Tahap 5–8 dapat diulang berkali-kali tanpa mengulang tahap 1–4. Saat ada bor baru, Model Estimation
+hanya menghitung ulang blok yang lingkungan kriging-nya memuat komposit baru atau berubah — bukan
+seluruh block model.
+
+
+5. Data bor: format & aturan
+Empat tabel dibaca dari CSV atau Excel dengan header bebas: nama kolom dikenali otomatis dan dapat
+Anda petakan ulang bila tebakan aplikasi meleset.
+
+
+
+
+                                          Petunjuk Teknis GC-Ex 0.24.120 / 0.24.119 · halaman 3 / 37
+ Tabel     Kolom inti                                       Catatan
+ Collar    Hole_ID, Easting, Northing, RL,                  satu baris per lubang bor
+           Total_depth
+ Survey    Hole_ID, Depth, Dip, Azimuth                     boleh beberapa baris per bor; dip negatif = ke bawah
+ Assay     Hole_ID, From, To, <unsur>…                      kolom unsur sebanyak yang ada (Au, Ag, Cu, Pb, Zn, S, As,
+                                                            SG…)
+ Geologi   Hole_ID, From, To, <atribut>…                    Lith, Alt, Ox, Texture, RQD, Recovery, dan lainnya
+
+Menu Validasi data bor memeriksa hal-hal yang biasanya merusak pemodelan: Hole_ID ganda, Hole_ID di
+assay yang tidak ada di collar, From = To , interval yang tumpang tindih, Sample_ID ganda, nilai kosong
+atau -99 , interval melebihi kedalaman bor, dan koordinat kosong atau jauh di luar area. Data latihan
+ SIM_rusak_*.csv sengaja memuat kesembilan kesalahan itu untuk mencoba menunya.
+
+
+  Import ulang bersifat upsert. Lubang bor yang sudah ada akan diganti isinya, lubang baru
+  ditambahkan, dan pratinjau menunjukkan berapa yang baru, diperbarui dan sama sebelum Anda
+  menekan tombolnya.
+
+Apa yang terjadi pada data tidak valid
+Bawaannya: baris valid tetap masuk, baris tidak valid dibuang per baris dan dilaporkan. Import hanya
+diblokir bila tidak ada satu pun collar valid.
+
+ Tingkat         Contoh                                                    Akibat
+ DIBUANG         collar tanpa E / N / RL; collar ganda (HoleID             baris itu tidak masuk. Collar tanpa koordinat
+                 sama); survey dengan |dip| > 90° atau                     menghilangkan seluruh hole beserta intervalnya —
+                 azimuth di luar −360…720; assay / geologi                 ini yang paling berbahaya karena tidak terasa
+                 tanpa From–To, From ≥ To , atau From
+                 negatif
+ PERINGATAN      interval tumpang tindih; interval melewati total          data tetap dipakai. Tumpang tindih membuat
+                 depth; survey kedalaman ganda; Sample_ID                  panjang terhitung dua kali di statistik dan komposit;
+                 ganda di dua tempat; nilai negatif (kode below            nilai negatif dipakai apa adanya — ganti dengan ½
+                 detection)                                                batas deteksi di database sumber
+ INFO            celah (gap) antar interval; collar tanpa assay;           tidak mengubah apa pun, hanya pemberitahuan
+                 survey tanpa collar
+
+Di upsert ada satu perbedaan: assay / survey / geologi yang HoleID-nya belum ada di collar tidak
+dibuang melainkan disimpan dan tidak ditampilkan sampai collar-nya masuk. Seluruh daftar temuan
+dapat diunduh sebagai Validasi_Data_Bor.csv (Tingkat, Kategori, Hole, Keterangan) untuk dikirim balik
+ke penyiap data. GC-Ex tidak pernah mengubah berkas sumber.
+
+
+
+
+                                     Petunjuk Teknis GC-Ex 0.24.120 / 0.24.119 · halaman 4 / 37
+6. Kampanye pemboran, dataset aktif & filter data
+Satu area dibor berkali-kali: eksplorasi, infill, lalu grade control tiap periode. GC-Ex menyimpan semuanya
+di satu set tabel (collar / survey / assay / geologi) dan memisahkannya dengan label kampanye per hole,
+bukan dengan tabel terpisah per kampanye. Alasannya teknis: seluruh mesin GC-Ex — pewarnaan,
+sayatan, komposit, variogram, estimasi — membaca satu kumpulan data yang sama, sehingga memecah
+tabel berarti menduplikasi semua jalur itu.
+ Keadaan node           Peran       Akibat teknis
+ database
+ AKTIF                  set kerja   satu-satunya sumber pemodelan, estimasi, Geostatistik dan statistik (titik analisis
+                                    memakai visHolesK() )
+ dicentang, tidak       referensi   ikut digambar di 3D / Sayatan 2D ( visHoles() ) tetapi tidak masuk analisis — inilah
+ aktif                              cara membandingkan kadar GC dengan bor eksplorasi tanpa mencampurnya ke
+                                    dalam komposit
+ tidak dicentang        sembunyi    tidak digambar dan tidak dianalisis; data tetap tersimpan
+
+Set merge
+Menggabungkan beberapa kampanye membuat node database baru (Collar / Survey / Assay / Geologi
+Merge) yang bisa dijadikan dataset aktif. Set merge adalah pandangan hidup atas kampanye sumbernya,
+bukan salinan: hole yang ditambahkan ke salah satu sumber otomatis ikut. Export .xlsx 4 sheet (masing-
+masing berkolom Kampanye) tersedia per database, termasuk set merge.
+
+  Bentrok HoleID saat upsert diselesaikan dengan urutan prioritas kampanye. Bila hole itu sudah
+  dimiliki kampanye yang lebih tinggi, data baru untuk hole tersebut ditolak (tidak menimpa) dan
+  HoleID yang ditolak dilaporkan. Jadi prioritas dipasang sebelum import.
+
+Filter data bor
+Filter disambungkan pada satu titik saja, yaitu fungsi penilai domain ( domOK() ). Karena setiap mesin
+analisis memanggil fungsi itu, satu aturan filter langsung berlaku di tampilan, statistik, komposit,
+Geostatistik dan estimasi tanpa mengubah satu pun fungsi analisis. Aturan dinilai per interval dengan
+mode AND atau OR; daftar atributnya dibangun dinamis dari kolom yang benar-benar ada (unsur, kategori
+assay, atribut geologi, kampanye, data collar, From / To / panjang, HoleID) ditambah aturan posisi
+terhadap topografi, DTM, solid domain, wireframe dan poligon.
+
+ Jalur                      Cara interval dinilai
+ Statistik, komposit,       utuh atau gugur, dinilai dari titik tengah interval. Tidak ada pemotongan. Interval yang tidak
+ Geostatistik,              lolos tidak dipakai sebagai data masukan — jadi filter memang mengubah hasil estimasi
+ estimasi
+ Export data terfilter      interval yang memotong permukaan dipotong tepat di permukaannya (bagi-dua 30 langkah
+ (.xlsx / CSV)              pada lintasan bor): interval 10–20 m dengan permukaan di 15 m keluar sebagai 15–20. Tanpa
+                            ini “hanya di bawah topografi” melebihkan panjang bor sebesar separuh interval di batasnya
+
+Status hidup-mati dan seluruh aturan ikut tersimpan di berkas proyek. Mematikan filter tidak menghapus
+aturannya — cukup melepas centang node Filter data bor.
+
+
+
+
+                                         Petunjuk Teknis GC-Ex 0.24.120 / 0.24.119 · halaman 5 / 37
+7. Autorun: menjahit langkah, bukan mengambil keputusan
+Autorun tidak memuat algoritme baru. Ia memanggil fungsi yang sama dengan yang dipakai manual,
+mengulanginya per domain / per lapisan, lalu melaporkan hasilnya. Nilainya ada pada penjahitan langkah
+dan pada laporannya — bukan pada kepintaran baru.
+ Perintah               Yang dipanggil berurutan
+ Autorun Wireframe      hitung strike dari kontak flag → pasang section tegak lurus strike → tarik string semua section
+ (vein)                 (fungsi yang sama dengan tombol “tarik otomatis”) → nyalakan solid domain bila masih mati →
+                        solid RBF rebuild sendiri
+ Autorun Estimation     pilih domain yang siap → estimasi inkremental dengan parameter tersimpan → estimasi waste
+ (vein)                 → segarkan Reporting BM
+ Autorun Lapisan        usulkan lapisan dari kode log menurut kedalaman tengah rata-rata (hanya bila belum ada) →
+ (laterit)              bangun permukaan atap / lantai
+ Autorun Estimasi       estimasi unfold per lapisan dengan parameter tiap lapisan → estimasi waste laterit (zona
+ Lapisan (laterit)      bawah & atas)
+
+7.1 Empat pengaman
+ Pengaman                Mekanismenya
+ Pekerjaan tangan        string kontrol membawa penanda auto . Yang sudah diedit tangan dilewati dan dihitung;
+ tidak pernah ditimpa    karena itu “dari nol” dan “melanjutkan” adalah operasi yang sama — keputusannya per
+                         section, bukan per perintah
+ Tidak pernah            autorun estimasi memakai parameter yang sudah disimpan per domain apa adanya. Domain
+ mengarang parameter     tanpa parameter dilewati dengan alasan tertulis. Tidak ada fitting variogram otomatis di jalur
+                         produksi
+ Idempoten               menjalankan dua kali berturut-turut tidak menambah satu string pun dan tidak mengubah
+                         hasil (diuji: made 0, rep 44 pada jalan kedua)
+ Dapat diperiksa         laporan memuat sebelum → sesudah: volume solid dan persen perubahannya; untuk
+                         estimasi, kadar rata-rata dan tonase dibanding run sebelumnya. Bisa diunduh CSV, dan
+                         riwayat run tetap bisa dibatalkan
+
+7.2 Autorun Estimasi dari Nol: usulan + gerbang mutu
+Autorun update memakai parameter yang sudah disetujui. Untuk domain baru, autorun harus
+mengusulkan parameter statistik — jalur yang berbeda sifatnya, karena usulan bisa salah. Yang
+dipanggil: gsrAuto (rekomendasi lag / transform / top-cut) → gsFitAuto (fitting model) → knaRun +
+ knaApply (pindai lingkungan kriging, terapkan yang terbaik) → meFromGs (simpan ke domain); AOI.go
+lebih dulu bila belum ada block model.
+Usulan ukuran blok diambil dari data, bukan dari angka hafalan: blok X/Y ≈ sepertiga spasi bor (median
+jarak tiap collar ke collar terdekat), blok Z ≈ tebal vein median (jarak pasangan kontak HW–FW). Sub-
+blocking disarankan bila tebal vein kurang dari 3× tinggi blok. Semuanya dapat diubah pengguna, dan
+alasan usulannya ditampilkan.
+
+
+
+
+                                     Petunjuk Teknis GC-Ex 0.24.120 / 0.24.119 · halaman 6 / 37
+ Gerbang mutu                              Putusan
+ Komposit < ambang (bawaan 30); solid      dilewati — tidak ada yang disimpan. Parameter yang sudah disetujui tidak
+ belum ada; domain sudah berparameter      pernah ditimpa
+ Nugget > ambang (bawaan 80%)              perlu ditinjau — estimasi akan sangat merata
+ Nugget < 5%                               perlu ditinjau — pada kadar logam nugget nol praktis tidak pernah terjadi;
+                                           biasanya variogram belum terbentuk atau pasangan sampel berjarak
+                                           pendek terlalu sedikit
+ Range mayor / semi < 1,05                 perlu ditinjau — anisotropi tidak terselesaikan (elipsoid bulat); untuk vein
+                                           hampir selalu keliru
+ Komposit < 50                             perlu ditinjau — variogram masih rapuh untuk produksi
+ Range mayor < 2× panjang komposit,        perlu ditinjau — model belum terbentuk atau tidak terkekang
+ atau > 3× bentang data
+
+  Tiga gerbang terakhir (nugget mendekati nol, elipsoid bulat, komposit < 50) ditambahkan setelah uji
+  pertama memperlihatkan variogram yang jelas tidak terbentuk — nugget 0%, range mayor sama
+  dengan range semi, 31 komposit — justru lolos sebagai “tersimpan”. Memeriksa nugget yang terlalu
+  tinggi saja tidak cukup.
+
+Pilihan langsung mengestimasi sesudahnya bawaannya mati: parameter hasil usulan harus dilihat
+geologistnya sebelum angka sumber daya keluar darinya.
+
+  Yang tidak diotomatiskan, dan tidak akan: keputusan domain dan flag (itu geologi), interpretasi sesar,
+  serta ambang klasifikasi Measured / Indicated / Inferred (itu ranah pelaporan dan kepatuhan).
+  Autorun mengulang pekerjaan, bukan mengambil keputusan.
+
+
+
+
+                                  Petunjuk Teknis GC-Ex 0.24.120 / 0.24.119 · halaman 7 / 37
+8. Wireframe geologi (Leapfrog / Surpac): satu node & sebagai domain
+Satu node saja. Wireframe / solid geologi diimport dan dilihat hanya di node Import Wireframe Geologi
+(Drill Hole langkah 2b, Block Model langkah 4b; panel pWf ). Anak node = berkas di MD.models sesuai
+urutan import. Di Drill Hole seluruh langkah wireframe → domain (serap, iris, flag, kunci eksak) dijalankan
+dari menu klik-kanan berkasnya; Geomodeller Vein hanya memuat domain dan string hasilnya. Tidak ada
+pintu import wireframe lain — panel lain (Reporting › Batas DTM, Geomodeller › Dari wireframe luar)
+hanya memilih berkas yang sudah diimport.
+ Permukaan         Drill Hole                                                             Block Model
+ Wireframe         node Import Wireframe Geologi ( MD.models )                            node Import Wireframe Geologi
+ geologi                                                                                  ( MD.models , jenis: geo )
+ Desain pit /      Data Spasial, versi pit / topografi; DXF 3DFACE disimpan               Data Referensi (DTM, titik, string)
+ topografi         sebagai TIN seperti .dtm                                               ( MD.models , jenis: surf ; Block
+                                                                                          Model tidak punya versi Data Spasial)
+ Proyek lama       tombol ⋯ berkas → Pindahkan ke Data Spasial…: versi                    tombol ⋯ berkas → Pindahkan ke Data
+                   non-aktif ber-TIN; rujukan Reporting wf:<i> dialihkan                  Referensi / ke Import Wireframe Geologi
+                   ke sp:<peran>:<id> , indeks sesudahnya digeser                         (mengubah jenis )
+
+Model implicit dari Leapfrog dapat dipakai GC-Ex dengan dua cara yang tujuannya berbeda.
+Perbedaannya bukan soal mutu, melainkan soal siapa pemegang bentuknya.
+
+                Mode B — diserap                                                         Mode A — eksak
+ Jalur          mesh → irisan per section → tiap loop tertutup dibelah jadi              domain dikunci ke mesh ( d.wfx ); uji
+ teknis         string HW / FW ( src = wf:<berkas> ) → solid RBF                         titik-di-dalam memakai mesh itu sendiri
+ Bentuk         rekonstruksi: diresample sesuai spasi section lalu                       identik dengan mesh
+                dihaluskan RBF
+ Volume         volume solid RBF                                                         volume mesh (jumlah tetrahedron
+                                                                                         bertanda)
+ Bisa diedit    ya — sudah menjadi string kontrol GC-Ex                                  tidak
+ Ikut bor       ya, lewat Autorun Wireframe                                              tidak
+ baru
+ Dipakai        kerja harian: melanjutkan model geologist lain                           audit: bandingkan tonase batas Leapfrog
+ untuk                                                                                   vs solid GC-Ex
+
+8.1 Satu titik sambungan
+Mode eksak disambungkan pada satu fungsi: pembaca solid domain ( meGrpR ). Seluruh mesin GC-Ex —
+estimasi domain, estimasi waste, sub-blocking, filter posisi, pelaporan — membaca solid lewat fungsi itu,
+sehingga satu sambungan membuat mode eksak berlaku di semuanya tanpa menyentuh satu pun fungsi
+analisis. Bila wireframe belum diimport ulang saat proyek dibuka, fungsi itu otomatis kembali memakai
+solid RBF dan node-nya menandai (hilang), jadi proyek tidak pernah gagal dibuka karena berkas acuan
+yang tertinggal.
+
+8.2 Kontrol mutu penyerapan
+Berbeda dengan impor .mdl yang masuk persis apa adanya, wireframe diresample. Karena itu laporan
+penyerapan selalu menyebut volume wireframe vs volume solid hasil serap beserta selisih persennya;
+selisih di atas ~10% memunculkan peringatan untuk merapatkan spasi section dan menyerap ulang ke
+
+
+                                       Petunjuk Teknis GC-Ex 0.24.120 / 0.24.119 · halaman 8 / 37
+domain yang sama. Mesh yang tidak tertutup rapat juga dilaporkan (jumlah sisi terbuka): pada mesh
+bocor, uji titik-di-dalam tidak bisa dipercaya sehingga flag interval maupun volumenya tidak bermakna.
+
+  Konsekuensi yang perlu disepakati di tim. Sejak diserap, GC-Ex menjadi sumber kebenaran
+  bentuknya. Serap ulang mengganti string impor lama tetapi melewati string yang sudah diedit tangan
+  — jumlah section yang dilewati itulah ukuran seberapa jauh model GC-Ex dan model Leapfrog sudah
+  berpisah.
+
+8.3 Vein system: banyak vein dari satu kolom kode (Drill Hole 0.24.71)
+Diadopsi dari review mesh Vein System Leapfrog. Algoritma solid RBF per domain tetap sama; yang
+ditambahkan adalah cara mengelola banyak domain sekaligus ( web-src-dh/vsys_dh.js ) dan resolusi
+adaptif di imBuild .
+
+ Bagian        Cara kerja
+ Flag dari     baris kolom terpilih (atribut geologi geoRows atau kategori assay) dikelompokkan per domain tujuan;
+ kolom kode    interval sekode di lubang yang sama digabung bila selanya ≤ nilai Gabung run; ditulis dengan
+                gmSetRange (satu flag per kedalaman, flag domain lain di interval itu tertimpa). Mode Diganti
+               seluruhnya menghapus dulu flag lama domain tujuan di semua lubang. Domain baru memakai
+               parameter domain aktif dan solidnya dinyalakan. Diurungkan dengan Urungkan.
+ Prioritas     urutan domain induk di GM.doms . Model Estimation mengklaim blok per domain menurut urutan ini
+               ( claimed ): blok di dalam dua solid menjadi milik domain yang lebih atas. Cabang ikut induknya.
+ Volume        jumlah volume solid dikurangi tumpang tindih. Tumpang tindih tiap pasangan dihitung dengan titik grid
+ gabungan      (0,5–2 m, ≤ ±200 rb titik) di irisan kotak batas kedua solid; titik yang berada di ≥ 3 solid dihitung hanya
+               sekali per solid tambahan. Hasil disimpan dengan kunci solid; berubah = “usang”, hitung ulang.
+ Ekspor        mesh semua solid tampil disambung ( imMerge ) lalu ditulis dengan penulis OBJ / DXF / STR+DTM
+ gabungan      yang sama dengan ekspor per domain. Solid tidak di-boolean-kan: bagian yang bertumpang tetap ada
+               di kedua solid.
+ Solid usang   saat solid dibangun dicatat dua sidik: data (titik HW/FW dari kontak bor, flag dan string) dan parameter
+               (kunci imKey tanpa titik). Bila Jalankan ulang otomatis mati dan kunci berubah, domain ditandai
+               usang; sebabnya dari sidik mana yang berbeda.
+ Resolusi      simpul mesh searah strike dan searah dip tidak lagi seragam. Jarak simpul pada posisi x = resolusi ×
+ adaptif       min(K, 1 + d/(3 × resolusi)), d = jarak ke koordinat data terdekat di arah itu, K = Jarang maks. (bawaan
+               4). Luas & volume ekstrapolasi memakai lebar simpul setempat. Mati = rumus lama persis (A/B identik).
+
+8.4 Jalur proyek: mulai dari nol / lanjutkan (Drill Hole 0.24.73)
+Jalur adalah status proyek, bukan algoritma: tidak ada perhitungan yang berubah. Kode: web-src-
+dh/jalur_imp_dh.js (halaman Import) dan web-src-dh/jalur_dh.js (viewer, disambung sesudah
+ vsys_dh.js ). Disimpan di pekerjaan proyek sebagai jalur = {mode, acuan:{wf,bm,par}, log, tebak} .
+
+
+
+
+                                     Petunjuk Teknis GC-Ex 0.24.120 / 0.24.119 · halaman 9 / 37
+ Bagian      Cara kerja
+ Penentu      mode = nol / lanjut. Objek acuan: wireframe dari file ( MD.models , domain d.wfx atau string src:
+             wf: ), versi block model dengan src.kind mdl / csv (atau AOI / sub-blok yang base -nya acuan),
+             parameter dari log. Data mentah tidak dihitung.
+ Pintu        JLR.boleh(k) = jalur lanjut dan acuan k dicentang. Dipakai oleh pengaman bxDlg , bmAdd (di jalur
+             tanpa acuan block model dialihkan ke AOI.dlg ), mdImport (wireframe geologi; permukaan / surf
+             selalu boleh), uiTab('Wf') , dan penyaring node Project Tree ( PT.def.nodes ).
+ Sinkron      JLR.sinkron() sesudah proyek dibuka: jalur kosong → ditebak dari isi ( tebak ); jalur nol tetapi ada
+             objek acuan → lanjut + tebak ; jalur lanjut → acuan yang objeknya ada dinyalakan. Selama tebak tidak
+             ada pintu ditutup.
+ Otomasi      arWfDoms mengeluarkan domain d.wfx (eksak). meFromGs pada domain berparameter dengan
+             acuan parameter → confirm + jejak. ar3 , arEst , gsFitAuto , knaRun tidak diubah (sudah tidak
+             menimpa). ar3 (0.24.75, opsi AR3.o.bidang , bawaan nyala): sebelum gsRun tiap domain dipanggil
+              NY.planeSec() (alert dibungkam, gagal → sayatan aktif); nilai sayatan pemakai ( sMode, p1e..p2n,
+             dipS, dipN, pos, thick, limSeg ) disimpan di awal dan dipulihkan di tutup() . AOI.go di dalam
+             autorun ( AR3.busy / AR.busy ) tidak memanggil alert langkah berikutnya; teksnya masuk
+              AOI.msg dan laporan autorun.
+
+ Jejak        log : [ket, waktu, pengguna], dari pemilihan di halaman Import, konfirmasi tebakan, ubah acuan,
+             Jadikan jalur Lanjutan (didahului FP.flush ).
+ Halaman     proyek baru wajib memilih jalur sebelum Tampilkan viewer; import ulang membaca jalur dari pekerjaan
+ Import      tersimpan (baca saja). SA.go() dari skrip tanpa pilihan: demo → lanjut (wf, bm); ada berkas block
+             model → lanjut (bm) + tebak; selain itu nol.
+ Data        0.24.76: tombol #dlatNolBtn di samping #dlatBtn (dipasang dari jalur_imp_dh.js ;
+ latihan      demodata.js bersama tidak diubah). JLR.dlat(nol) menyetel jalur, lalu DLAT.muat ; selama
+              JLR.dlatNol , DLAT.ada menolak *_BM_GC* dan *Leapfrog.obj . Saat data latihan dimuat, jalur
+             di SA.go mengikuti tombol (bukan kartu).
+
+8.5 Parameter estimasi dari log Surpac (Drill Hole 0.24.79)
+ Bagian       Cara kerja
+ Kode          web-src-dh/slog_dh.js ( SLOG ), disambung sesudah sumber_dh.js . Pintu: meParHtml
+              dibungkus (tombol per domain) dan menu node me ; hanya bila JLR.boleh('par') , proyek tanpa
+              jalur, atau jalur masih tebakan.
+ Pembaca       SLOG.parse : blok perintah BM FILL OK / ORDINARY KRIGING / INVERSE DISTANCE /
+              NEAREST NEIGHBOUR sampai perintah berikutnya; frm20030.attname , frm20040 (location →
+               compositeXX.str → unsur; constrain), frm20080 (majordist, semimajfact, minorfact, min/max,
+              max_samp_per_id, axis_1..3), frm20101 (co, c1..c5, a1..a5, azimuth/plunge/dip, semi_ratio, minor_ratio),
+              constraint INSIDE/OUTSIDE CONSTRAINT nama .
+ Orientasi     SLOG.vek(b,p,d) : ZXY LRL — bearing searah jarum jam; plunge tangan kanan (positif mengangkat
+              mayor); dip tangan kiri (positif mengangkat semi). Dipilih secara empiris pada BMGC Zona 3 (korelasi
+              0,871 vs 0,733–0,819 untuk tafsiran lain).
+ Salin         SLOG.est : m = {vM,vS,vN,c0,cs,A,B=a/semi_ratio,Cn=a/minor_ratio}; sr = [majordist,
+              majordist/semimajfact, majordist/minorfact]; P = [{mult 1, min, max, mph (0 bila ≥ max)}]; hard =
+              constrain Y; nd dari dialog (bawaan 1×1×1); surpac = sudut asli & waktu run.
+ Uji           SLOG.ujiJalan : run beratribut = kolom acuan ( SLOG.kolomAcuan ) dikelompokkan per set
+ kecocokan    parameter; tiap set → meRun penuh ( ME.opt.force sementara) pada domain terpilih (ME.sel
+              sementara); salinan <unsur>_est disimpan; korelasi dihitung pada blok yang diisi semua set ( rS ),
+              cakupan = blok terisi / maks. Sesudahnya: d.est & ME.sel dipulihkan, ME.store.runs dipotong
+              ke panjang awal, rekomendasi = rS tertinggi (seri → run terbaru), jejak jalur.
+
+
+
+
+                                    Petunjuk Teknis GC-Ex 0.24.120 / 0.24.119 · halaman 10 / 37
+8.6 Reporting BM: cara Surpac sebagai bawaan, proporsi volume terhadap permukaan (BM
+0.24.68 / DH 0.24.81)
+ Bagian       Cara kerja
+ Aturan       Semua pilihan yang punya padanan Surpac memakai cara Surpac sebagai bawaan (angka diaudit
+              terhadap report Surpac); cara GC-Ex tetap tersedia sebagai pilihan. Bawaan rpDef : sfrac:false ,
+               sfN:4 ; Block Model frac:false (dulu true ).
+
+ Jangkauan     rpSurf = TIN saja ( TINZ.of , sama dengan tampilan); di luar segitiga = null . rpRun memaksa
+ permukaan     tzT = pzT = true : blok di luar jangkauan topografi / pit / DTM masuk nOut.ext , apa pun
+              sumbernya (termasuk RP.ovr dari rppit.js ). Dulu IDW mengisi ±30 m di luar selubung TIN dan
+              blok yang lebih jauh lolos tanpa diuji. Padanan Python gcex_backend/laporan.py ikut.
+ Proporsi      web-src/rpsfrac.js ( RPSF.make ): telapak blok dibagi n×n kolom; tiap kolom: selang Z =
+ permukaan    [maks(pit, DTM di atas), min(topografi, DTM di bawah)], kolom di luar jangkauan = 0; proporsi = rata-
+              rata panjang irisan selang dengan [dasar, atap] blok / tinggi blok. Cache per kolom (0,05 m). Dikalikan
+              dengan sb_frac bila keduanya aktif. Bila o.sfrac , uji titik pusat permukaan dilewati (blok yang
+              pusatnya di luar tetap bisa terhitung sebagian).
+ Metode        rpmetode.js : cara GC-Ex = frac + sfrac sekaligus; tab aktif bila ada sb_frac atau batas
+ tonase       permukaan.
+ Uji           tools/uji/uji_rp_permukaan.py : bidang miring sebagian, kedua aplikasi; cara Surpac = 750
+              blok (build lama 1.460), cara GC-Ex = 744.000 m³ analitis.
+
+8.7 Hillshade topo & pit (BM 0.24.69 / DH 0.24.82)
+web-src/tinhr.js    TIN.hillshade(t, tin, opt, mode) : normal tiap segitiga (dibalik ke atas), f =
+ambient + (1 − ambient)·max(0, n·L), L dari azimut 315° / elevasi 45°; ambient 0,32 (kuat) atau 0,55
+(lembut). Warna dasar (atau colorscale elevasi rata-rata segitiga pada mode gradasi) × f ditulis ke
+ facecolor ; lampu Plotly dimatikan (ambient 1, diffuse 0). Mode dari #ovShade ( TIN.shadeMode ), ikut
+kunci cache ovWk . Permukaan Data Referensi ( mdTraces , jenis:'surf' ) memakai rumus yang sama
+dengan cache m._hsK / m._hsF . Uji tools/uji/uji_hillshade.js .
+
+8.8 Cara Surpac sebagai bawaan: Dig block, As-Mined, SG (BM 0.24.70 / DH 0.24.83)
+ Bagian      Cara kerja
+ Metode       lyCalcM() ( web-src/sgfix.js ): calcM kosong = surpac ( lyTonS , titik tengah); clip =
+ tonase      presisi. Dipakai Dig block dan As-Mined ( am2.js ).
+ SG kosong   bxSGkos() : mdl (bawaan) / zero / rep ; bxSGdef() membaca m.mdl.st[].def ;
+             bxSGeff() = SG efektif (0 bila tanpa header .mdl). Ringkasan per RL meneruskan
+             sg_zero / sg_rep efektif ke backend. Drill Hole Reporting: o.sgKos , rpSGdef , rpSGkos .
+
+ Reporting    rpRun Block Model membuang hanya SG negatif / tidak sah ( sg >= 0 lolos): blok SG 0 dilaporkan
+ BM          dengan tonase 0. Python laporan.py ikut ( sgBawaan ).
+ Backend      mdl_io._parse_head : sesudah nilai bawaan dibaca teks deskripsi berakhiran 0 ( a["desc"] );
+ .mdl        sebelumnya satu byte dilompati.
+
+
+
+
+                                  Petunjuk Teknis GC-Ex 0.24.120 / 0.24.119 · halaman 11 / 37
+8.9 Boolean union induk + cabang (DH 0.24.84)
+ Bagian         Cara kerja
+ Pustaka         web-src/manifold.js (sejak BM 0.24.71 / DH 0.24.85 dipakai bersama; semula web-src-
+                dh/vendor/manifold_dh.js ) = manifold-3d 3.5.4 (Apache-2.0) + WASM base64, dibuat
+                 tools/vendor/buat_manifold.py (modul ES → skrip biasa). Pemuat & operasi web-
+                src/mfbool.js ( MFB.load asinkron sekali, wasmBinary ); tanpa jaringan.
+
+ Union           web-src-dh/vunion_dh.js VU.union(meshes) : koordinat digeser ke pusat (presisi float32),
+                orientasi dibalik bila volume bertanda negatif, Manifold.union ; bagian bervolume ≤ maks(10−3 m³,
+                10−7·V) dibuang (serpihan ujung pinch-out bertebal 0). VU.grup(top) cache per kunci anggota
+                ( R.key ).
+ Pemakaian       VU.dengan(fn) mengganti sementara GM.doms / IM.R : cabang disembunyikan, induk membawa
+                solid union. Dipakai imTraces , imTraces2D , imFiles (bila GM.opt.imGrp , bawaan kini nyala),
+                 VS.ekspor . imGrpStat : vol = volume union ( volGrid = sampling grid lama). Estimasi
+                ( ME._grp ) tetap memakai solid anggota.
+ Pilihan        GM.opt.imUni (bawaan nyala); gagal union → dua kulit + pesan di kotak Solid gabungan per domain
+                induk.
+ Uji             tools/uji/uji_vein_union_dh.py : SIM_split, satu bagian, setiap sisi dipakai 2 segitiga, volume
+                union 59.750 m³ vs grid 59.695 m³, satu trace 3D / 2D, ekspor satu STR+DTM closed=yes; build lama
+                gagal.
+
+8.10 Solid Vein: union & rekonsiliasi (BM 0.24.71)
+ Bagian          Cara kerja
+ Pustaka          web-src/mfbool.js ( MFB ): load , union(L) → tubuh terhubung, ops(A,B,Z) → A∩B, A−B,
+ bersama         (B∩Z)−A, zona(lapis,d) (CrossSection NonZero → offset bulat → extrude). Format datar dunia
+                 {v,t,nv,nt} = MD.models. Dipakai juga web-src-dh/vunion_dh.js .
+ Satukan          web-src/svbool_bm.js membungkus SV.build : tiap pulau dipecah ke cangkang terhubung
+ pulau           (graf simpul), cangkang yang kotak batasnya berpotongan dikelompokkan (union-find) lalu di-union;
+                 kelompok tunggal disalin apa adanya. Hasil menggantikan R.IS (pulau asli di R.IS0 ), ringkasan
+                  R.uni disimpan di p.res.uni . SV.run menunggu MFB.load() . Pilihan P(p).uni (bawaan
+                 nyala).
+ Rekonsiliasi     web-src/svrek_bm.js ( SVK ): model = MD.models non-permukaan, bukan Solid Vein; zona =
+                  SV.levels(p) poligon aktif tiap flitch; hasil di SVK.R[p.id] (memori) + ringkasan p.rekRes
+                 (proyek). Blok BM: SV.inSolid titik pusat, SG bxSGv .
+ SG report       Report block model dalam Solid Vein kini memakai bxSGv (SG kosong mengikuti Filter & SG, bawaan
+                 cara Surpac); sebelumnya diganti SG tetap.
+ Uji              tools/uji/uji_solid_vein_union.py : union 900 m³ (dulu 1.200), tergali 300 / dilusi 600 / loss
+                 90 (zona 3 m) dan 0 (zona 0) m³ analitis; build lama gagal. uji_solid_vein.py bagian K
+                 mematikan union untuk menguji peringatan tampalan.
+
+
+
+
+                                     Petunjuk Teknis GC-Ex 0.24.120 / 0.24.119 · halaman 12 / 37
+8.11 Topo × Pit, batas permukaan blok, buka atap & legenda (BM 0.24.73)
+ Bagian        Cara kerja
+ Permukaan      web-src/topopit_bm.js ( TP ): TP.bangun(kT,kP) menumpang-susun segitiga TIN topografi
+ gabungan      dan pit (poligon cembung, Sutherland–Hodgman, indeks grid). Di tiap potongan kedua permukaan
+               bidang datar; garis d = ztopo − zpit = 0 lurus, bagian yang lebih rendah dipakai. Sisa segitiga topo
+               tanpa pit = topo; sisa pit tanpa topo = pit. Titik disatukan bila X, Y, Z sama (mm). Tanpa triangulasi
+               ulang (versi Delaunay ulang menyimpang sampai 10 m di jenjang pit data nyata).
+ Sumber         ov:topo / ov:pit = Data Spasial (TIN tinhr.js , sama dengan Reporting) atau md:<nama> =
+               permukaan DTM Data Referensi (segitiganya dipakai apa adanya). Hasil = MD.models jenis surf
+               dengan gab {t,p,src,at,nC} dan fsrc (0 topo / 1 pit, warna dua nada); TP.usang
+               membandingkan tanda sumber.
+ Batas          BX.ui.tpB ( bawah / pit ): TP.mask per blok (bit 1: z ≤ topo & z < pit; bit 2: pit ≤ z ≤ topo), di luar
+ permukaan     cakupan topo tidak lolos — aturan tepi sama dengan rpbm.js . Membungkus bxPass / bxSel
+               (kunci BX._tpk ).
+ Buka atap      TP.jejak : grid atap blok tampil (z atas blok maks per sel, diperlebar jarak tepi); TP.pasca
+               membuang segitiga permukaan yang titik beratnya di atas atap (topo / pit Overlay & permukaan DTM),
+               salinan trace di-cache.
+ Legenda       #tpLeg dari trace akhir ( TP.legHtml ): Block model (kelas tampil, bxClassInfo ), Permukaan,
+               Wireframe & solid, Lapisan lain; layout.showlegend=false selama kartu aktif; status di
+               localStorage gcex_tp_leg .
+
+ Uji            tools/uji/uji_topopit.py : Z gabungan = min(topo, pit) (selisih < 1e-9), jumlah blok ‘di antara
+               topo & pit’ = Reporting di dalam pit, buka atap tidak membuka lantai pit / area tanpa blok, legenda,
+               ekspor, pit dari DTM; build lama gagal.
+
+8.12 Bentuk permukaan & tema Block Model (BM 0.24.74 / DH 0.24.86)
+ Bagian        Cara kerja
+ Perapatan      TIN.rapat(src, 2) ( tinhr.js ): sumber berpemisah null (string) diberi titik tiap 2 m di setiap
+ string        segmen (cara Pit Studio densify ); awan titik tanpa pemisah dikembalikan apa adanya. Dipakai
+               Overlay desain pit (BM & DH) dan TP.tin('ov:pit') . Cache WeakMap per sumber.
+ Kupas tepi     TIN.build : segitiga dengan sisi > faktor × median dibuang hanya bila terhubung ke hull lewat
+               segitiga panjang lain (BFS di halfedges Delaunator). Hitungan ( tinz.js ) tetap memakai aturan
+               lamanya.
+ Garis          TP.garis(m) : string topo / pit Data Spasial; segmen tampil bila sumbernya yang lebih rendah di titik
+               tengah (±5 cm), diangkat 8 cm; trace _tpGaris ikut legenda & Buka atap; m.gab.garis .
+ Tema          skin_bm.js (khusus BM): body.skin-bm , variabel --sk-* (terang & gelap), mengungguli aturan
+               !important tema lama dengan selektor ber- #side . Tanpa perubahan DOM / fungsi.
+
+
+8.13 Node Data Spasial & sumber topografi Reporting (BM 0.24.75 / DH 0.24.87)
+ Bagian         Cara kerja
+ Node            TP.spKids ( topopit_bm.js ) menyisipkan sp.tp (tab TP : panel pTP / tpBox , pOverlay
+                disembunyikan) sesudah sp.pit , plus baris sp.+topo / sp.+pit ( addRow ). Model gabungan
+                ( m.gab ) tidak lagi tampil di Data Referensi.
+ Reporting →     RPX.keRef(nama, {x,y,z}) : file topografi Reporting menjadi model MD jenis:surf,
+ Project        survei:true, pts (Float64Array, disimpan lewat encTA) + TIN untuk tampilan; nama sama diganti;
+                sumber Reporting = wf:<indeks> .
+ Hitungan        zf() di rppit.js : model ber- pts dihitung dengan api("surf")(pts) (TIN titik + IDW
+                cadangan) — identik dengan sumber pt: lama; model tanpa pts tetap lewat mesh.
+
+
+
+
+                                   Petunjuk Teknis GC-Ex 0.24.120 / 0.24.119 · halaman 13 / 37
+8.14 Permukaan string di Reporting & DTM Surpac biner (BM 0.24.76 / DH 0.24.88)
+ Bagian        Cara kerja
+ rpSurf        sumber string dirapatkan TIN.rapat(o, 2) ; bila titik bertambah, TINZ.of(o, true) (opsi
+                tepi ): segitiga dengan sisi > faktor × median dibuang hanya bila tersambung ke hull lewat segitiga
+               panjang (BFS halfedges ), sama dengan TIN.build . Juga TP.zf (Batas permukaan). Awan titik:
+               tanpa perubahan.
+ DTM biner      dtmBin : header teks, titik batas 29 byte, END (dicari sesudah daftar titik, didahului 0, diikuti record
+               01/02), objek 01 (9 byte), trisolasi 02 (teks atribut), segitiga 03 (33 byte bila neighbours=yes: id, p1 p2
+               p3, n1 n2 n3), big-endian. Indeks = nomor record .str 1-based termasuk pemisah; segitiga di luar
+               jangkauan dibuang bila ≤ 0,5 %.
+ Topo × Pit    TP.tin("ov:topo") = TIN.build(TIN.rapat(topo, 2)) (dulu titik asli) → gabungan =
+ (BM           min( rpSurf topo, rpSurf pit). Overlay topografi (tampilan saja) tetap titik asli.
+ 0.24.77)
+ STR biner      strSeqBin : rekaman 29 byte + deskripsi teks berpanjang bebas (karakter cetak) sampai byte 0
+               rekaman berikutnya; cadangan = rekaman tetap 29+8k byte.
+
+8.15 Shell ala Ore Works (BM 0.24.78)
+ Bagian       Cara kerja
+ Toolbar       shell_bm.js memindahkan #top .tools (beserta tombol yang dipasang modul lain langsung ke
+               #top , mis. #fsBtn ) ke #bmTb ; id & handler tetap. #tbAll : eye kamera dinormalkan ke |eye|
+              bawaan √5,5, center 0. #tbBg → localStorage gcex_bm_latar ; selain Polos, TP.pasca
+              dibungkus agar latar Plotly transparan (gradasi CSS di #stage ).
+ Status bar   #sbXY dari plotly_hover (+ offX / offY ), #sbVE dari #zex . Arah pandang hanya di #cpTxt .
+
+ Menu teks    Dihapus di 0.24.79 (kembar dengan Project Tree).
+ Properti     SHELL.dock('kiri'|'kanan'|'lepas') memindahkan elemen #side (beserta #ptPH ) ke
+ (0.24.79)    #ptCol , #propR (kolom kanan, lebar gcex_bm_propW ) atau #propF (jendela, letak
+              gcex_bm_propF ); tombol .pdk disisipkan ulang ke #ptPH lewat MutationObserver.
+              SHELL.pohon(v) = kelas body.pt-treehide ; kolom kiri disembunyikan hanya bila Properti tidak di
+              kiri.
+ Cari          SHELL.cari(q) : PT.open disimpan, induk hasil dibuka, baris lain diberi .ptq-x (diterapkan ulang
+              lewat MutationObserver pada #ptree ); kosong → PT.open dipulihkan.
+ Kompas        cpDraw(rt, us) : vektor dunia diproyeksikan ke sumbu layar kamera (kanan rt , atas us ); lingkaran
+ 3D           di bidang XY → elips, jarum U/S, panah Z (titik bila < 7 px).
+
+8.16 Cache .mdl besar & ringkasan per RL (BM 0.24.82)
+ Bagian        Cara kerja
+ Folder        Bawaan GCEX_CACHE/mdl (Electron: userData/cache ). Pilihan pengguna disimpan di
+ cache          GCEX_CACHE/cache_root.txt ; cache ditulis ke <folder>/GC-Ex_cache_mdl . Folder tak tersedia
+               (drive dicabut) → kembali ke bawaan. API: GET /mdl/cache (folder, terpakai, ruang bebas), POST
+               /mdl/cache/root {path, hapus_lama} (uji tulis dulu).
+
+ Hapus         Satu pintu: Bantuan › Hapus cache block model besar ( POST /mdl/cache/clear ). Hanya folder ber-
+ cache          meta.json atau berakhiran .tmp yang dihapus, jadi folder lain tak pernah tersentuh.
+
+ Ringkasan     Model yang dibaca langsung dengan filter pit / topografi menyimpan m.mdl.path + bigPath ;
+ per RL         bsBack() memakai backend. bsRun memanggil /mdl/open sampai ready (progres di dialog;
+               cache dibangun sekali) lalu /mdl/benches atas seluruh file. Gagal (disk penuh) → pesan + kotak
+               folder cache. Uji: uji_shell_bm.py S11–S12.
+
+8.17 Pengayaan lembar Layout & Plot PDF (BM 0.24.87, layx_bm.js )
+Modul membungkus lyDef , lyPage , lyPanel , lyShow . lyPage kini mengembalikan ctx (bingkai,
+skala, fungsi gx / gy) dan menandai operasi: g = garis grid, el = elemen yang bisa digeser (north, bar,
+
+                                     Petunjuk Teknis GC-Ex 0.24.120 / 0.24.119 · halaman 14 / 37
+legend, inset, koord, note:i, tip:i), pv = hanya pratinjau (dilewati lyPdf ). LX.enrich menambah kop
+(tinggi kop 54 mm lewat LX.kopH ), mengganti gaya grid, menyisipkan label / catatan sebelum unclip ,
+tabel koordinat, inset, lalu menggeser elemen menurut L.pos (fraksi bingkai). Sakelar induk L.lx=false
+= keluaran lyPage asli. Uji: tools/uji/uji_layx.py L1–L8.
+
+8.18 Fitur Block Model di Drill Hole (DH 0.24.98)
+Drill Hole memuat shell_bm.js (dengan window.SHELL_APP='dh' ), topopit_bm.js , mdlsum.js +
+ mdlsum_dh.js (shim lyFmt , lyBench , SG tetap) dan surfgrid_dh.js (salinan SA.surfGrid / surfAt ;
+jaga tetap sama dengan Block Model). SA.mdlRun menerima st.pit / st.topo (aturan BM: pit =
+permukaan crest di atas atap blok; topografi = dasar blok di bawah topografi; di luar topografi
+dipertahankan), st.scan , st.maxN + histogram atap blok 0,25 m, st.topMin . SA.readMDL dua lintasan:
+bila lolos filter > SA.mdlMaxMem() , RL potong dihitung dari histogram dan yang dimuat bagian teratas.
+Gambar ulang sesudah kamera berhenti ( hires.js ) dibatasi HR_perlu() (hanya bila orthofoto tampil).
+Uji: tools/uji/uji_dh_port.py P1–P8.
+
+8.19 Kategori kolom impor & Validasi / edit tabel (DH 0.24.99, vgrid_dh.js )
+Modul disisipkan di lingkup skrip layar import (sebelum SA.sp= ) agar normH , feat , findCol , numV ,
+selV terlihat. Ia membungkus SA.buildMap , SA.elDefaults , SA.geoDefaults , SA.mapChanged ,
+SA.tog , SA.chkBoxes , SA.build , SA.validate , SA.valHtml , SA.preview .
+
+ Bagian             Cara kerja
+ Templat kolom       localStorage['gcex_dh_colmap'] = {peran: {nama kolom ternormalisasi: kunci}}; kunci =
+                    hole/e/n/rl/td/dip/azi, hole/dep/dip/azi, hole/fr/to/samp + el/cat/ign, hole/fr/to + kategori geologi.
+                    Urutan: templat > nama (alias H ) > isi kolom.
+ Tebakan dari isi   From/To = dua kolom angka berurutan dengan To > From ≥ 0 di ≥ 90 % dari 300 baris pertama;
+                    Hole_ID = kolom 1/2 yang ≥ 90 % teks.
+ Kategori geologi   SA.map.geo.kat[kolom] → geoCat[i].kat (tersimpan di proyek, ikut catMerge upsert) →
+                    CAT[i].kat ; gkCi(kat) dipakai sl_dh.js , ogs_dh.js , ogs3_dh.js sebelum tebakan
+                    nama.
+ Pemeriksaan        koordinat jauh: |v − median| > 8·1,4826·MAD + 150 m (RL: + 40 m), minimal 8 collar; Au = unsur
+ tambahan           pertama /^(au|gold|emas)/i > 500; nilai bukan angka dihitung dari tabel mentah (kecuali
+                    kosong, NA, <x, >x).
+ Editor (sebelum    tabel = SA.T[selV(peran)] diedit di tempat (cache T._f dibuang); Terapkan =
+ diproses)           SA.preview() .
+
+ Editor (sesudah    tabel disusun dari SA.D (collar + Grup bila ada, survey, assay + unsur + kategori, geologi);
+ diproses)          Bangun ulang = aturan SA.build (baris tak valid dilewati, kamus kategori diperluas) lalu
+                     PTD.apply (backup, upsPrev, muat ulang).
+
+ Grid               baris virtual (hanya baris terlihat digambar), sel bermasalah row·1024+kolom ; jumlah galat per
+                    slot dihitung otomatis bila total ≤ 300.000 baris.
+
+Uji: tools/uji/uji_dh_vgrid.py V1–V9.
+
+8.20 Kelas material popup & skala layar (BM 0.24.91, DH 0.24.100, skala.js )
+dbKelas()    = baris U.rules bermaterial (urut tabel) + entri U.sn yang namanya belum ada; popup
+ dbPop membuat tombol dbStrKelas(i,k) (no, col, d; string dalam ikut no & col bila tanpa fcol ).
+ dbRDel ikut menghapus U.sn bernama sama. Standar: localStorage['gcex_bm_kelas_std'] = {rules,
+sn, t}. Impor string: dbKelasN(no) sebelum aturan lama 17 → HG, 14 → LG.
+skala.js membungkus Plotly.newPlot / Plotly.react dan memasang .gxSkala pada plot dengan
+yaxis.scaleanchor='x' (2D; m/px = rentang x / xaxis._length ; VE = scaleratio ) atau scene gl3d
+
+
+
+                                     Petunjuk Teknis GC-Ex 0.24.120 / 0.24.119 · halaman 15 / 37
+(3D: titik pusat kamera diproyeksikan lewat cameraParams model·view·projection dan dataScale ; vektor
+data horizontal yang menjadi 1 px arah kanan layar memberi px/m). Rasio = m/px × 1000 / 0,2646 mm (96
+dpi). Diperbarui pada plotly_afterplot , plotly_relayout(ing) , ukuran jendela. Plot yang
+menggambar skala sendiri memberi gd.dataset.skala='off' (peta level OGS). Uji:
+ tools/uji/uji_kelas_skala.py K1–K6, S1–S5.
+
+
+8.21 Satu nomor string = satu warna (BM 0.24.94, strwarna_bm.js )
+SWN.dig()   / SWN.am() = daftar nomor → warna (dig: dbKelas , afRules sn/col, dbU().snc ; As-Mined:
+ cls , ws , amR().snc ). Pembungkus: dbStrSet (col → SWN.setDig + string bernomor sama; no →
+warna terdaftar), amPSet (col → SWN.setAm , x.col dihapus; sid → x.col dihapus), amInfo (warna =
+warna String ID bila tanpa x.col ), dbExport / dgExport / amStr / amDxf ( SWN.tanya : nomor > 1 warna
+→ SWN.perbaiki : warna terdaftar dipertahankan, lainnya ke nomor terdaftar untuk warna itu atau nomor
+kosong berikutnya). dbAci = SWN.aci (palet ACI 1–255, jarak berbobot luminans). Uji:
+ tools/uji/uji_warna_nomor.py .
+
+
+8.22 Gaya Surpac .ssi (BM 0.24.96, SWN.ssi di strwarna_bm.js)
+Format            teks:               STRINGS:            /           TRIOBJECTS: ;             baris
+ kunci=...HGS_color=lines=text=edges=markers=WARNA,... , kunci default , nomor, atau awal, akhir,
+langkah . Warna r=.. g=.. b=.. (0–1) atau nama (tabel NM ). colorOf : nomor tunggal → rentang
+pertama yang cocok → default. Skema rentang: a;b;..~range + warna~a -> b . Ekspor: denganSsi
+menangkap nama .str dari dgDl , lalu menulis <nama>.ssi : baris nomor yang dipakai (r g b dari warna
+GC-Ex) disisipkan sesudah default ; bila gaya situs diimpor ( dbU().ssiTxt ) seluruh barisnya
+dipertahankan kecuali nomor tunggal yang sama. SWN.dig/am memakai nomor tunggal gaya situs untuk
+nomor yang tidak ada di tabel GC-Ex. Uji: tools/uji/uji_ssi.py .
+
+8.23 Gaya bawaan Surpac & pemilihan nomor (BM 0.24.97)
+SWN.BAWAAN : teks .ssi legend Surpac situs (1–9 + 10..18, 99, 10 , default kuning). SWN.gaya()
+                                                                                            = .ssi
+situs yang diimpor, atau BAWAAN. SWN.dekat(c, asal, used) : nomor 1–99 yang belum dipakai dengan
+jarak warna tertimbang (0,3R 0,59G 0,11B) terkecil < 60, seri → terdekat ke nomor asal; dipakai
+ SWN.perbaiki sebelum “nomor kosong berikutnya”. tulis selalu memakai gaya() dan menambah
+TRIOBJECTS bila tidak ada. denganSsi mengganti/mengisi kolom ke-4 header STR menjadi SSI_STYLES:
+<nama>.ssi . Uji: uji_ssi.py S8–S9.
+
+
+8.24 Warna → nomor string (BM 0.24.98)
+Pembungkus dbRSet , dbSNset , afSet , amClsSet di strwarna_bm.js. Warna: SWN.nomorWarna(c, lain)
+mencari nomor 1–99 dengan warna gaya() terdekat (jarak tertimbang + 0,5 untuk nomor 1–9 agar seri ≥
+10 diutamakan), melewati nomor yang dipakai baris lain dengan warna berbeda; baris diberi nomor itu
+dan warna Surpac-nya. Nomor: SWN.warnaNomor(n) → warna baris. SWN.pal() mengisi <datalist
+id=swPal>    yang dipasang (pointerdown/focusin) ke input warna tabel tersebut. Uji:
+ tools/uji/uji_warna_otomatis.py .
+
+
+8.25 Daftar lubang 3D (DH 0.24.101)
+updatePlot   memakai visHoles() (dibungkus kp_dh.js : hanya anggota dataset / kampanye yang
+dicentang) untuk buildDH ; tanda tangan daftar ( visSig , panjang + hash Hole ID) masuk kunci cache
+DHC .   Analisis memakai visHolesK() (dataset aktif, juga saat disembunyikan). Uji:
+tools/uji/uji_bor_sembunyi_dh.py .
+
+
+
+
+                               Petunjuk Teknis GC-Ex 0.24.120 / 0.24.119 · halaman 16 / 37
+8.26 Ukur jarak, slabSurf, TP.garis (BM 0.24.99 / DH 0.24.102)
+web-src/ukur.js ( UKUR ): tombol dipasang skala.js lewat UKUR.pasang(gd, info, kotakSkala) pada
+plot spasial; klik = pointerdown di plot + pointerup ≤ 4 px (target pointerup bisa dragcover Plotly). 3D:
+SKL.proj3d(gd) (matriks kamera) memproyeksikan semua titik scatter3d / mesh3d tampil, titik terdekat
+≤ 14 px dipakai. 2D: xaxis.p2l / yaxis.p2l . DH slabSurf(traces,K,pos) sesudah TP.pasca : segitiga
+ovTopoS / ovPitS / _tpSurf dengan titik berat di slab + garis potong di bidang tengah. TP.garis
+melewati sumber yang > 60 % potongannya segitiga (3 titik / 4 titik tertutup, ≥ 50 potongan). Uji:
+uji_ukur.py , uji_sayat_permukaan_dh.py .
+
+
+8.27 Kinerja 3D & kerapian panel (BM 0.24.103 / DH 0.24.106)
+Profil CPU saat zoom: kode aplikasi 10–170 ms, sisanya render GPU — jumlah segitiga yang menentukan.
+Sesudah traces.push(od.tr) , segitiga ovTopoS dengan titik berat di dalam mesh ortho drape (opasitas
+≥ 0,99) dibuang (WeakMap __orCut ). HR.orPenuh() : piksel ortho ≤ HR.anggaran() → tanpa LOD (kunci
+cache tanpa HR.ver ). HR.perlu() menggantikan gambar ulang sesudah zoom di DH; OVC tidak
+dikosongkan.            web-src/tutup.js           ( TUTUP ):      CSS           body:not(.gxHintOn)
+.hint:not([id]):not(:has(button,input,select,...)) , tombol        #hintBtn ; tombol     .gxX   pada
+ #slabBar (sesi), #statsCard , #cpBox , .gxSkala (+ .gxUkurB ), localStorage gcex_tutup , tombol
+ #tutupBtn . Uji: uji_zoom_dh.py , uji_kerapian.py .
+
+
+8.28 Demo halus (BM 0.24.104 / DH 0.24.107)
+web-src/demohalus.js      ( DMH , sesudah demox.js ) membungkus dmPoint , dmHide , dmSet , dmClick ,
+ dgDraw , setCam , dmGo , dmStop hanya saat DM.on : kursor meluncur ( DMH.tempuh 650 ms) lalu aksi
+dijalankan (antrean dibatalkan saat Stop); ketik DMH.ketik 55 ms/huruf; titik digit baru dianimasikan
+lewat DG.hov ( DMH.garis 520 ms); kamera diinterpolasi dalam koordinat bola ( DMH.kamera 900 ms) lalu
+ __camNext diisi target. Uji: uji_demo_halus.py .
+
+
+8.29 Palet Keluarga GC-Ex di Block Model (BM 0.24.108)
+web-src/keluarga_bm.css    dipasang web-src/build.py sebagai <style id=keluargaBm> terakhir
+(sesudah brand_build ), hanya di Block Model. Variabel di html:root : --pr #9C5522, --prh #A85D27,
+ --pr2 / --ac #B8692E, --prs #F3E3D3, --top #1C2733, panel --sf #F7F5F0, --sk-* (skin_bm.js)
+dan --ptsel (ptree.js). Skrip kecil di <head> mengisi gcex_bm_latar =lembut bila belum ada;
+ #stage.bglat-lembut = gradasi #D9D6CC→#F8F6F1.
+
+
+8.30 Ganti palet warna (BM 0.24.109 / DH 0.24.111)
+web-src/palet.js    ( GXPAL ): jangkar = warna terukur palet bawaan tiap aplikasi; tiap hex ≤ 95 (aksen ≤
+45) dari jangkar digeser ke jangkar palet terpilih dengan selisih sama, teks asli tiap <style> disimpan di
+WeakMap; #keluargaBm dimatikan untuk BM Dasar; tombol utama = aksen digelapkan sampai kontras
+putih ≥ 4,5:1; DH punya jangkar teks (#1F2430, #1C2733) agar teks tidak ikut bilah kuning Dasar; latar 3D
+lewat #gxPalBg ; UI di #pView ( #gxPal ); localStorage gcex_palet_bm / gcex_palet_dh . Uji:
+ tools/uji/uji_palet.py .
+
+
+8.31 Penjaga kontras teks (BM 0.24.110 / DH 0.24.112)
+jagaKontras() di palet.js : untuk selektor .gcxm, #pjTime, .tb.pri, #top .tb, #jlrPita, .tplg-h,
+#status span   warna teks diukur terhadap latar efektif (alpha ditumpuk; gradien = semua titik warna
+alpha ≥ 0,5) dan dicampur ke putih/hitam per 8% sampai ≥ 4,5:1 (inline !important , ditandai data-gx-
+kon , dihapus dulu saat dihitung ulang). Dipanggil setelah ganti palet, 0,3 s & 3 s setelah mulai, dan
+
+
+
+                                Petunjuk Teknis GC-Ex 0.24.120 / 0.24.119 · halaman 17 / 37
+(dibatasi 400 ms) saat isi #top berubah. tombol() menarget 4,9:1. Bila bilah atas terang, #status
+memakai aksen kedua. Uji: tools/uji/uji_kontras_palet.py (audit semua teks tampil, 10 palet × 3
+panel).
+
+8.32 Pemilih bahasa antarmuka (BM 0.24.111 / DH 0.24.113)
+bahasa.js     (GXLANG) + bahasa_kamus.js (dibuat tools/bahasa/buat_kamus.py dari web-
+src/bahasa/kamus.tsv setiap build). Penerjemahan di tampilan: simpul teks yang induknya cocok dengan
+selektor tombol/label/judul/opsi/Project Tree, plus atribut title / placeholder . Kunci = teks inti (ikon
+depan & tanda baca belakang dipisah lalu dipasang kembali); pola angka memakai # . Teks asli disimpan
+di WeakMap sehingga kembali ke Indonesia memulihkan persis; teks yang ditulis ulang aplikasi dianggap
+asli baru. MutationObserver hanya aktif bila bahasa bukan Indonesia. Kode yang membandingkan teks
+tombol memakai GXLANG.asli(el) . Kunci localStorage gcex_bahasa . Uji: tools/uji/uji_bahasa.py .
+
+8.33 Block model terotasi (BM 0.24.112)
+bmrot.js    (BMR). Konvensi Surpac: bearing b = azimuth sumbu X model; ex = (sin b, cos b), ey = (−cos
+b, sin b); 90 = tanpa rotasi. SA.buildBM memanggil BMR.terapkan(m, cfg.rot) : mode lokal memutar
+pusat blok terhadap titik putar (bawaan sudut minimum), mode dunia hanya mencatat arah. m.x/m.y =
+koordinat lapangan, m.sx/m.sy searah sumbu model, m.rot = {b, ex, ey, mode, px, py} (ikut tersimpan
+di proyek; cfg.rot ikut di m.src.cfg ). bxSlabHit : setengah tebal = (sx|n·ex| + sy|n·ey| + sz|nz|)/2.
+ bxTraces : kubus dibangun di kerangka lokal ( BMR.lokal , cache WeakMap) lalu titik sudut diputar.
+Sayatan denah: poligon miring (raster bm2dimg dilewati). amRun, dbAuto, bxOutline, lyTon, lyComp,
+dbCorners, bxCorners, dmBMPick dicegat bila m.rot . Uji: tools/uji/uji_bm_rotasi.py .
+
+
+8.34 Sambungkan file (BM 0.24.114 / DH 0.24.116)
+sambung.js  (skrip halaman pembuka, bukan vsrc; menunggu FP ada). FP.loadSrc dibungkus: selama
+membaca sumber, FP.findFile yang gagal → FP.findDeep (BFS ≤ 5 tingkat, ≤ 600 folder, tanpa
+backup/export di akar; nama + ukuran) → FP.sambungDialog (showOpenFilePicker / input file; nama /
+ukuran beda → confirm; opsi FP.salinSumber ke sumber/<nama tercatat>). Hasil hanya ditanyakan
+sekali per loadSrc ; FP.srcState dan ekspor proyek tidak memunculkan jendela. Uji:
+ tools/uji/uji_sambung_file.py .
+
+
+8.35 Mode kerja, as-mined aman, bawaan Surpac, string ganda, perataan panel (BM 0.24.115
+/ DH 0.24.117)
+mode_kerja.js :    MODEKERJA.ke(dig|am)       menyimpan node terakhir per mode (localStorage
+ gcex_bm_mode ), mengatur AM.show dan folder PT.open ; nol() = Esc + SA.saveNow() + Plotly.purge ,
+ updatePlot ditahan sampai mode / panel dipilih. am_aman.js : amDig memanggil PT.mau node As-
+Mined sebelum lyApply (penyebab pindah ke fl.2d); dgFinish terluar memaksa closed bila AM.digOn
+& ≥ 3 titik; dgStart saat panel AM tampil = as-mined, dbDig mematikan AM.digOn ; AMA.hapus /
+hapusBanyak / dariDb dipanggil menu ⋯ ( flrev_bm.js , ptree_bm.js ); kunci dihormati lewat amBndDel
+/ AMK.isLk . am2.js amR() : R.sdef menandai bawaan; proyek tanpa poligon → floor/roof pickup , bndZ
+auto ; proyek berpoligon → flitch / flitch / active . amBndAdd : Z semua 0 diabaikan. Pita & buffer
+tidak diubah (keputusan pemilik: tanpa batas merusak bentuk). inner_z.js : Z string inner = median Z
+induk (dbInner, dbExport, dgExport, dgList). rata_panel.js : MutationObserver + ResizeObserver pada
+ #side ; gaya asli disimpan di atribut data-rata-* lalu dipulihkan tiap putaran; grid 2–4 kolom (span baris
+penuh bila select / tombol tak muat, isi sisa baris, marginTop penyejajar), grid > 2 kolom < 92 px →
+ repeat(auto-fit,minmax(92px,1fr)) , deretan tombol flex-wrap flex:1 1 auto , tabel lebar dibungkus
+
+
+
+
+                                 Petunjuk Teknis GC-Ex 0.24.120 / 0.24.119 · halaman 18 / 37
+.rataGeser . Legal: legal-gcex/  menimpa SYARAT / PENAFIAN / PIHAK_KETIGA di installer BM & DH
+(filter ! di extraResources legal ; FONT_OFL & QT_* tidak ikut). Uji: uji_mode_kerja, uji_am_aman,
+uji_bawaan_surpac_am, uji_inner_z, uji_rata_panel .
+
+
+8.36 Rotasi 3D turntable, penanda lantai nominal (BM 0.24.116 / DH 0.24.118)
+camKeep(layout) (gcex_base.html & gcex_dh_base.html) mengisi layout.scene.dragmode = turntable
+(nilai zoom / pan pilihan pengguna dibaca dari _fullLayout.scene.dragmode dan dipertahankan); config
+3D modeBarButtonsToRemove:['orbitRotation'] . Sebab lama: scene tanpa dragmode memakai bawaan
+Plotly = orbit (up tidak dikunci); turntable menormalkan camera.up ke Z walau viewSection meminta
+up miring. AMK.nominal(I) = I.calc && I.st.fl.none (lantai pick-up < 3 titik): ikon di sel , pita di
+ AMK.inline , akhiran Status di AMK.tsv , akhiran Keterangan di amRegRows . Uji: uji_rotasi_3d R0–R7.
+
+
+8.37 Sel as-mined di luar sebaran BM GC; hapus hasil (BM 0.24.117 / DH 0.24.119)
+amRun   (am2.js): setelah sel dari blok GC, pass kedua mengisi sel yang belum ada di bbox poligon pada
+grid amGrid() dengan p:-1 (tanpa blok GC); cl.go = NaN, pada mode UPD sel p<0 tidak diestimasi
+( est=0 ) sehingga cl.g NaN = kelas −1 abu-abu. Atap/lantai mengikuti mode (nominal / DTM / pick-up,
+Surpac = titik tengah). Konsumen c.p aman terhadap −1 (typed array di luar indeks = undefined);
+ amAuditCsv menulis baris khusus. amClearRes(all,diam) menghapus hasil flitch aktif / semua dan
+mempertahankan sel poligon terkunci. Uji: uji_am_luar_gc , uji_am_hapus_hasil .
+
+8.38 Estimasi penuh di luar BM GC; poligon SV dari As-Mined (BM 0.24.118–0.24.120)
+amRun : hash Hf  memuat semua komposit; sel p<0 pada mode UPD memakai Hf dan jalur estimasi
+penuh (kadar asli), sel lain tetap residu. SV.dariAM(semua) : poligon amBndAll() aktif →
+ addPoly(..,'am') dengan titik dikurangi offX/offY . SV.dariTitikAtap(semua) : amD().ptsR per file;
+flitch dari AMN.nama atau round((B0−medZ)/fh) ; outline() (alpha shape, par.aEdge ). Uji:
+ uji_am_luar_gc X4, uji_sv_dari_am .
+
+
+
+
+9. Dua jalur estimasi: vein dan berlapis
+
+
+
+
+Gambar 3. Vein dan endapan berlapis dikerjakan mesin yang berbeda, dengan wadah domain dan ruang hitung yang berbeda pula.
+
+
+
+
+                                     Petunjuk Teknis GC-Ex 0.24.120 / 0.24.119 · halaman 19 / 37
+Pertanyaan yang sering muncul: bagaimana aplikasi tahu tipe deposit saat estimasi? Jawabannya: tidak
+perlu tahu. Pembedanya struktural, bukan deteksi otomatis. Domain vein adalah solid 3D dan diestimasi
+pada koordinat asli; lapisan laterit adalah permukaan atap dan lantai yang diratakan dulu (unfold)
+sebelum variogram dihitung, supaya arah vertikal pelapukan tidak tercampur ke arah mendatar. Yang
+tidak mungkin dilakukan adalah mengestimasi vein memakai mesin laterit atau sebaliknya — dan itu
+memang disengaja.
+Sesar 3D. Bidang sesar dapat dicatat beserta dip, offset dan urutan umurnya (pre, syn, post). Sesar post-
+mineralisasi dengan offset membuat data dipulihkan dulu sebelum pemodelan, lalu model dan hasil
+estimasi digeser kembali. Sesar juga dapat dijadikan batas keras: sampel tidak dipakai menyeberang
+bidangnya.
+
+
+
+
+                                Petunjuk Teknis GC-Ex 0.24.120 / 0.24.119 · halaman 20 / 37
+10. Algoritme yang dipakai
+Seluruhnya diimplementasikan sendiri berdasarkan literatur ilmiah terbuka; tidak ada kode dari perangkat
+lunak komersial yang disalin.
+
+ Keperluan                   Metode                                                               Rujukan
+ Permukaan vein dari titik   thin-plate spline / radial basis function, dengan pilihan            Duchon 1976; Carr dkk. 2001
+ HW / FW                     interpolan spheroidal
+ Estimasi kadar              Ordinary Kriging, diskretisasi blok, pencarian elipsoid              Matheron 1963; Journel &
+                             bertingkat (pass)                                                    Huijbregts 1978
+ Variografi                  variogram eksperimental berarah, kipas arah, model                   idem
+                             nugget + struktur
+ Permukaan isosurface        marching tetrahedra                                                  Doi & Koide 1991
+ Endapan berlapis            unfold proporsional atau dari atap; opsi akumulasi 2D                praktik umum pemodelan
+                             (tebal × kadar)                                                      laterit
+ Geometri ore shoot          GT (kadar × tebal) per bor, kipas variogram di bidang                praktik umum vein geser
+                             vein, pitch / plunge / trend
+
+Mutu estimasi tiap blok dicatat sebagai atribut, bukan hanya kadarnya: est_pass (pass pencarian yang
+berhasil), est_nsamp (jumlah komposit), est_sor (slope of regression), est_ke (kriging efficiency),
+est_kv (kriging variance), serta est_nhole , est_dmin dan est_spasi yang menggambarkan kerapatan
+bor di sekitar blok.
+
+
+
+
+                                    Petunjuk Teknis GC-Ex 0.24.120 / 0.24.119 · halaman 21 / 37
+11. Kerangka blok AOI, estimasi waste & proporsi volume
+
+11.1 Kerangka blok AOI
+Block model dapat dibuat tanpa acuan model lama: grid persegi seluruh area of interest (ore dan waste),
+dipotong topografi aktif, dasar desain pit, rentang RL, dan poligon area. Permukaan yang dipakai sama
+dengan Reporting BM — permukaan segitiga (TIN) versi aktif bila ada, kalau tidak titik topografi / pit —
+sehingga volume yang dilaporkan konsisten dengan kerangka yang dibangun.
+Mode isi kekosongan mempertahankan block model aktif utuh beserta seluruh atributnya dan hanya
+membuat blok baru pada sel yang belum tercakup. Cakupan diuji per sel: setiap blok impor menandai
+semua sel AOI yang ditimpa kotaknya, jadi sub-blok maupun blok induk terbaca benar. Atribut kategori
+ AOI_ASAL membedakan impor dan kerangka ; blok kerangka berisi NaN pada atribut numerik dan
+kosong pada atribut kategori.
+Versi block model berjenis aoi menyimpan parameter saja, bukan bloknya; kerangka dibangun ulang
+saat versi itu diaktifkan. Batas aman 4 juta blok baru per pembangunan.
+
+11.2 Mengapa waste dihitung terpisah dari ore
+Di antarmuka, estimasi waste tidak terpisah: ia adalah bagian ⑥ di dalam menu Model Estimation (dan
+di dalam menu Stratified-Laterite untuk jalur berlapis), satu run, satu riwayat, satu block model keluar.
+Yang terpisah adalah populasi estimasinya, dan itu disengaja:
+ Alasan            Akibat bila ore dan waste disatukan
+ Stationaritas /   batas wireframe ore adalah lompatan kadar, bukan gradien. Satu populasi membuat kriging
+ hard boundary     meratakan kadar melintasi batas itu: blok waste di luar vein terangkat oleh komposit vein, blok ore
+                   di dalam tertarik turun. Yang terukur bukan dilusi nyata melainkan dilusi yang disebar
+                   interpolator — justru hal yang dicegah oleh domaining
+ Dua populasi      komposit di dalam vein bermean tinggi, CV ~1,2–1,9, nugget tinggi; komposit waste mendekati
+ statistik         batas deteksi dengan range jauh lebih panjang. Satu variogram tidak mewakili keduanya —
+                   karena itu ada pilihan variogram WASTE sendiri selain mewarisi variogram domain terdekat
+ Tujuan            hasil waste ditandai domain_est = WASTE , est_type = 3 dan tidak ikut pelaporan sumber
+ pelaporan         daya; kadarnya untuk dilusi, ore loss dan perencanaan pit. Angka yang dicampur menghilangkan
+ berbeda           pemisahan ini
+
+Integrasinya tetap ada di tempat yang benar: tiap blok waste dikrige memakai variogram dan elipsoid
+domain ore terdekat selama jaraknya di dalam ambang, sehingga kontinuitas lokalnya diwarisi dari
+pemodelan ore, bukan ditentukan sendiri. Hanya blok yang terlalu jauh dari domain mana pun yang jatuh
+ke IDW ( est_pass = 9 ).
+
+
+
+
+                                  Petunjuk Teknis GC-Ex 0.24.120 / 0.24.119 · halaman 22 / 37
+11.3 Estimasi waste — jalur solid domain
+ Unsur        Aturan
+ Blok         blok block model aktif yang pusatnya di luar semua solid domain; opsional hanya di bawah topografi
+              aktif dan/atau di dalam desain pit
+ Sampel       komposit dari interval bor yang tidak di-flag domain apa pun (hard boundary waste), dengan panjang
+              komposit dan top-cut tersendiri
+ Variogram    (a) variogram waste yang difit sendiri — dipakai untuk seluruh blok waste; atau (b) variogram domain
+              terdekat, dicari dari komposit ber-flag tiap domain, bila jaraknya ≤ ambang
+ IDW          untuk blok yang jaraknya melebihi ambang, dan untuk blok yang sampelnya tidak cukup untuk kriging.
+              Bobot 1 / jarakp, radius dan jumlah titik dapat diatur
+ Penanda       domain_est = WASTE , est_type = 3 . Blok IDW: est_pass = 9 dan est_sor / est_ke /
+               est_kv = −99
+
+
+  Ketiga ukuran keyakinan dibiarkan −99 untuk blok IDW dengan sengaja: slope of regression dan
+  kriging efficiency dihitung dari model variogram, dan model itu tidak berlaku di tempat yang jauh dari
+  domain. Angka yang dihitung dari model yang tidak berlaku lebih berbahaya daripada kolom kosong.
+
+Variogram waste sendiri. Menu Geostatistik menerima populasi WASTE (di luar semua domain) pada
+bilah Domain, sehingga seluruh alat yang ada — statistik, variogram arah & fan, fitting, KNA, uji estimasi
+— berlaku untuk populasi yang sama dengan sampel estimasi waste. Hasil fitting disimpan lewat Simpan
+ke WASTE (model variogram, elipsoid, pass, diskretisasi, top-cut, panjang komposit) dan ikut tersimpan
+di proyek.
+
+11.4 Estimasi waste — jalur berlapis (laterit)
+Jalur Stratified-Laterite punya penyimpanan ( SL.S ) dan mesin estimasinya sendiri, jadi waste-nya
+dikerjakan terpisah — dan di ruang unfold, karena pada endapan berlapis kadar berubah mengikuti
+kelengkungan permukaan, bukan jarak lurus 3D.
+ Zona      Blok                                                         Sumbu ketiga unfold
+ bawah     di bawah permukaan terbawah model                             z_dasar(x,y) − z_blok
+
+ atas      di atas kontak teratas, masih di bawah topografi              z_blok − z_atap(x,y)
+           aktif
+ (luar)    di luar cakupan grid permukaan                               tanpa kerangka unfold → elevasi apa adanya
+                                                                        (opsional)
+
+Sampel: komposit dari interval yang kodenya tidak dipetakan ke lapisan mana pun; tiap komposit
+ditempatkan ke zona sesuai posisinya sendiri dan hanya dipakai untuk blok di zona yang sama.
+Metodenya IDW anisotropis (elipsoid r1/r2 horizontal searah azimut, r3 pada sumbu unfold) — bukan
+kriging, karena variogram sebuah lapisan berlaku di dalam lapisan itu dan di luar seluruh lapisan tidak ada
+domain yang variogramnya pantas diwarisi. Hasil: sl_pass = 9 , sl_ns , dan kategori sl_lapisan =
+WASTE (di luar lapisan) . Blok di atas topografi adalah udara dan tidak ikut.
+
+
+  Estimasi lapisan yang dijalankan ulang membentuk SL.S baru, sehingga estimasi waste laterit ikut
+  terhapus dan harus dijalankan ulang sesudahnya.
+
+
+
+
+                                     Petunjuk Teknis GC-Ex 0.24.120 / 0.24.119 · halaman 23 / 37
+11.5 Sub-blocking di batas solid & atribut sb_frac
+Blok yang menyeberangi batas solid dapat dipecah 2 × 2 × 2, berulang 1–3 tingkat. Pemecahan di ketiga
+sumbu bersamaan disengaja: .mdl Surpac adalah octree dengan tingkat yang sama di ketiga sumbu,
+sehingga blok anak tetap jatuh di kisi octree dan model masih bisa ditulis balik. Uji menyeberang
+memakai kisi 3 × 3 × 3 (27 titik) di dalam kotak blok. Batas ukuran minimum dihitung dari ukuran blok
+dominan dibagi 2tingkat per sumbu, sehingga sub-blok yang sudah ada tidak dipecah ulang. Atribut blok
+anak diwarisi dari induknya.
+Atribut sb_frac (0–1) menyimpan proporsi volume blok yang berada di dalam solid, dihitung dengan
+integrasi titik-tengah 10³ = 1.000 titik per blok perbatasan. Reporting BM dapat menimbang volume &
+tonase dengan atribut itu; blok berproporsi 0 tidak dilaporkan. Kadar tidak dikalikan proporsi — kadar
+rata-rata ditimbang tonase, yang sudah berproporsi.
+ Pengujian                                                                      Titik pusat     Ditimbang sb_frac
+ Vein mendatar tebal 4 m, blok 5 m, tanpa pemecahan                             −100%           0,00%
+ Sama, 1 tingkat pecah                                                          +25%            0,00%
+ Sama, 3 tingkat pecah                                                          −6,3%           0,00%
+ Bola radius 30 m, blok 5 m, tanpa pemecahan                                    +0,80%          +0,02%
+
+
+  Untuk volume, sb_frac yang menyelesaikan masalah; sub-blocking membaik tetapi berayun, karena
+  pembulatan titik pusat tidak hilang hanya dengan memperkecil blok. Sub-blocking tetap berguna
+  untuk resolusi kadar di dekat kontak dan geometri dig block. Sub-blocking mengubah posisi blok,
+  jadi jalankan sebelum estimasi.
+
+
+
+
+                                  Petunjuk Teknis GC-Ex 0.24.120 / 0.24.119 · halaman 24 / 37
+12. Klasifikasi keyakinan sumber daya
+Di Reporting BM, GC-Ex dapat mengusulkan kelas Measured / Indicated / Inferred per blok dari atribut di
+atas, lalu melaporkan tonase dan kadar per kelas beserta kurva grade × tonase bertumpuk. Aturan
+bawaannya:
+ Kelas                  Syarat bawaan (semuanya dapat diubah)
+ Measured               pass ≤ 1, komposit ≥ 12, SoR ≥ 0,75, lubang bor berbeda ≥ 3, spasi bor ≤ 25 m
+ Indicated              pass ≤ 2, komposit ≥ 7, SoR ≥ 0,45, lubang bor berbeda ≥ 2, spasi bor ≤ 50 m
+ Inferred               blok terestimasi lainnya
+ Belum terklasifikasi   blok tanpa estimasi
+
+Dua syarat terakhir penting: jumlah komposit saja bukan ukuran kerapatan bor. Dua puluh komposit dari
+satu lubang bor tidak sama artinya dengan dua puluh komposit dari enam lubang — dan dengan aturan
+ini blok seperti itu jatuh ke Inferred, bukan Measured.
+
+  ⚠ Ambang di panel adalah usulan geostatistik yang dapat diulang, bukan keputusan klasifikasi.
+  Penetapan kelas tetap wewenang Competent Person sesuai KCMI / JORC, yang juga menimbang
+  hal-hal yang tidak terbaca dari angka: kemenerusan geologi antar bor, keyakinan pada model
+  domain, kualitas QAQC, ketersediaan data densitas, dan kelayakan penambangan.
+
+
+
+
+                                  Petunjuk Teknis GC-Ex 0.24.120 / 0.24.119 · halaman 25 / 37
+13. Laporan beberapa desain pit & progres topo-ke-topo
+Reporting BM memakai satu topografi dan satu desain pit: yang sedang aktif. Dua pekerjaan rutin karena
+itu tidak pernah menghasilkan angka berdampingan — membandingkan fase pit, dan menghitung
+material yang benar-benar tergali antara dua survei. Tab ④ Pit & progres (ada di Drill Hole maupun Block
+Model) mengerjakan keduanya.
+ Mode             Yang dihitung
+ Per desain pit   untuk tiap desain pit yang dicentang: blok di bawah satu topografi yang sama dan di atas desain pit
+                  itu. Satu baris per pit, plus baris tambahan = selisih terhadap pit sebelumnya
+ Progres topo-    blok di bawah topografi lama dan di atas topografi baru = material tergali antara dua survei; seluruh
+ ke-topo          atribut kadar dapat dilaporkan sekaligus
+
+Cara pemasangannya penting untuk dipercaya. Modul ini tidak menyalin mesin perhitungan Reporting.
+Ia mengisi RP.ovr (permukaan atas / bawah), memanggil rpRun() milik aplikasi sekali untuk tiap target,
+lalu mengumpulkan hasilnya. Akibatnya semua batasan lain — domain, poligon, rentang RL, filter atribut,
+SG, sb_frac , daftar cut-off — berlaku apa adanya, dan angkanya pasti sebanding dengan laporan biasa.
+Satu-satunya yang diganti adalah permukaan.
+ Hal              Perilaku
+ Sumber           Drill Hole: versi topografi / desain pit di Data Spasial (DXF 3DFACE / .dtm = TIN) dan wireframe di
+ permukaan        node Import Wireframe Geologi. Block Model: permukaan DTM di Data Referensi dan wireframe
+                  geologi. DTM segitiga dipakai persis seperti Surpac; titik / kontur diinterpolasi IDW
+ Di luar          blok tidak dihitung dan dilaporkan terpisah sebagai di luar DTM
+ jangkauan DTM
+ Kadar            logam tambahan ÷ tonase tambahan — bukan rata-rata dua kadar. Hanya benar untuk pit
+ tambahan antar   bersarang; untuk pit terpisah baca baris per pit saja
+ pit
+ Atas & bawah     hasilnya 0 blok (bukan angka negatif) — itu petunjuk, bukan galat
+ tertukar
+ Blok dihitung    utuh menurut titik pusatnya, kecuali block model sudah dipecah dan sb_frac dinyalakan di tab
+                  ①
+
+Uji yang dijalankan sebelum rilis membandingkan hasil kedua mode dengan hitungan bebas: jumlah blok
+dihitung ulang langsung dari rumus kerucut pit data latihan, tanpa melewati jalur DTM. Pada data latihan
+selisihnya 0,4–0,5% (3.384 vs 3.398 blok; 16.103 vs 16.112; 2.439 vs 2.452) — berasal dari pembulatan
+segitiga DTM terhadap kerucut matematisnya, dan kedua aplikasi memberi angka yang sama persis.
+
+  ⚠ Hasil progres topo-ke-topo adalah block model di antara dua permukaan, bukan timbangan.
+  Rekonsiliasi sebenarnya tetap membandingkannya dengan tonase ROM / pabrik: survei topografi
+  punya ketidakpastian sendiri, dan kadar blok adalah hasil estimasi.
+
+Data latihan bawaan untuk Demo
+Berkas data simulasi yang dipakai buku tutorial dititipkan di dalam installer ( resources/data-latihan )
+dan dibaca lewat protokol internal gcexfile://latihan/<nama berkas> . Dua tombol memuatnya: ⇩ Muat
+data latihan simulasi di halaman import, dan ⇩ Muat data latihan & jalankan Demo di menu Demo.
+Impornya memakai jalur yang sama dengan yang dipakai pengguna ( SA.slotFile / SA.addSp /
+ SA.bmPick / SA.go ), lalu permukaan desain pit & survei bulanan masuk lewat jalur pengguna juga: Drill
+
+
+
+                                    Petunjuk Teknis GC-Ex 0.24.120 / 0.24.119 · halaman 26 / 37
+Hole spAdd (versi Data Spasial; topografi aktif & centang overlay dipulihkan sesudahnya), Block Model
+mdImport(…, 'surf') ke Data Referensi; wireframe Leapfrog mdImport(…, 'geo') — jadi tidak ada jalur
+baca kedua yang bisa berbeda hasilnya.
+ Aplikasi     Berkas yang dititipkan
+ Drill Hole   SIM_collar / survey / assay / geologi.csv , SIM_topo_xyz.csv ,
+              SIM_BM_GC_kadar.csv (model berisi kadar: demo tidak menjalankan estimasi),
+              QV_Lensa2_Leapfrog.obj , SIM_pit_fase1/2.dxf , SIM_topo_akhir_juni/juli.dxf
+
+ Block        SIM_BM_GC_kadar.csv , SIM_pit_fase1/2.dxf , SIM_topo_akhir_juni/juli.dxf
+ Model
+ Tidak        data laterit, vein bercabang, upsert, database rusak, QAQC — tetap dari GC-Ex-<versi>_2_Data-
+ dititipkan   Latihan.zip pada Release, supaya installer tidak membesar tanpa guna
+
+
+Langkah demo yang memang menjalankan perintahnya menampilkan hasil sungguhan di bilah bawah —
+jumlah interval yang diusulkan, jumlah string, volume solid, jumlah komposit & CV, rekomendasi KNA,
+jumlah dig block beserta ton @ kadar, dan tonase per fase pit serta progres topo-ke-topo. Angkanya
+dibaca dari hasil perhitungan saat itu, bukan ditulis tangan di dalam program, sehingga bisa dicocokkan
+dengan buku tutorial. Langkah yang perhitungannya memakan waktu menit (upsert, Model Estimation,
+kerangka AOI, sub-blocking, estimasi waste, klasifikasi) dijelaskan tanpa dijalankan; angkanya ada di
+buku tutorial.
+
+Tombol Demo
+Tur otomatis di bilah atas kedua aplikasi disusun ulang mengikuti urutan buku tutorial (bukan urutan
+menu), keterangan tiap langkah dipendekkan menjadi satu kalimat, tempo bawaan 0,55× durasi lama
+dengan pembaruan kursor 20 fps, dan pilihan kecepatan menjadi Pelan / Sedang / Cepat / Kilat. Demo
+dijalankan di atas data yang sedang terbuka; langkah pertamanya menyebutkan dataset itu dan
+mengingatkan bila yang terbuka bukan data latihan simulasi. Langkah baru ditambahkan untuk menu
+yang belum pernah masuk demo: serap wireframe Leapfrog, kerangka AOI & sub-blocking, estimasi
+waste, autorun, pemeriksaan dig block, preset kelas, ringkasan harian, laporan periode, dan laporan per
+desain pit / progres topo-ke-topo.
+
+Kinerja 3D: lapisan yang tidak berubah tidak dikirim ulang (Drill Hole 0.24.42)
+Plotly gl3d meng-update setiap lapisan setiap kali satu lapisan saja berubah. Block model latihan (66.147
+blok, ±940 ribu titik sudut setelah sisi dalam dibuang) membuat setiap geser sayatan atau ganti centang
+±1,3 s kerja JavaScript. glskip_dh.js melewati update() bila objek lapisan masukan sama persis
+dengan panggilan sebelumnya (properti tingkat atas identik per referensi, objek kecil per isi JSON,
+visibilitas dan dataScale adegan sama). Hasil ukur data latihan: gambar ulang 1.290 → 158 ms, 3× klik
+Maju sayatan 3.690 → 494 ms. Maju / Mundur memakai jalur ringan slider (gambar penuh sekali setelah
+350 ms); Ore Geometry tidak menghitung otomatis saat dibuka; Geostatistik memakai ulang hasil bila
+sayatan, data & setelannya sama.
+
+Jeda saat berganti panel / atribut & kotak Kinerja (BM 0.24.47 / DH 0.24.54)
+Hasil profil per node ( tools/uji/profil_panel.py ): berpindah panel sendiri murah (< 35 ms). Yang
+mahal: (1) ganti atribut warna — Block Model membangun ulang geometri kubus per kelas (1–2 dtk pada
+66 ribu blok), Drill Hole membangun ulang semua segmen + teks hover (1–3 dtk pada 1.600 hole) lalu
+Plotly.react ±1 dtk; di Drill Hole klik atribut sempat memanggil updatePlot dua kali (mode lintasan +
+nilai) — kini sekali ( trajModeDiam ); (2) centang overlay — dengan autorange rentang sumbu berubah →
+dataScale adegan berubah → semua lapisan diunggah ulang; (3) resize jendela / panel memicu
+
+
+
+
+                                   Petunjuk Teknis GC-Ex 0.24.120 / 0.24.119 · halaman 27 / 37
+Plotly.Plots.resize      berulang; (4) dialog Satuan elemen memanggil elRefresh walau tidak ada yang
+diubah.
+Perbaikan: glskip.js kini dipakai kedua aplikasi dan membandingkan larik per nilai (panjang +
+checksum seluruh isi untuk larik angka, 16 contoh untuk larik teks; GLSKIP.debug=true mencatat alasan
+tiap update di GLSKIP.alasan ), bukan per referensi; setiap lapisan diberi uid tetap (hash nama + urutan
+ke-n; lapisan bor dhTraj / dhNoData / dhCollar / dhLblAssay / dhLblHole ) karena tanpa uid Plotly
+mencocokkan lapisan lama-baru menurut posisi dalam daftar — menyisipkan satu overlay menggeser
+semua lapisan di belakangnya dan semuanya diunggah ulang; dataScale gl3d ternyata dihitung dari
+batas data semua lapisan (bukan rentang sumbu), maka ditambah lapisan dua titik tak kasatmata
+ _rentang di pojok rentang tetap sehingga overlay di dalam kotak tidak mengubah skala (hasil: centang
+topo / collar di Drill Hole = 0 lapisan di-update; Block Model 10 dilewati, 1 di-update); rentang sumbu 3D
+tetap ( rngTetap : gabungan rentang untuk filter hole / bench / sayatan yang sama; filter berganti =
+dihitung ulang seperti autorange; rasio aspek dari rentang tetap itu juga) sehingga centang overlay tidak
+memaksa unggah ulang; cache 6 pemilihan blok ( BX.scL ) + 6 geometri kubus ( BX.mcL ) dan 4 hasil
+ buildDH ( DHCL ) — kembali ke atribut yang pernah tampil tidak dihitung ulang; reset “polos” BX.sc={}
+dari modul lain (unit, SG, laporan) tetap membuang semua cache; uiResize ditunda 40 ms dan dilewati
+bila ukuran tidak berubah; elUnitDlg hanya menyegarkan bila ada perubahan. Uji
+ tools/uji/uji_cache.py : tanda tangan lapisan (nama, jumlah titik / segitiga, jumlah koordinat) + teks
+statistik dari cache harus identik dengan hitung ulang tanpa cache; uji_glskip_gambar.py : PNG adegan
+dengan dan tanpa glskip identik.
+Kotak     Kinerja    &    grafis ( kinerja.js , panel Tampilan & performa) membaca
+ WEBGL_debug_renderer_info : bila renderer SwiftShader / llvmpipe / Microsoft Basic Render / WARP, 3D
+digambar prosesor — ini penyebab paling mungkin bila jeda terasa di laptop walau pengukuran di atas
+sudah kecil. Kotak mencatat 12 aksi terakhir (sinkron, long task, panggilan Plotly) dan tombol Salin
+laporan kinerja menyalin teksnya. Catatan ukur: pada lingkungan uji tanpa GPU, waktu render
+( (program) ) tidak mewakili; bandingkan waktu sinkron JavaScript.
+
+Slicer, panel Assay, permukaan overlay, STR deskripsi teks (DH 0.24.56 / BM 0.24.49)
+Permukaan topo & pit tidak pernah tampil di 3D Drill Hole: pengaman Plotly.react ( _gcexSafe )
+membuang setiap mesh3d tanpa i/j/k — padahal permukaan topo / pit adalah mesh Delaunay (tanpa
+indeks). Kini mesh tanpa indeks sah bila ≥ 3 titik. Ditambah ovWarna (seragam / gradasi) + ovTopoCol /
+ ovPitCol di panel Overlay kedua aplikasi; kunci ovCache memuatnya. Sekalian: uid lapisan hasil
+hitungan dihitung ulang tiap gambar (objek dari cache membawa uid lama → dua lapisan ber-uid sama →
+Plotly membuang satu).
+Slicer ( ui4_dh.js , menggantikan menu Sayatan ▾): mode baru sMode=S di secGeom() — bidang dari
+ slDip / slAz (dip azimuth; strike = azimuth − 90°) melalui pusat slX/slY/slZ (koordinat asli); dip <
+0,5° dikembalikan sebagai geometri H (plan, pos = elevasi) sehingga semua jalur lama (2D, slab bar,
+geostatistik) tetap berlaku; slStep = langkah stepPos terpisah dari thick . window.SLICER = {open,
+close, set(dip,az), pusat(x,y,z)} untuk Demo / uji. Pusat pandangan dihitung dari scene.camera.center
+(koordinat ternormalisasi → data). Riwayat geostatistik ( gsgGeo ) menyimpan nilai Slicer.
+Node Assay → tab Warna (panel “Assay — tampilan kadar”: elementFilter & cutoff pindah dari
+pData); sub-node unsur info:1 ( ptree.js : klik diabaikan, kelas .info ); node set.w dihapus. Nomor
+lingkaran (①…) dihapus dari semua label; pengelompokan bagian Geomodeller ( key() ) kini mengenali
+judul h4, bukan nomornya; uiSecTabs membuang nomor dari label tab.
+
+
+
+
+                                 Petunjuk Teknis GC-Ex 0.24.120 / 0.24.119 · halaman 28 / 37
+STR biner Surpac ( bigline.js readStrS ): rekaman = [0x00][int32 string][Y][X][Z] 29 byte lalu
+deskripsi teks berpanjang bebas (“,2”, “,Lensa A”) sampai byte 0x00 berikutnya; 4 byte awalan sesudah
+header; 29 byte nol = pemisah string; bantalan nol + END. Pembaca lama (deskripsi 8 byte biner per
+kolom, rekaman tetap) tetap sebagai cadangan strTetap bila > 50 % rekaman tidak sah. Uji
+ uji_str_desc_teks.py : biner-teks = teks = biner-lama, kedua aplikasi. Garis plan bor utuh (tanpa putus-
+putus) di 3D dan peta.
+Block Model besar: bxTraces memakai LOD bila blok terpilih > bxLim3D() — sel = ukuran blok induk
+terbesar × faktor 2k (dinaikkan sampai jumlah sel ≤ batas), kelas per sel = dominan menurut bobot
+volume, model tiruan mm dialirkan ke pembangun kubus yang sama (culling sisi bersama, potongan
+flitch) sehingga seluruh model & semua kelas tampak; BX.lim3d={shown,tot,lod,f,nAsli} , legenda
+memakai nAsli . Dulu kelas yang tidak muat disembunyikan. Drill Hole masih memakai sampel titik
+( BXCAP ) untuk kasus yang sama. Jangkar area: SA.go hanya memanggil ab() untuk file spasial yang
+overlap dengan collar atau (tanpa collar) block model; titik file yang tidak overlap dibuang
+( out.length=_ob ); SA.readLinesInto tidak lagi memanggil ab per titik (mengembalikan x0..z1;
+ bigline_patch memberi segs.forEach tiruan dua pojok). SA.reAnchor(m) (BM): jangkar proyek
+tersimpan > 100 km dari batas block model dan tanpa collar → D.anch = batas model, titik topo / pit > 50
+km dibuang, simpan proyek + work, location.reload() .
+
+Resolusi permukaan & ortho, penyamaan BM ↔ DH (BM 0.24.50 / DH 0.24.57)
+TIN penuh ( web-src/tinhr.js + delaunator.min.js , ISC): permukaan topo & pit dibangun SEKALI per
+sumber titik dari seluruh titik (cap 400 rb; lebih dari itu satu titik per sel), segitiga sliver di tepi (sisi > 8×
+median) dibuang, lalu trace memakai i/j/k tetap — Plotly tidak men-triangulasi lagi per zoom, glskip
+bisa melewatinya. Dulu: mesh tanpa indeks dari 15 rb titik terdesimasi (survei 33 rb titik tampil separuh).
+Cadangan otomatis ke cara lama bila Delaunator tidak ada. TIN.info() untuk diagnosis.
+Ortho: Resolusi bawaan Otomatis (nilai 0) = HR.resFor dengan anggaran menurut profil Kinerja
+( HR.anggaran() : Hemat 300 rb, Seimbang 800 rb, Penuh 1,5 jt titik; batas nx*ny di orthoTrace ikut),
+tidak lebih halus dari piksel ortho; dulu bawaan 2 m. Zoom kamera 3D kini dipakai untuk memperkirakan
+extent tampilan ( HR.fromCamera : pusat kamera → koordinat data, lebar ∝ jarak mata / 2,165, margin 1,8×)
+karena rentang sumbu tetap tidak lagi berubah saat zoom; HR.attach memasang pada #plotDiv . Zoom
+masuk = area kecil = resolusi lebih halus pada anggaran sama.
+Penyamaan BM ↔ DH: Drill Hole kini memakai LOD sel untuk block model > 120 rb blok (dulu sampel
+titik), SA.reAnchor dan pengecualian file spasial tidak-overlap juga ada di DH; Block Model mendapat
+Slicer ( sec_bm.js , mode sMode=S di secGeom , langkah Demo Slicer). Reporting Block Model BM
+( rpbm.js ) adalah port langsung dari Reporting BM Drill Hole: bagian, filter, constraint dan hasilnya sama;
+perbedaan hanya label (BM: tinggi / RL acuan flitch & tombol = flitch aktif; DH: Densitas, Unsur divalidasi).
+
+Solid Vein Aktual (trial) — Block Model 0.24.51
+Modul web-src/svein_bm.js (hanya Block Model; terdaftar di EXTRA build.py ), panel #pSV / tab SV ,
+node Project Tree sv dari svTree() (dipanggil ptree_bm.js ). Data di BX.ui.sv = {per:
+[{id,name,from,to,polys:[{top,bot,pts,src,on}],par,res}],cur,filt} — ikut proyek seperti amData ;
+geometri hasil tidak disimpan, dibangun ulang ( SV.build ) saat diperlukan. Titik atap = amD().ptsR (satu
+sumber dengan As-Mined).
+Algoritma (mengikuti Surpac). (1) Ring tiap poligon dibuat berlawanan jarum jam, Z sudut = IDW titik
+atap dalam radius & pita RL flitch (atau RL atas flitch). (2) Poligon dua flitch berurutan dipasangkan bila
+ dPoly (jarak datar tepi-ke-tepi, 0 bila bertumpuk) ≤ jarak sambung maks; flitch kosong memutus. (3)
+Komponen 1–1 langsung di-loft; 1–n / n–1: ring pemilik dibelah garis bagi tegak lurus sumbu centroid anak
+
+                                   Petunjuk Teknis GC-Ex 0.24.120 / 0.24.119 · halaman 29 / 37
+( splitRing , titik potong disisipkan ke semua ring yang memuat sisi itu supaya tidak ada T-junction). (4)
+ loft = triangulate between segments: tanpa resample, dynamic programming di kisi (m+1)×(n+1)
+dengan biaya luas segitiga (minimum surface area), + kuadrat diagonal (equi-angular) atau + selisih
+posisi keliling (proporsional); semua titik awal dicoba. (5) Tutup atas = ear clipping ( ears ), opsional
+disisipi titik pick-up di dalam poligon + Lawson flip sisi dalam ( refine ); pulau terbawah: dinding tegak ke
+RL bawah flitch + tutup bawah. (6) Validasi per pulau ( edges ): tiap sisi berarah harus punya pasangan
+berlawanan tepat satu; volume = jumlah tetrahedron bertanda ( volume ), orientasi dibalik bila negatif.
+Tampilan. Garis poligon digambar lewat pembungkus dgTraces (3D & plan 2D) selama centang node
+menyala; titik atap hanya saat node sv aktif / mendigit. Solid: bila Daftarkan ke Wireframe geologi
+menyala masuk MD.models ( jenis:geo , tanda sv / svn , ikut SA.mdPack ) sehingga tampil di 3D, sayatan
+2D dan daftar domain Reporting; bila mati tetap digambar langsung sebagai mesh3d . SV.lihat()
+mengubah kotak batas vein ke koordinat kubus adegan Plotly (rentang sumbu × rasio aspek) lalu
+menyetel scene.camera center / eye. Digitasi memakai mesin DG dengan penanda DG.svm : dgSnapHook
+snap ke titik atap, dgFinish dibelokkan ke periode (tidak masuk daftar string / dig block). Ekspor: DTM
+(OBJECT / TRISOLATION per pulau, indeks tetangga) + STR, DXF 3DFACE, CSV. Uji:
+ tools/uji/uji_solid_vein.py (prisma volume eksak, pulau terpisah, flitch kosong, cabang, cekung 3
+metode, atap pick-up, tampil 3D, baca-ulang DTM, digit & simpan).
+0.24.52 — sesudah uji pick-up nyata. Titik atap membawa nama file ( q.f dari amPtsFile ; dulu CSV
+dikelompokkan menurut kolom kode). SV.flParse(nama) membaca RL flitch dari pola _<atas>_<bawah>_
+(tanda hubung = koma desimal), isian tabel menimpanya ( filt.fl ); ptsLv(top) = titik file ber-flitch itu
+(file tanpa flitch: pita Z lama). zRoof : titik berimpit ≤ 2 cm memberi Z persis. SV.outline(Q, L) = alpha
+shape: Delaunay ( Delaunator ), buang segitiga bersisi > L, sisi yang dipakai satu segitiga dirangkai jadi
+loop (belokan paling kiri di titik jepit), lubang & serpihan < 1 m² dibuang. Catatan: sArea() modul ini
+negatif untuk loop berlawanan jarum jam. Bawaan dmax 3 m.
+0.24.53 — berdiri sendiri. Titik atap pindah ke BX.ui.sv.pts (tidak lagi amD().ptsR ); pembaca
+ SV.bacaCsv / SV.importFiles (upsert per nama file); fromAM / fromDB dihapus. Penyunting titik sendiri:
+ SV.edit(id) / SV.edDone(batal) , kanvas #svCv , peristiwa mouse ditangkap di #plotDiv (capture)
+hanya saat mengenai titik / pegangan tengah sisi. p.stale menandai solid usang. polysOf(p) +
+ par.kum = bangun kumulatif lintas periode. Tampalan poligon satu flitch: luas diukur dengan kisi di irisan
+kotak batas, volume ganda = luas × (atap rata-rata terendah − RL bawah), masuk res.ovl dan
+peringatan; geometri belum digabung.
+
+As-Mined sesudah uji data nyata — Block Model 0.24.54
+Modul web-src/amnyata.js (BM saja, sesudah amroof.js di EXTRA ) membungkus fungsi As-Mined
+yang ada: amBndFile (CSV / TXT ditangani di sini: AMN.csvPts → satu poligon, AMN.nama(nama) →
+ {top,bot,date,pit} , diteruskan sebagai argumen ketiga amBndAdd(pts,name,opt) ; titik juga masuk
+ amD().ptsR dengan upsert per nama file), amR (sekali per proyek: bila R.cls masih persis bawaan,
+ AMN.pakaiKelas mengisi dari AMN.kelasModel() — rumus IIF di BX.m.mdl.expr yang kini disimpan
+pembaca .mdl, cadangan: kadar terendah tiap kategori kolom material), am3Traces ( AMN.solid(I) : ring
+poligon dirapatkan + kisi dalam, Delaunay, segitiga bertitik berat di luar poligon dibuang, Z atas =
+ amRoofFn , Z bawah = amFloorFn / RL bawah; AM3.sol bawaan menyala, AM3.sb bawaan mati),
+ am3Toggle (zoom otomatis) dan am3Box / amPanel (tombol & keterangan). AMN.zoom(semua) : 3D =
+ scene.camera , plan = rentang sumbu. bxDefUI memilih sgCol otomatis (nama sg / sg<n> / density /
+dens / bd, nilai tengah 1,2–5). Uji: tools/uji/uji_asmined_nyata.py .
+Solid Vein — gabung tampalan. SV.polyUnion(A,B) : kedua poligon disearahkan, sisi dipecah di titik
+potong dan di titik lawan yang menempel, potongan di luar poligon lawan dirangkai (sisi berimpit searah
+
+                                 Petunjuk Teknis GC-Ex 0.24.120 / 0.24.119 · halaman 30 / 37
+dipakai sekali, berlawanan dibuang; belokan paling kanan di simpang), loop terluar dipakai. Di SV.build
+langkah 1c: kelompok tampalan (≥ 0,5 m²) digabung, Z ring = maksimum permukaan anggota yang
+memuat titik itu (IDW sudut-sudut anggota); gagal menggabung → tetap terpisah + peringatan.
+ par.gab=false mematikan.
+
+Data latihan di aplikasi terpasang (BM 0.24.55 / DH 0.24.58). Skema gcexfile terdaftar standard:
+bagian pertama sesudah // adalah host dan tidak masuk pathname . Penangan di electron/main.js
+memeriksa       pathname.startsWith('latihan/') ,         jadi    alamat    yang     benar     adalah
+ gcexfile://open/latihan/<nama> ( DLAT.url di demodata.js ), bukan gcexfile://latihan/<nama>
+yang selalu 404. Uji peramban tidak melewati jalur ini; tools/uji/uji_url_latihan.js meniru penangan
+untuk menjaganya.
+Jangkar tanpa bor (DH 0.24.59). SA.boot : ANCH = D.anch || (tanpa collar ? SA.anchSpasial(D) :
+null) — batas topografi + desain pit (titik lolos SA.koordOk ). Tanpa ini proyek yang database bornya
+dihapus ( PTD.drop('all') ) memakai offX/offY = 0 dan G = 0–100 m, sehingga OV.topoC / OV.pitC
+(overlay dipotong area kerja) kosong. Uji: uji_hapus_bor_overlay.py .
+Slicer DH 0.24.60. ui4_dh.js : data-pre=line → s3Open() (kotak #s3Box ); #btn2d / #btnSec3 dilabel
+ulang "Tampilan 2D / 3D" dan kliknya ditangkap di fase capture pada #secMenu
+( if(in2&&!VIEW2D)toggle2D(); if(in3&&VIEW2D)toggle2D() ) sehingga onclick lama tidak jalan; butir
+ data-a=set dihapus. Baris showLabel / showCollar / showTraj / showNoData di panel View diberi
+ display:none (tetap dibaca updatePlot & preset). Plotly tersemat: k.pick (gl-mesh3d) kini
+ if(!r)return null bila this.cells[e] tidak ada. Uji: uji_slicer_tombol_dh.py .
+
+DH 0.24.65. nyata_dh.js : NY.mdlSynth(m) (header .mdl Version 4.0 sintetis, origin = origin grid AOI bila
+sejajar / pojok blok, root = sel × 2L, L ≤ 19) dipakai bxMdlExport bila m.mdl.hraw tidak ada;
+ NY.planeSec() ; NY.status() (POP.win). nyata_patch.py (sesudah gm2 & mecls): kolom ME idw →
+atribut <el>_id2 ( meIdw , jarak anisotropik elipsoid). Parameter domain P.sr (elipsoid pass 1, m) &
+ P.lim={d,pre} ( meLimOf/meLimSel ), parChg memaksa estimasi ulang domain. imBuild : st.nab (flag
+di atas topografi), st.far15/far30 , tCapV = 1,5 × tebal kontak (P.tCap), titik sambung = titik tengah
+kontak induk, maks max(3,nc) . imFlagList(d) (selubung → GM.envF). meComps selubung soft: zona
+transisi softD , top-cut vein. gsNugDH , mayor ≥ semi; M.dSet → Cn = mD. AOI ox/oy/oz . SA.textAuto
+(UTF-8 ketat → Windows-1252, SA.encNote ). gmMergeKey (kontak < 2 m dirata-rata). Uji:
+ uji_nyata_dh.py .
+
+BM 0.24.64 / DH 0.24.63. popout.js bersama: POP.win(id,judul,html) ; DEF dengan
+ hd(host) / grab(hd) , alias gaya css ; bagian db.list ( #dbBody .dbsub Running grade), rp.res
+( .rptabs saat RP.sec==='2' ), sv.poly ; #gsPanel.gxfloat . SV.repHitung(p) : per pulau indeks grid
+segitiga, uji paritas sinar +Z, blok utuh titik pusat; pengelompokan cut-off / pulau / levels(p) . DH
+ holedata_dh.js ( HD.buka/render/tsv ; plotly_click mencari id collar terpanjang di nama trace /
+hover). Uji: uji_popout_bm.py , uji_popout_dh.py .
+BM 0.24.63. AMK.f.mode (hari / minggu / bulan / rentang, f.date2 ) → AMK.range() ; AMK.rows()
+menyaring x.date dalam rentang; AMK.lockRows hanya bila AMK.harian() . popout.js : def am.db
+bawaan menyala; salinCss() menyalin aturan #amBody / #svBody ke .gxpb.h-amBody / .gxpb.h-svBody
+(style #gxpoCss ).
+BM 0.24.61. AMK.inline() disisipkan di bagian Register untuk database ( am2.js ); amRegRows
+dibungkus: AMK.f.date terisi → hanya baris AMK.rows() ; AMK.keXl() menggulir ke #amXlWrap . Kunci
+otomatis: AMK.lockRows(rows,via) dari pembungkus amRegCopy / amRegCsv (lewat gxSimpan sekali,
+hanya bila tidak dibatalkan) / amXlSend ( AM.xl.res ); hanya bila AMK.f.date terisi. Pop-up amkPop &
+
+
+                                Petunjuk Teknis GC-Ex 0.24.120 / 0.24.119 · halaman 31 / 37
+node reg.tgl dihapus. popout.js : am.reg bawaan menyala; jendela muncul saat judul bagian mulai
+terlihat ( offsetParent ) atau tombol ditekan; observer juga memantau atribut data-
+f / hidden / class / style .
+
+BM 0.24.60 / DH 0.24.62. tinz.js : indeks CSR ( Int32Array ), opt.faktor (buang sliver =
+ TIN.faktor ), TINZ.of(o) (WeakMap + panjang). topoZ dibungkus (TIN, cadangan topoZ._idw );
+ rpSurf → TINZ.of + rpSurfIdw (BM rpbm.js , DH base); SA.surfGrid menimpa sel dengan TIN
+vertex string; amFloorFn TIN ( amFloorKey + tin). popout.js ( POP.set(k,on) , POP.def ):
+MutationObserver pada #amBody / #svBody , simpul bagian dipindah ke .gxpop ; localStorage
+gcex_popout . Uji: uji_tinz.py .
+
+BM 0.24.59. web-src/tinz.js : TINZ(P,{luar}) → {f(x,y),nt,n} (Delaunator; titik < 1 mm disatukan;
+koordinat dikurangi titik pertama; indeks grid kotak segitiga; barycentric linear; di luar selubung
+ luar(x,y) ). Dipakai amRoofFn mode pickup (IDW lama = cadangan; amRoofKey + tin) dan Solid Vein
+ zRoof ( zMode idw = TIN, idwr = IDW radius) + permukaan gabungan. Uji: uji_tinz.py .
+
+BM 0.24.58. web-src/amkunci.js ( AMK ): amD().lock['tanggal|shift']={t,ids,n,ton} ; pembungkus
+amRun menghitung semua poligon lalu mengembalikan x.st poligon terkunci (nilai beku), mengoreksi
+AM.res[flitch].sum (vol, t, gA, gO, ne, nf, el/elw) dan mempertahankan sel sesi sebelumnya; amInfo
+diberi lk / lkBaru , stale=false untuk yang terkunci. Penjaga amBndDel / amBndOn / amEdShape /
+amPSet (kecuali col, print, sid). amBndAdd → AMK.cekTampal → AMK.diff (pecah sisi di titik potong, sisi
+A di luar B + sisi B di dalam A dibalik, dirangkai; diverifikasi luas = luas A − irisan sampel 160×160; lubang
+ditolak). Pop-up umum AMK.pop(id,judul,html) ( .gxpop ). Uji: uji_am_kunci.py .
+BM 0.24.57. Solid Vein: flitch kerja D().lv milik menu sendiri — lvB() , lvOn() , SV.view(top,bot)
+(sayatan plan seperti lyApply tanpa lySet ; BX.ui.fl dimatikan). importFiles / fileOn / goLv /
+ flSet memakai level ini. CSV tanpa judul: baris pertama dibuang hanya bila kolom E/N-nya bukan angka.
+Uji: uji_sv_flitch.py .
+BM 0.24.56 / DH 0.24.61. web-src/mdlattr.js — mdlAttrs(u,p,na) : runut-balik atas kandidat lebar
+nilai bawaan per tipe (integer 5/9/4/8/13, real 9/8/13/5/17, karakter teks+1/+0/+5/+9, tipe lain semuanya),
+sah bila seluruh sisa daftar terbaca dan kunci blok pertama ( key&31 ≤ 24 ) masuk akal; byte ekor
+sesudah nilai tidak boleh huruf. BM 0.24.67 / DH 0.24.80: kandidat d4 / d8 (nilai lalu teks deskripsi
+berakhiran 0), ds (teks bawaan lalu deskripsi) dan deskripsi sesudah ekspresi kalkulasi — kolom
+Description Surpac yang terisi. Di BM disisipkan ke bagian import lewat penanda /* @@MDLATTR@@ */ di
+ build.py (EXTRA hanya jalan di viewer); di DH lewat daftar SHARED. As-Mined: AMN.roofNear(B) +
+pembungkus amTraces2D / dgSnapHook / amRoofPts ( amnyata.js ); tombol tampil lapisan
+ AMN.vis('vF'|'vR') → amD().vF/vR , disaring di pembungkus terluar amTraces2D + dgSnapHook
+(dipasang setTimeout 0 setelah amfloor.js ; kait titik as-mined dilewati dengan AM.digOn=false
+sementara); node am.fl.* diberi tab:'AM' , flOpen memanggil PT.mau(null) (pembungkus lyApply
+di ptree_bm.js : id kosong = pilihan tetap). Node reg.db → bagian amh "Register untuk database" di
+ am2.js . kinerja.js membungkus prompt/confirm/alert ; durasinya dikurangkan dari kolom sinkron &
+long task. Uji: uji_mdl_header.js , uji_bm_revisi_1011.py .
+
+Urutan Project Tree Drill Hole
+1 Proyek · 2 Data Spasial · 2b Import Wireframe Geologi · 3 Database Bor · 4 Peta · 5 Struktur Geologi · 5b
+Ore Geometry (referensi, sebelum pemodelan) · 6 Geomodeller Vein / 6b Strata-Laterit · 7 Geostatistik
+(variogram sebelum estimasi) · 8 Block Model · 9 Model Estimation · 10 Validasi BM · 11 Reporting BM · 12
+Layout & Ekspor. Export database hanya di menu Database Bor; export .mdl hanya di menu Block Model.
+
+
+
+                                  Petunjuk Teknis GC-Ex 0.24.120 / 0.24.119 · halaman 32 / 37
+Menu ⋯ dan baris + Tambah (kedua aplikasi, BM 0.24.42 / DH 0.24.47)
+   Satu pintu menu: tombol ⋯ di ujung baris node, selalu tampak (abu-abu tipis). Klik kanan pada
+   Project Tree sengaja tidak membuka apa pun. Keyboard: tombol Menu / Shift+F10 pada node terpilih.
+   Perintah yang menambah isi node tidak ada di menu ⋯, melainkan baris biru + Tambah … paling
+   bawah di anak node (properti node add:{t,fn} atau add:{t,items} di ptree.js ). Drill Hole: titik
+   survey & string, wireframe geologi, kampanye, plan bor, struktur, sesar, domain. Block Model: data
+   referensi, wireframe geologi. Untuk wireframe, data referensi, kampanye dan CSV struktur tombol
+   import di panel dihapus (satu pintu).
+   Pengecualian (tetap di panel, tanpa baris + Tambah): versi topografi / desain pit / orthofoto / block
+   model di panel Data Spasial (Drill Hole), import titik pick-up CSV di panel Peta (Mapping) (Drill Hole)
+   dan tombol simpan preset di kartu Preset kelas kadar & tujuan (Block Model).
+   Data Spasial lewat ⋯ (BM 0.24.44 / DH 0.24.51): menu ⋯ node Data Spasial, Topografi, Desain pit
+   dan Orthofoto membuka jendela pilih file dan memasukkan datanya di tempat (Drill Hole: versi baru;
+   Block Model: tambah / ganti data), tanpa kembali ke layar Mulai. Block Model: SA.spMasuk(role,
+   mode, files) memakai pembaca yang sama dengan layar Mulai lalu membangun ulang overlay.
+
+   Block model & data bor lewat ⋯ (BM 0.24.45 / DH 0.24.52): ⋯ Block Model → Import block model
+   dari file… (jendela pilih file → dialog pemetaan terisi). Drill Hole ⋯ Database Bor / Collar / Survey /
+   Assay / Geologi → Import … dari file (tambah / perbarui)… (jendela pilih file → jendela upsert dengan
+   file terpasang, UP.openDengan(role, f) ). Tidak ada menu yang mengembalikan pemakai ke layar
+   Mulai, kecuali Import ulang di menu Proyek.
+   Panel mengikuti node (DH 0.24.48): node Struktur Geologi hanya menampilkan bagian struktur;
+   node Data referensi hanya titik survey & string (keduanya berbagi panel #pModel , dipisah oleh kelas
+    ref-st / ref-ref di ptree_dh.js ).
+
+   Menu ⋯ berisi perintah atas isi yang sudah ada: tampilkan sebagai, jadikan aktif, ganti nama, export,
+   pindahkan, hapus. Node yang menunya kosong tidak menampilkan ⋯.
+
+
+14. Topografi & orthofoto resolusi tinggi
+Orthofoto disusun menjadi piramida LOD: level 0 piksel asli, tiap level berikutnya merata-ratakan 2 × 2.
+Warna diambil dari level yang texel-nya sepadan dengan kerapatan tampilan, sehingga rata-rata area
+(anti-alias) dan tidak berkerlip. Resolusi dan luas mesh mengikuti area yang sedang terlihat, jadi zoom
+masuk makin detail dengan jumlah titik yang tetap. Di menu Peta, orthofoto dipotong sesuai tampilan dan
+dikirim setajam layar.
+   Kotak Resolusi (m) di panel orthofoto kini berfungsi sebagai batas paling halus, bukan resolusi tetap.
+   Tampilan disegarkan sekitar 0,3 detik setelah gerakan zoom / geser berhenti, bukan tiap frame.
+   Mesh dibuat sedikit lebih luas dari layar supaya geseran kecil tidak menyisakan tepi kosong.
+   Klik ganda / autoscale mengembalikan tampilan ke seluruh area.
+   Tambahan memori untuk piramida kira-kira sepertiga dari piksel dasar.
+
+  Hasil laporan tidak berubah. Grid elevasi cepat itu dipakai hanya untuk tampilan (menempelkan
+  warna orthofoto ke topografi). Perhitungan Reporting BM, estimasi dan validasi tetap memakai fungsi
+  elevasi aslinya.
+
+
+
+
+                                Petunjuk Teknis GC-Ex 0.24.120 / 0.24.119 · halaman 33 / 37
+15. Format impor / ekspor
+ Keperluan                 Masuk                                                             Keluar
+ Data bor                  CSV, Excel (header bebas)                                         CSV, Excel
+ Block model               .mdl (Surpac), CSV                                                .mdl, CSV
+ String / poligon          .str (Surpac), .dxf                                               .str, .dxf
+ Permukaan / solid         .dtm + .str, .dxf, .obj, .msh (Leapfrog)                          .obj, .dtm
+ Topografi / desain pit    .dtm, .str, .dxf, CSV / TXT / XYZ                                 —
+ Orthofoto                 GeoTIFF, JPG / PNG + world file                                   —
+ Laporan                   —                                                                 CSV, Excel, gambar layout
+
+Nama produk dan format pihak lain disebut semata-mata untuk menjelaskan kecocokan pertukaran data.
+Kecocokan diupayakan tetapi tidak dijamin, dan dapat berubah bila format mereka berubah.
+
+
+16. GC-Ex Block Model: flitch, dig block, as-mined
+   Flitch — block model dipotong per ketinggian kerja; Project Tree memberi subnode tiap flitch
+   sehingga audit atau review dapat langsung memilih flitch yang dimaksud.
+   Dig block otomatis — poligon dibentuk dari blok di atas cut-off, lengkap dengan hitungan kadar ×
+   tonase.
+   Digitasi manual — menekan Enter menutup string secara otomatis, lalu poligonnya mendapat menu
+   yang sama dengan hasil otomatis: edit bentuk, ubah warna, dan hitungan grade-tonase.
+   Additional flagging — seluruh poligon dig block ikut di-flag bila komposit unsurnya melewati COG.
+   As-mined — poligon hasil penambangan sebenarnya, dapat diedit bentuk maupun warnanya, dan
+   hasil running-nya dapat digabung menjadi satu berkas .mdl .
+   Register poligon — daftar seluruh poligon dengan String ID dan warna yang dapat diubah.
+
+15.1 Alat harian grade control (0.24.24)
+Pemakai GC-Ex Block Model adalah Junior Grade Control dan Short Term / Junior Mine Planner, jadi
+alatnya ditujukan pada Daily Ore Mining & Grade Control — bukan eksplorasi atau pemodelan. Karena itu
+Reporting Block Model tidak memuat klasifikasi sumber daya (Measured / Indicated / Inferred) maupun
+pengelompokan per domain estimasi; keduanya tetap di GC-Ex Drill Hole. Menaruhnya di alat harian
+hanya mengundang angka sumber daya terbit dari tempat yang bukan tempatnya.
+
+
+
+
+                               Petunjuk Teknis GC-Ex 0.24.120 / 0.24.119 · halaman 34 / 37
+ Alat             Cara kerjanya
+ Pemeriksaan      Dijalankan sebelum dig plan terbit, dua tingkat: CEGAH (lebar minimum di bawah batas selektivitas
+ dig block        alat, tonase nol, garis saling memotong, poligon tidak tertutup, tanpa tujuan material) dan PERIKSA
+                  (luas di bawah ambang, kadar kosong, nama ganda). Lebar minimum dihitung rotating calipers
+                  pada convex hull — jarak terkecil antara dua garis sejajar yang mengapit poligon, bukan perkiraan
+                  luas/keliling. Diuji: persegi 10×2 m → tepat 2,00 m; segitiga tipis → tepat 0,50 m
+ Ringkasan        Satu halaman untuk flitch aktif: ton dan kadar semua unsur terpilih per material dan per tujuan,
+ harian           ditambah rencana (dig block) vs aktual (as-mined flitch itu) bila sudah dihitung
+ Preset kelas     Batas kelas, aturan tujuan material, lebar minimum alat dan ambang sulfida disimpan sebagai
+ kadar & tujuan   preset bernama di berkas proyek, supaya DS dan NS memakai batas yang sama persis. Memakai
+                  preset menghitung ulang material & tujuan dig block yang ada (selalu dengan konfirmasi)
+ Rekap dig        CSV semua flitch kini memuat semua unsur terpilih + Metal tiap unsur + centroid poligon (titik
+ block            berat, bukan titik tengah kotak pembatas) untuk dispatch / fleet system
+ Pembobotan       Bila block model berasal dari Model Estimation Drill Hole dan pernah dipecah di batas solid, tonase
+ sb_frac          & volume ditimbang proporsi volume blok. Tanpa ini block model yang SAMA memberi tonase
+                  berbeda antara laporan Drill Hole dan Block Model. Pada data latihan (20,1% blok sebagian): 8,05
+                  juta ton dengan pembobotan vs 10,75 juta ton tanpa
+
+15.2 Laporan periode (mingguan / bulanan)
+Menjumlahkan apa yang benar-benar tergali dari register as-mined: tiap poligon menyimpan tanggal,
+shift (DS / NS), pit, blok, RL flitch, kode ore dan tujuan material; tonase, volume dan kadarnya dihitung
+mesin as-mined dan tersimpan pada poligon itu. Agregasi kadar memakai penimbang tonase yang sama
+dengan register dan PDF rekonsiliasi, sehingga angka laporan periode tidak pernah berbeda dari
+register.
+   Periode: minggu ini / minggu lalu / bulan ini / bulan lalu / kustom. Minggu dihitung Senin–Minggu
+   (ISO).
+   Pengelompokan: per tanggal, per minggu, per shift, per flitch, per tujuan material, per kode ore, per
+   pit.
+   Target ton (dan kadar) periode → pencapaian persen, berwarna: hijau ≥ 100%, jingga ≥ 90%, merah
+   di bawahnya.
+   Tren: per hari untuk laporan mingguan, per minggu untuk bulanan.
+   Pembanding periode sebelumnya dengan panjang yang sama.
+   Export CSV memuat tabel, total, target & pencapaian, tren, dan periode pembanding.
+
+  Batasan yang disebut terang-terangan di antarmuka. As-mined dihitung per flitch aktif, jadi poligon
+  dari flitch yang belum pernah dihitung belum punya tonase. Laporan periode tidak menjumlahkannya
+  diam-diam: jumlah poligon seperti itu ditampilkan beserta tombol Hitung semua flitch, yang memakai
+  jalur yang sama dengan tombol di panel As-Mined sehingga hasilnya identik.
+
+15.3 Orthofoto resolusi tinggi di plan / flitch
+Latar orthofoto pada Penampang 2D horizontal (termasuk tampilan flitch) dulu dibuat sebagai satu JPEG
+seukuran ortho penuh, dibuat sekali lalu di-cache selamanya. Ortho dibatasi 2,5 juta piksel saat import,
+sehingga pada flitch sempit gambarnya buram dan zoom tidak menolong. Piramida LOD ( HR.mapImage ,
+sampai 4096 px, dipotong sesuai tampilan) sudah ada tetapi tidak pernah dipanggil dari jalur 2D, dan
+ HR.extW tidak pernah terisi karena pemantau zoom hanya dipasang untuk Peta — yang tidak ada di
+Block Model. Keduanya diperbaiki: latar 2D memakai LOD, pemantau zoom sendiri mengisi bentang dunia
+saat tampilan 2D plan, dan gambar disusun ulang tertunda sehingga zoom masuk makin tajam. Node
+
+
+                                   Petunjuk Teknis GC-Ex 0.24.120 / 0.24.119 · halaman 35 / 37
+Orthofoto (latar plan / flitch) di bawah Flitch Aktif menyediakan nyala/mati, opasitas, dan badge resolusi
+yang sedang dipakai.
+
+
+17. Dikerjakan bersama beberapa geologist
+Folder proyek dirancang agar dapat dibuka orang lain: berkas sumber disalin ke dalamnya, dan basis data
+proyek menyimpan riwayat perubahan. Yang perlu disepakati di tim:
+   Satu folder proyek dikerjakan satu orang pada satu waktu. Aplikasi mengunci berkas saat dipakai,
+   tetapi folder bersama di jaringan tetap berisiko bila dibuka bersamaan.
+   Nama domain dipakai juga untuk nama string, kolom Ore_Domain saat export dan filter estimasi —
+   jadi sepakati penamaan baku sejak awal.
+   Parameter variogram dan pass disimpan ke domain, sehingga ikut berpindah bersama proyek.
+
+
+18. Batasan yang perlu diketahui
+   Aplikasi luring sepenuhnya: tidak ada sinkronisasi antar komputer, tidak ada pembaruan otomatis.
+   Lisensi terikat komputer. Ganti komputer berarti minta lisensi baru ke admin.
+   Block model sangat besar dibaca lewat backend Python per potongan; yang ditampilkan di layar tetap
+   dibatasi agar tampilan tidak tersendat.
+   Menu Ore Geometry adalah alat bantu pandang bagi geologist dan tidak dipakai oleh Geomodeller
+   Vein, basis data struktur, maupun Model Estimation.
+   Klasifikasi keyakinan adalah usulan, bukan keputusan (lihat bagian 8).
+   Hasil pemodelan, estimasi dan reporting harus diperiksa dan menjadi tanggung jawab pengguna /
+   Competent Person yang berwenang sebelum dipakai untuk keputusan teknis, pelaporan sumber daya
+   (mis. KCMI, JORC) atau keperluan komersial.
+
+
+
+
+                                Petunjuk Teknis GC-Ex 0.24.120 / 0.24.119 · halaman 36 / 37
+19. Masalah umum
+ Gejala                                 Sebab yang biasa                                  Yang dilakukan
+ Menu atau centang layer tidak bisa     datanya memang belum ada                          panel memberi keterangan (belum ada
+ diklik                                                                                   data); import datanya dulu
+ Estimasi menghasilkan sedikit          solid domain belum dibangun, atau                 periksa tab Solid pada domain, lalu
+ sekali blok                            blok tidak berada di dalam solid                  jalankan ulang
+ Banyak blok di pass 2–3 dengan         data bor kurang rapat di daerah itu               wajar; pakai pass & SoR untuk klasifikasi,
+ SoR rendah                                                                               jangan rata-ratakan seluruh blok
+ Dip bidang vein hasil pengukuran       permukaan vein melengkung                         bidang rata-rata data memang lebih
+ tidak sama dengan dip acuan            (sigmoidal)                                       landai; keduanya benar
+ Arah ore shoot kacau pada              ada sesar pasca-mineralisasi yang                 masukkan bidang sesar di Sesar 3D lalu
+ sebagian domain                        belum dipulihkan                                  pulihkan sebelum pemodelan
+ Kadar rata-rata domain terasa          belum ada top-cut pada unsur ber-                 periksa CV dan pemusatan logam, lalu
+ terlalu tinggi                         efek nugget tinggi                                tentukan top-cut per unsur
+ Orthofoto tampak buram saat            versi lama memakai resolusi tetap                 sejak 0.24.1 detail mengikuti zoom;
+ zoom dekat                                                                               tunggu ±0,3 detik setelah berhenti
+                                                                                          menggeser
+ Atribut est_nhole /                    block model diestimasi sebelum                    jalankan ulang Model Estimation agar
+ est_spasi tidak ada                    0.24.4                                            kerapatan bor ikut terekam
+
+
+
+20. Hak cipta & syarat penggunaan
+GC-Ex adalah perangkat lunak independen dan tidak berafiliasi dengan, disponsori, atau didukung oleh
+pemilik merek perangkat lunak pertambangan mana pun. Nama-nama produk pihak lain dipakai semata-
+mata untuk menjelaskan kecocokan format berkas dan alur kerja.
+Daftar komponen open-source beserta teks lisensinya ada di folder legal pada folder instalasi, dan ikut
+di setiap Release dalam GC-Ex-<versi>_3_Lisensi-dan-Tentang.zip : pemberitahuan lisensi pihak ketiga,
+penafian merek dagang, syarat penggunaan, serta teks lisensi Python, Electron / Chromium, dan font.
+Perangkat lunak disediakan “apa adanya” tanpa jaminan apa pun. Copyright © Habil Abdillah 2026.
+Seluruh hak dilindungi.
+
+
+
+
+                                      Petunjuk Teknis GC-Ex 0.24.120 / 0.24.119 · halaman 37 / 37
+
