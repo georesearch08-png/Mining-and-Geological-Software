@@ -94,6 +94,12 @@ fn versi_topografi_lama_tetap_tersimpan() {
     assert_eq!(v[1]["name"], "titik");
     let t = spasial::permukaan(d, Peran::Topo).unwrap();
     assert_eq!((t.nama.as_str(), t.v.len(), t.t.len()), ("titik", 4, 2));
+    // versi lama diaktifkan lagi: isinya kembali, versi baru tetap ada
+    let id = spasial::versi(d, Peran::Topo)[0].id.clone();
+    let baru = d["topoData"].clone();
+    spasial::aktifkan(d, Peran::Topo, &id, 8);
+    assert_eq!((&d["topoData"], &d["spv"]["topo"][1]["data"], &d["spv"]["topo"][0]["data"]), (&lama, &baru, &Value::Null));
+    assert_eq!(spasial::permukaan(d, Peran::Topo).unwrap().t.len(), 288);
 }
 
 #[test]

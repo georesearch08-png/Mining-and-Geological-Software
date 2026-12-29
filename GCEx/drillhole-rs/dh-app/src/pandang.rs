@@ -4,10 +4,12 @@ use crate::render3d::{Gambar, Ruas, Titik};
 use crate::{App, Kerja, Tab, tema};
 use dh_core::bor::Bor;
 use dh_core::sayatan::{Bidang, Slab, kali};
+use dh_core::spasial::{iris, terang};
 use dh_core::statistik::{Kelas, Statistik, WARNA};
 use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Sense, Stroke, pos2, vec2};
 use eframe::egui_wgpu;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 type KunciSlab = [u64; 7];
 #[derive(PartialEq, Clone)]
@@ -18,6 +20,7 @@ struct Kunci {
     slab: Option<KunciSlab>,
     pilih: Option<usize>,
     tampil: bool,
+    muka: u64,
 }
 #[derive(Default)]
 struct Simpan<T> {
@@ -34,17 +37,23 @@ pub struct Gambaran {
     /// titik lokal di bawah kursor
     pub kursor: Option<P3>,
     pub px_per_m: f32,
-    versi: u64,
     ruas: [Simpan<Vec<Ruas>>; 2],
     versi_ruas: [u64; 2],
+    /// nomor perubahan yang sudah digambar, nomor unggahan, segitiganya
+    muka: (u64, u64, Arc<Vec<Titik>>),
     stat: [Simpan<Option<Statistik>>; 2],
 }
 impl Default for Gambaran {
     fn default() -> Self {
-        Gambaran { kam: Kamera::default(), p2: Default::default(), paskan: [true; 3], kursor: None, px_per_m: 0.0, versi: 0, ruas: Default::default(), versi_ruas: [0; 2], stat: Default::default() }
+        Gambaran { kam: Kamera::default(), p2: Default::default(), paskan: [true; 3], kursor: None, px_per_m: 0.0, ruas: Default::default(), versi_ruas: [0; 2], muka: Default::default(), stat: Default::default() }
     }
 }
 
+/// Nomor isi buffer kartu grafis; unik selama aplikasi terbuka, karena buffernya dipakai bergantian oleh semua proyek.
+fn nomor_baru() -> u64 {
+    static N: AtomicU64 = AtomicU64::new(1);
+    N.fetch_add(1, Ordering::Relaxed)
+}
 fn langkah(kasar: f64) -> f64 {
     let p = 10f64.powf(kasar.max(1e-6).log10().floor());
     [1.0, 2.0, 5.0].into_iter().map(|k| k * p).find(|v| *v >= kasar).unwrap_or(10.0 * p)
@@ -171,11 +180,11 @@ impl Kerja {
     fn kunci(&self, slab: bool, pilih: bool) -> Kunci {
         let (b, p) = self.sayatan();
         let s = [b.dip, b.dip_az, b.pusat[0], b.pusat[1], b.pusat[2], p, self.tebal].map(f64::to_bits);
-        Kunci { bor: Arc::as_ptr(&self.bor) as usize, unsur: self.unsur, batas: self.kelas.batas.clone(), slab: slab.then_some(s), pilih: self.lubang.filter(|_| pilih), tampil: self.tampil_bor }
+        Kunci { bor: Arc::as_ptr(&self.bor) as usize, unsur: self.unsur, batas: self.kelas.batas.clone(), slab: slab.then_some(s), pilih: self.lubang.filter(|_| pilih), tampil: self.tampil_bor, muka: self.versi_muka }
     }
     /// `None` bila project tidak punya unsur.
     pub fn statistik(&mut self, slab: bool) -> Arc<Option<Statistik>> {
-        let k = Some(Kunci { tampil: true, ..self.kunci(slab, false) });
+        let k = Some(Kunci { tampil: true, muka: 0, ..self.kunci(slab, false) });
         if self.g.stat[slab as usize].kunci != k {
             let s = self.slab();
             let h = (self.unsur < self.bor.unsur.len()).then(|| Statistik::hitung(&self.bor, self.unsur, &self.kelas, slab.then_some(&s)));
@@ -187,12 +196,40 @@ impl Kerja {
         let k = Some(self.kunci(slab, true));
         if self.g.ruas[area].kunci != k {
             let s = self.slab();
-            let isi = if self.tampil_bor { susun_ruas(&self.bor, self.unsur, &self.kelas, slab.then_some(&s), self.lubang) } else { vec![] };
-            self.g.versi += 1;
-            self.g.versi_ruas[area] = self.g.versi;
+            let mut isi = if slab { self.garis_muka(&s) } else { vec![] };
+            if self.tampil_bor {
+                isi.extend(susun_ruas(&self.bor, self.unsur, &self.kelas, slab.then_some(&s), self.lubang));
+            }
+            self.g.versi_ruas[area] = nomor_baru();
             self.g.ruas[area] = Simpan { kunci: k, isi: Arc::new(isi) };
         }
         (self.g.versi_ruas[area], self.g.ruas[area].isi.clone())
+    }
+    /// Garis potong topografi dan wireframe dengan bidang tengah sayatan.
+    pub fn garis_muka(&self, s: &Slab) -> Vec<Ruas> {
+        let tampak = self.muka.iter().filter(|t| t.muka.tampak);
+        tampak.flat_map(|t| {
+            let [r, g, b] = t.muka.warna;
+            iris(&t.muka.m, self.bor.offset, s).into_iter().map(move |[a, c]| Ruas { a: f3(a), b: f3(c), warna: [r, g, b, 255], tebal: 1.8 })
+        }).collect()
+    }
+    /// Segitiga topografi dan wireframe untuk 3D.
+    pub fn isi_muka(&mut self) -> (u64, Arc<Vec<Titik>>) {
+        if self.g.muka.0 != self.versi_muka {
+            let o = self.bor.offset;
+            let isi = self.muka.iter().filter(|t| t.muka.tampak).flat_map(|t| {
+                let m = &t.muka;
+                m.m.t.iter().zip(terang(&m.m)).flat_map(move |(s, k)| {
+                    let w = m.warna.map(|c| (c as f64 * k) as u8);
+                    s.map(|i| {
+                        let p = m.m.v[i as usize];
+                        Titik { pos: f3([p[0] - o[0], p[1] - o[1], p[2]]), warna: [w[0], w[1], w[2], (m.op * 255.0) as u8] }
+                    })
+                })
+            }).collect();
+            self.g.muka = (self.versi_muka, nomor_baru(), Arc::new(isi));
+        }
+        (self.g.muka.1, self.g.muka.2.clone())
     }
     /// Geser sayatan sejauh `k` kali tebalnya.
     pub fn geser_sayatan(&mut self, k: f64) {
@@ -329,7 +366,9 @@ impl App {
             }
         }
         let (versi, ruas) = k.ruas(0, k.potong);
-        p.add(egui_wgpu::Callback::new_paint_callback(l, Gambar { area: 0, mvp: pr.mvp.as_mat4(), layar: l.size().into(), versi, ruas, segitiga, dua_d: false }));
+        // Slicer: permukaan tampak sebagai garis potongnya
+        let muka = if k.potong { Default::default() } else { k.isi_muka() };
+        p.add(egui_wgpu::Callback::new_paint_callback(l, Gambar { area: 0, mvp: pr.mvp.as_mat4(), layar: l.size().into(), versi, ruas, segitiga, muka, dua_d: false }));
         let s = k.potong.then(|| k.slab());
         self.sentuh(ui, &r, s.as_ref(), |q| titik_layar(&pr, q));
     }
@@ -392,7 +431,7 @@ impl App {
         let (sumbu, pusat) = if g.datar { ([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], g.n], [0.0, 0.0, pos]) } else { ([g.u, g.w.map(|x| -x), g.n], [0, 1, 2].map(|i| g.c[i] + g.n[i] * pos)) };
         let kosong = !ruas.iter().any(|_| true);
         let mvp = v.mvp(l, 1.0, sumbu, pusat, [0.0; 2], k.tebal.max(1.0)).as_mat4();
-        p.add(egui_wgpu::Callback::new_paint_callback(l, Gambar { area: 1, mvp, layar: l.size().into(), versi, ruas, segitiga: vec![], dua_d: true }));
+        p.add(egui_wgpu::Callback::new_paint_callback(l, Gambar { area: 1, mvp, layar: l.size().into(), versi, ruas, segitiga: vec![], muka: Default::default(), dua_d: true }));
         if !g.datar {
             // arah kedua ujung penampang
             let az = g.u[0].atan2(g.u[1]).to_degrees().rem_euclid(360.0);

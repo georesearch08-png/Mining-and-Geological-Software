@@ -1,7 +1,9 @@
 //! Panel kiri (Project Tree, Lapisan) dan panel kanan (Properti, Data).
 use crate::pandang::warna_kelas;
+use crate::simpanan::Asal;
 use crate::{App, Jalur, Kerja, tema};
 use dh_core::periksa::Tingkat;
+use dh_core::spasial::{self, Peran};
 use dh_core::statistik::Kelas;
 use eframe::egui::{self, Color32, RichText, Sense, Stroke, vec2};
 
@@ -11,21 +13,21 @@ fn judul(ui: &mut egui::Ui, t: &str) {
     ui.add_space(8.0);
     ui.label(tema::tebal(t).size(12.0).color(tema::REDUP));
 }
-/// Satu baris pohon; `None` di `ket` = belum tersedia.
-fn node(ui: &mut egui::Ui, t: &str, ket: Option<String>, pilih: bool) -> bool {
-    let (r, s) = ui.allocate_exact_size(vec2(ui.available_width(), 26.0), if ket.is_some() { Sense::click() } else { Sense::hover() });
+/// Satu baris pohon; `Err` di `ket` = belum bisa dipakai, beserta sebabnya.
+fn node(ui: &mut egui::Ui, t: &str, ket: Result<String, &str>, pilih: bool) -> bool {
+    let (r, s) = ui.allocate_exact_size(vec2(ui.available_width(), 26.0), if ket.is_ok() { Sense::click() } else { Sense::hover() });
     let p = ui.painter();
-    if pilih || (ket.is_some() && s.hovered()) {
+    if pilih || (ket.is_ok() && s.hovered()) {
         p.rect_filled(r, 5.0, if pilih { tema::PILIH } else { tema::PANEL2 });
     }
-    p.text(r.left_center() + vec2(10.0, 0.0), egui::Align2::LEFT_CENTER, t, egui::FontId::proportional(13.0), if ket.is_some() { tema::TX } else { tema::MATI });
+    p.text(r.left_center() + vec2(10.0, 0.0), egui::Align2::LEFT_CENTER, t, egui::FontId::proportional(13.0), if ket.is_ok() { tema::TX } else { tema::MATI });
     match &ket {
-        Some(k) => {
+        Ok(k) => {
             p.text(r.right_center() - vec2(8.0, 0.0), egui::Align2::RIGHT_CENTER, k, egui::FontId::monospace(11.0), tema::REDUP);
         }
-        None => drop(s.clone().on_hover_text(TAHAP)),
+        Err(k) => drop(s.clone().on_hover_text(*k)),
     }
-    s.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ket.is_some(), t));
+    s.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ket.is_ok(), t));
     s.clicked()
 }
 fn fakta(ui: &mut egui::Ui, isi: &[(&str, String)]) {
@@ -46,13 +48,23 @@ impl App {
         let Some(k) = &mut self.kerja else { return };
         egui::Panel::bottom("lapisan").frame(egui::Frame::new().inner_margin(egui::Margin::symmetric(10, 6))).show(ui, |ui| {
             judul(ui, "Lapisan");
-            for (t, w, ada) in [("Topografi", 0xCDBD9B, false), ("Wireframe", 0x4A86DD, false), ("Data bor", 0x45B06A, true), ("Block model", 0xE6C23C, false)] {
-                let ket = ada.then(|| if k.tampil_bor { "tampil" } else { "sembunyi" }.to_string());
+            let kel = |a: Asal| match a {
+                Asal::Lapangan(Peran::Topo) => 0,
+                Asal::Lapangan(Peran::Pit) => 1,
+                Asal::Model(_) => 2,
+            };
+            for (i, t, w) in [(0, "Topografi", 0xCDBD9B), (1, "Desain pit", 0x8FA9C4), (2, "Wireframe", 0x4A86DD), (3, "Data bor", 0x45B06A), (4, "Block model", 0xE6C23C)] {
+                let isi: Vec<usize> = (0..k.muka.len()).filter(|&j| kel(k.muka[j].asal) == i).collect();
+                let nyala = if i == 3 { k.tampil_bor } else { isi.iter().any(|&j| k.muka[j].muka.tampak) };
+                let ada = i == 3 || !isi.is_empty();
+                let tampil = if nyala { "tampil" } else { "sembunyi" }.to_string();
                 let y = ui.cursor().top() + 13.0;
                 let x = ui.max_rect().left();
-                let nyala = ada && k.tampil_bor;
-                if node(ui, &format!("     {t}"), ket, false) {
-                    k.tampil_bor = !k.tampil_bor;
+                if node(ui, &format!("     {t}"), if ada { Ok(tampil) } else if i < 3 { Err("Belum ada di proyek ini.") } else { Err(TAHAP) }, false) {
+                    if i == 3 {
+                        k.tampil_bor = !k.tampil_bor;
+                    }
+                    isi.iter().for_each(|&j| k.tampakkan(j, !nyala));
                 }
                 let c = Color32::from_rgb((w >> 16) as u8, (w >> 8) as u8, w as u8);
                 ui.painter().rect_filled(egui::Rect::from_center_size(egui::pos2(x + 13.0, y), vec2(10.0, 10.0)), 2.0, if nyala { c } else { c.gamma_multiply(0.35) });
@@ -64,22 +76,28 @@ impl App {
                 ui.add_space(4.0);
                 ui.label(tema::tebal("Project Tree"));
                 judul(ui, "Data");
-                if node(ui, "Database Bor", Some(format!("{} lubang", bulat(k.bor.lubang.len()))), k.pilih == "db") {
+                if node(ui, "Database Bor", Ok(format!("{} lubang", bulat(k.bor.lubang.len()))), k.pilih == "db") {
                     k.pilih = "db";
                     self.panel_data = false;
                 }
-                if node(ui, "Validasi data", Some(format!("{} temuan", bulat(k.temuan.len()))), k.pilih == "val") {
+                if node(ui, "Validasi data", Ok(format!("{} temuan", bulat(k.temuan.len()))), k.pilih == "val") {
                     k.pilih = "val";
                     self.panel_data = false;
                 }
-                node(ui, "Data Spasial", None, false);
-                if k.jalur == Jalur::Lanjut {
-                    node(ui, "Import Wireframe Geologi", None, false);
+                let n = |f: fn(&Asal) -> bool| k.muka.iter().filter(|t| f(&t.asal)).count();
+                let (lap, model) = (n(|a| matches!(a, Asal::Lapangan(_))), n(|a| matches!(a, Asal::Model(_))));
+                if node(ui, "Data Spasial", Ok(format!("{} permukaan", bulat(lap))), k.pilih == "spasial") {
+                    k.pilih = "spasial";
+                    self.panel_data = false;
+                }
+                if (k.jalur == Jalur::Lanjut || model > 0) && node(ui, "Import Wireframe Geologi", Ok(bulat(model)), k.pilih == "wf") {
+                    k.pilih = "wf";
+                    self.panel_data = false;
                 }
                 for (g, isi) in [("Pemodelan", &["Domain Estimasi", "Ore Geometry"][..]), ("Estimasi", &["Geostatistik", "Block Model", "Model Estimation", "Studio Estimasi"]), ("Keluaran", &["Reporting BM", "Layout & Ekspor"])] {
                     judul(ui, g);
                     for t in isi {
-                        node(ui, t, None, false);
+                        node(ui, t, Err(TAHAP), false);
                     }
                 }
             });
@@ -98,16 +116,86 @@ impl App {
         });
         ui.separator();
         let data = self.panel_data;
+        let mut minta = None;
         let Some(k) = &mut self.kerja else { return };
         egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| match (data, k.pilih) {
+            (false, "spasial") => minta = k.ui_spasial(ui),
+            (false, "wf") => minta = k.ui_wireframe(ui),
             (true, _) => k.ui_data(ui),
             (_, "val") => k.ui_temuan(ui),
             _ => k.ui_bor(ui),
         });
+        let ctx = ui.ctx().clone();
+        match minta {
+            Some(Asal::Lapangan(p)) => self.pilih_lapangan(p, &ctx),
+            Some(Asal::Model(_)) => self.pilih_wireframe(&ctx),
+            None => {}
+        }
     }
 }
 
 impl Kerja {
+    /// Topografi dan desain pit; hasilnya import yang diminta.
+    fn ui_spasial(&mut self, ui: &mut egui::Ui) -> Option<Asal> {
+        let mut minta = None;
+        for p in [Peran::Topo, Peran::Pit] {
+            ui.label(tema::tebal(p.nama()).size(15.0));
+            let v = spasial::versi(&self.proyek.data, p);
+            if v.is_empty() {
+                ui.label(tema::redup("Belum ada. Berkas STR, DTM, DXF, CSV, atau XYZ."));
+            }
+            for q in &v {
+                if ui.add(egui::RadioButton::new(q.aktif, &q.nama)).on_hover_text(if q.aktif { "Versi yang dipakai" } else { "Pakai versi ini" }).clicked() && !q.aktif {
+                    self.aktifkan(p, &q.id);
+                }
+                ui.label(tema::redup(&q.info).size(11.5));
+            }
+            if let Some(i) = self.muka.iter().position(|t| t.asal == Asal::Lapangan(p)) {
+                let mut on = self.muka[i].muka.tampak;
+                if ui.checkbox(&mut on, "Tampilkan").changed() {
+                    self.tampakkan(i, on);
+                }
+            }
+            if ui.add(egui::Button::new(format!("Import {}…", p.nama().to_lowercase())).min_size(vec2(ui.available_width(), 30.0))).on_hover_text("Menjadi versi yang dipakai; versi sebelumnya tetap tersimpan di proyek").clicked() {
+                minta = Some(Asal::Lapangan(p));
+            }
+            ui.separator();
+        }
+        minta
+    }
+    fn ui_wireframe(&mut self, ui: &mut egui::Ui) -> Option<Asal> {
+        ui.label(tema::tebal("Wireframe geologi").size(15.0));
+        let r = ui.add(egui::Button::new("Import wireframe geologi…").min_size(vec2(ui.available_width(), 30.0)));
+        let minta = r.clicked().then_some(Asal::Model(0));
+        ui.label(tema::redup("DXF 3DFACE, DTM beserta STR-nya, OBJ, atau MSH Leapfrog."));
+        ui.separator();
+        let mut hapus = None;
+        for i in 0..self.muka.len() {
+            let t = &self.muka[i];
+            if !matches!(t.asal, Asal::Model(_)) {
+                continue;
+            }
+            let ([r, g, b], n, mut on) = (t.muka.warna, t.muka.m.t.len(), t.muka.tampak);
+            let nama = t.muka.m.nama.clone();
+            ui.horizontal(|ui| {
+                let (k, _) = ui.allocate_exact_size(vec2(12.0, 12.0), Sense::hover());
+                ui.painter().rect_filled(k, 2.0, Color32::from_rgb(r, g, b));
+                if ui.checkbox(&mut on, &nama).changed() {
+                    self.tampakkan(i, on);
+                }
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.small_button("×").on_hover_text(format!("Hapus {nama} dari proyek; berkas aslinya tidak berubah")).clicked() {
+                        hapus = Some(i);
+                    }
+                    ui.label(tema::redup(format!("{} segitiga", bulat(n))).size(11.5));
+                });
+            });
+        }
+        if let Some(i) = hapus {
+            self.hapus_model(i);
+        }
+        minta
+    }
     fn ui_bor(&mut self, ui: &mut egui::Ui) {
         let b = self.bor.clone();
         ui.label(tema::tebal("Warna data bor").size(15.0));
@@ -168,7 +256,7 @@ impl Kerja {
         egui::ScrollArea::vertical().id_salt("lubang").max_height(tinggi).auto_shrink([false, true]).show_rows(ui, 26.0, cocok.len(), |ui, r| {
             for &i in &cocok[r] {
                 let h = &b.lubang[i];
-                if node(ui, &h.id, Some(format!("{} m", tema::angka(h.dasar, 1))), self.lubang == Some(i)) {
+                if node(ui, &h.id, Ok(format!("{} m", tema::angka(h.dasar, 1))), self.lubang == Some(i)) {
                     self.lubang = Some(i);
                 }
             }

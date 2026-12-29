@@ -1,20 +1,40 @@
 //! Halaman awal: Dua Jalan Masuk dan pemilihan berkas data bor. Pembacaan berjalan di latar.
+use crate::simpanan::{Lalu, PROYEK, Tampilan, semua_muka};
 use crate::{App, Jalur, tema};
-use dh_core::bor::{Bor, Masukan};
+use dh_core::bor::{self, Bor, Buangan, Masukan};
 use dh_core::periksa::{Temuan, periksa};
+use dh_core::proyek::Proyek;
 use dh_core::tabel::{PERAN, Tabel};
+use dh_core::{simpan, waktu, xlsx};
 use eframe::egui::{self, RichText, Stroke};
 use std::io::Read;
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, channel};
 
+/// Proyek siap tampil.
 pub struct Hasil {
+    pub proyek: Proyek,
     pub bor: Bor,
     pub temuan: Vec<Temuan>,
+    pub muka: Vec<Tampilan>,
+    /// wireframe di proyek yang tidak terbaca
+    pub galat: Vec<String>,
+    /// data latihan tidak perlu disimpan
+    pub latihan: bool,
+}
+impl Hasil {
+    fn susun(proyek: Proyek, b: Buangan) -> Result<Hasil, String> {
+        let bor = Bor::dari_data(&proyek.data, b)?;
+        let (muka, galat) = semua_muka(&proyek);
+        Ok(Hasil { temuan: periksa(&bor), bor, muka, galat, proyek, latihan: false })
+    }
+    pub fn dari_proyek(p: Proyek) -> Result<Hasil, String> {
+        Hasil::susun(p, Buangan::default())
+    }
 }
 enum Pesan {
     Tabel(Vec<Result<(usize, Tabel), String>>),
-    Bor(Box<Result<Hasil, String>>, Jalur),
+    Bor(Box<Result<Hasil, String>>),
 }
 pub struct Awal {
     pub jalur: Jalur,
@@ -28,11 +48,39 @@ impl Default for Awal {
         Awal { jalur: Jalur::Nol, nama: String::new(), masukan: Masukan::default(), galat: vec![], tunggu: None }
     }
 }
-fn susun(nama: &str, m: &Masukan) -> Result<Hasil, String> {
-    let bor = Bor::susun(nama, m)?;
-    Ok(Hasil { temuan: periksa(&bor), bor })
+fn susun(nama: &str, m: &Masukan, jalur: Jalur) -> Result<Hasil, String> {
+    let (d, b) = bor::data(nama, m)?;
+    Hasil::susun(simpan::proyek_baru(d, jalur == Jalur::Lanjut, waktu::sekarang()), b)
 }
-pub fn baca_latihan() -> Result<Hasil, String> {
+/// Tabel di dalam satu berkas: CSV satu, Excel satu per lembar.
+fn tabel(p: &std::path::Path) -> Result<Vec<Tabel>, String> {
+    let n = p.file_name().unwrap_or_default().to_string_lossy().into_owned();
+    match dh_core::berkas::ekstensi(&n).as_str() {
+        "xlsx" | "xlsm" => xlsx::baca(p),
+        "xls" => Err(format!("{n}: format Excel lama. Simpan ulang sebagai .xlsx atau CSV.")),
+        "mdb" | "accdb" => Err(format!("{n}: Access belum dibaca di versi native. Ekspor tabelnya ke Excel atau CSV dulu.")),
+        _ => Ok(vec![Tabel::baca(&n, &std::fs::read(p).map_err(|e| format!("{n}: {e}"))?)?]),
+    }
+}
+/// Tabel dan tempatnya. `peran` kosong = dikenali dari kolomnya; lembar Excel lain (catatan, peta kolom) dilewati.
+fn kenali(p: &std::path::Path, peran: Option<usize>) -> Result<Vec<(usize, Tabel)>, String> {
+    let n = p.file_name().unwrap_or_default().to_string_lossy().into_owned();
+    let t = tabel(p)?;
+    let Some(k) = peran else {
+        let mut o: Vec<(usize, Tabel)> = vec![];
+        for t in t {
+            if let Some(k) = t.peran().map(|k| k as usize)
+                && !o.iter().any(|x| x.0 == k)
+            {
+                o.push((k, t));
+            }
+        }
+        return if o.is_empty() { Err(format!("{n}: isinya tidak dikenali sebagai collar, survey, assay, atau geologi")) } else { Ok(o) };
+    };
+    let nilai = |t: &Tabel| t.nilai(PERAN[k]);
+    t.into_iter().filter(|t| nilai(t) > 0.0).max_by(|a, b| nilai(a).total_cmp(&nilai(b))).map(|t| vec![(k, t)]).ok_or_else(|| format!("{n}: kolom khas {} tidak ditemukan", PERAN[k].nama()))
+}
+pub fn baca_latihan(jalur: Jalur) -> Result<Hasil, String> {
     const ISI: [(&str, &[u8]); 4] = [
         ("SIM_collar.csv", include_bytes!(concat!(env!("OUT_DIR"), "/collar.gz"))),
         ("SIM_survey.csv", include_bytes!(concat!(env!("OUT_DIR"), "/survey.gz"))),
@@ -45,7 +93,7 @@ pub fn baca_latihan() -> Result<Hasil, String> {
         flate2::read::GzDecoder::new(z).read_to_end(&mut b).map_err(|e| e.to_string())?;
         m.tabel[k] = Some(Tabel::baca(n, &b)?);
     }
-    susun("VeinA_Simulasi", &m)
+    susun("VeinA_Simulasi", &m, jalur).map(|h| Hasil { latihan: true, ..h })
 }
 
 impl Awal {
@@ -60,24 +108,15 @@ impl Awal {
     }
     pub fn latihan(&mut self, jalur: Jalur, ctx: &egui::Context) {
         self.galat.clear();
-        self.latar("Membaca data latihan…", ctx, move || Pesan::Bor(Box::new(baca_latihan()), jalur));
+        self.latar("Membaca data latihan…", ctx, move || Pesan::Bor(Box::new(baca_latihan(jalur))));
     }
     /// `peran` kosong = dikenali dari kolomnya.
     pub fn baca(&mut self, berkas: Vec<PathBuf>, peran: Option<usize>, ctx: &egui::Context) {
         self.galat.clear();
         self.latar("Membaca berkas…", ctx, move || {
-            Pesan::Tabel(berkas.into_iter().map(|p| {
-                let n = p.file_name().unwrap_or_default().to_string_lossy().into_owned();
-                if ["xls", "xlsx", "xlsm", "mdb", "accdb"].iter().any(|x| n.to_lowercase().ends_with(&format!(".{x}"))) {
-                    return Err(format!("{n}: Excel dan Access belum dibaca di versi native tahap 1. Simpan sebagai CSV dulu."));
-                }
-                let t = Tabel::baca(&n, &std::fs::read(&p).map_err(|e| format!("{n}: {e}"))?)?;
-                let k = match peran {
-                    Some(k) if t.nilai(PERAN[k]) > 0.0 => k,
-                    Some(k) => return Err(format!("{n}: kolom khas {} tidak ditemukan", PERAN[k].nama())),
-                    None => t.peran().ok_or_else(|| format!("{n}: isinya tidak dikenali sebagai collar, survey, assay, atau geologi"))? as usize,
-                };
-                Ok((k, t))
+            Pesan::Tabel(berkas.iter().flat_map(|p| match kenali(p, peran) {
+                Ok(v) => v.into_iter().map(Ok).collect(),
+                Err(e) => vec![Err(e)],
             }).collect())
         });
     }
@@ -105,7 +144,7 @@ impl App {
                     match r {
                         Ok((k, t)) => {
                             if k == 0 && self.awal.nama.is_empty() {
-                                self.awal.nama = t.nama.clone();
+                                self.awal.nama = dh_core::berkas::pangkal(t.sumber.split(" › ").next().unwrap_or("")).into();
                             }
                             self.awal.masukan.tabel[k] = Some(t);
                         }
@@ -113,10 +152,10 @@ impl App {
                     }
                 }
             }
-            Pesan::Bor(r, jalur) => match *r {
+            Pesan::Bor(r) => match *r {
                 Ok(h) => {
                     self.awal = Default::default();
-                    self.buka(h, jalur);
+                    self.buka(h);
                 }
                 Err(e) => self.awal.galat.push(e),
             },
@@ -126,6 +165,10 @@ impl App {
     pub fn ui_awal(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
         let jatuh: Vec<PathBuf> = ctx.input(|i| i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).collect());
+        if let Some(p) = jatuh.iter().find(|p| PROYEK.iter().any(|x| p.extension().is_some_and(|e| e.eq_ignore_ascii_case(x)))) {
+            return self.minta(Lalu::Buka(p.clone()), &ctx);
+        }
+        let (mut buka, sibuk) = (false, self.ket_sibuk());
         let a = &mut self.awal;
         if !jatuh.is_empty() && a.tunggu.is_none() {
             a.baca(jatuh, None, &ctx);
@@ -166,14 +209,14 @@ impl App {
                 });
                 kartu(ui, &mut |ui| {
                     ui.label(tema::tebal("Data bor").size(16.0));
-                    ui.label(tema::redup("Pilih berkas CSV atau TXT, atau jatuhkan semuanya sekaligus ke jendela ini. Hanya collar yang wajib."));
+                    ui.label(tema::redup("Pilih berkas Excel, CSV, atau TXT, atau jatuhkan semuanya sekaligus ke jendela ini. Satu berkas Excel boleh berisi keempat tabel. Hanya collar yang wajib."));
                     ui.add_space(4.0);
                     ui.columns(4, |c| {
                         for (k, ui) in c.iter_mut().enumerate() {
                             ui.label(tema::tebal(PERAN[k].nama()));
                             let b = ui.add_enabled(a.tunggu.is_none(), tema::utama(&format!("Pilih {}…", PERAN[k].nama())).min_size([ui.available_width(), 32.0].into()));
                             if b.clicked()
-                                && let Some(p) = rfd::FileDialog::new().add_filter("CSV atau TXT", &["csv", "txt"]).add_filter("Semua berkas", &["*"]).pick_file()
+                                && let Some(p) = rfd::FileDialog::new().add_filter("Excel, CSV, atau TXT", &["xlsx", "xlsm", "csv", "txt"]).add_filter("Semua berkas", &["*"]).pick_file()
                             {
                                 a.baca(vec![p], Some(k), &ctx);
                             }
@@ -206,12 +249,27 @@ impl App {
                         if ui.add_enabled(siap, tema::utama("Tampilkan")).on_disabled_hover_text("Pilih berkas collar dulu").clicked() {
                             let (n, m, j) = (if a.nama.trim().is_empty() { "Tanpa nama".to_string() } else { a.nama.trim().to_string() }, a.masukan.clone(), a.jalur);
                             a.galat.clear();
-                            a.latar("Menyusun data…", &ctx, move || Pesan::Bor(Box::new(susun(&n, &m)), j));
+                            a.latar("Menyusun data…", &ctx, move || Pesan::Bor(Box::new(susun(&n, &m, j))));
                         }
                         if let Some((k, _)) = &a.tunggu {
                             ui.spinner();
                             ui.label(*k);
                         }
+                    });
+                });
+                kartu(ui, &mut |ui| {
+                    ui.horizontal(|ui| {
+                        ui.vertical(|ui| {
+                            ui.label(tema::tebal("Proyek tersimpan").size(16.0));
+                            ui.label(tema::redup("Berkas .prj atau .dh3d, juga yang dibuat di GC-Ex Drill Hole yang biasa."));
+                        });
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            buka = ui.add_enabled(sibuk.is_none(), egui::Button::new("Buka proyek…")).clicked();
+                            if let Some(k) = sibuk {
+                                ui.label(k);
+                                ui.spinner();
+                            }
+                        });
                     });
                 });
                 kartu(ui, &mut |ui| {
@@ -230,5 +288,8 @@ impl App {
                 });
             });
         });
+        if buka {
+            self.pilih_buka(&ctx);
+        }
     }
 }

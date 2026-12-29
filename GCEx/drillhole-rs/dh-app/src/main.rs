@@ -8,15 +8,19 @@ mod panel;
 #[cfg(feature = "potret")]
 mod potret;
 mod render3d;
+mod simpanan;
 mod tema;
 #[cfg(test)]
 mod uji_ui;
 
 use dh_core::bor::Bor;
 use dh_core::periksa::Temuan;
+use dh_core::proyek::Proyek;
 use dh_core::sayatan::Bidang;
+use dh_core::spasial::Peran;
 use dh_core::statistik::Kelas;
 use eframe::egui::{self, Color32, RichText, Stroke};
+use simpanan::Lalu;
 use std::sync::Arc;
 
 pub const VERSI: &str = env!("CARGO_PKG_VERSION");
@@ -58,6 +62,14 @@ pub struct Kotak {
 
 /// Project yang terbuka.
 pub struct Kerja {
+    pub proyek: Proyek,
+    /// berkas proyek yang dibuka atau terakhir disimpan
+    pub asal: Option<std::path::PathBuf>,
+    /// nomor perubahan sekarang dan yang tersimpan
+    pub ubah: u64,
+    pub tersimpan: u64,
+    pub muka: Vec<simpanan::Tampilan>,
+    pub versi_muka: u64,
     pub bor: Arc<Bor>,
     pub temuan: Vec<Temuan>,
     pub jalur: Jalur,
@@ -82,6 +94,7 @@ pub struct Kerja {
 pub struct App {
     pub awal: awal::Awal,
     pub kerja: Option<Kerja>,
+    pub meja: simpanan::Meja,
     pub kotak: Kotak,
     pub log_tampil: bool,
     pub log_buka: bool,
@@ -96,7 +109,7 @@ pub struct App {
 
 impl Default for App {
     fn default() -> Self {
-        App { awal: Default::default(), kerja: None, kotak: Kotak { legenda: true, kompas: true, skala: true, bilah: true }, log_tampil: true, log_buka: false, panel_data: false, log: vec![], tentang: false, layar: egui::Rect::NOTHING, tinggi_bilah: 42.0 }
+        App { awal: Default::default(), kerja: None, meja: Default::default(), kotak: Kotak { legenda: true, kompas: true, skala: true, bilah: true }, log_tampil: true, log_buka: false, panel_data: false, log: vec![], tentang: false, layar: egui::Rect::NOTHING, tinggi_bilah: 42.0 }
     }
 }
 
@@ -110,7 +123,7 @@ impl App {
             self.log.remove(0);
         }
     }
-    pub fn buka(&mut self, h: awal::Hasil, jalur: Jalur) {
+    pub fn buka(&mut self, h: awal::Hasil) {
         let b = Arc::new(h.bor);
         let c = b.pusat();
         let kelas = Kelas::default();
@@ -120,7 +133,17 @@ impl App {
         if !h.temuan.is_empty() {
             self.catat(false, format!("Pemeriksaan data: {} temuan, {buang} di antaranya baris yang dibuang. Lihat Validasi data.", h.temuan.len()));
         }
+        for g in h.galat {
+            self.catat(false, format!("Wireframe tidak terbaca, tetap disimpan di proyek: {g}"));
+        }
+        let jalur = if dh_core::simpan::lanjut(&h.proyek) { Jalur::Lanjut } else { Jalur::Nol };
         self.kerja = Some(Kerja {
+            proyek: h.proyek,
+            asal: None,
+            ubah: 1,
+            tersimpan: h.latihan as u64,
+            muka: h.muka,
+            versi_muka: 1,
             unsur: b.unsur_awal(),
             bor: b,
             temuan: h.temuan,
@@ -143,6 +166,14 @@ impl App {
 
     pub fn lukis(&mut self, ui: &mut egui::Ui) {
         self.awal_detak(ui.ctx());
+        self.detak(ui.ctx());
+        if self.kerja.is_some() && self.meja.tanya.is_none() {
+            let tekan = |k| egui::KeyboardShortcut::new(egui::Modifiers::COMMAND, k);
+            if ui.input_mut(|i| i.consume_shortcut(&tekan(egui::Key::S))) {
+                self.simpan(false, &ui.ctx().clone());
+            }
+        }
+        self.ui_tanya(&ui.ctx().clone());
         let atas = |f: Color32| egui::Frame::new().fill(f).inner_margin(egui::Margin::symmetric(12, 0));
         egui::Panel::top("atas").exact_size(42.0).frame(atas(tema::ATAS)).show(ui, |ui| self.bilah_atas(ui));
         if self.kerja.is_none() {
@@ -164,8 +195,8 @@ impl App {
         let mut buka = self.tentang;
         egui::Window::new("Tentang").open(&mut buka).collapsible(false).resizable(false).anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0]).show(&ui.ctx().clone(), |ui| {
             ui.label(tema::tebal("GC-Ex Drill Hole Ultimate").size(16.0));
-            ui.label(format!("Versi native {VERSI}, tahap 1"));
-            ui.label(tema::redup("Pekerjaan nyata masih memakai GC-Ex Drill Hole yang biasa.\nTahap ini membaca data bor dan menampilkannya; belum ada pemodelan, estimasi, dan simpan proyek."));
+            ui.label(format!("Versi native {VERSI}, tahap 2"));
+            ui.label(tema::redup("Pekerjaan nyata masih memakai GC-Ex Drill Hole yang biasa.\nTahap ini membaca dan menampilkan data bor, topografi, dan wireframe, lalu menyimpannya sebagai proyek.\nPemodelan dan estimasi belum ada."));
             ui.label(tema::redup("© Copyright Habil Abdillah 2026"));
         });
         self.tentang = buka;
@@ -180,7 +211,11 @@ impl App {
             p.text(r.center_bottom() + egui::vec2(0.0, -1.0), egui::Align2::CENTER_BOTTOM, "DRILL HOLE ULTIMATE", tema::huruf_tebal(6.8), tema::EMAS);
             ui.separator();
             if let Some(k) = &self.kerja {
-                ui.label(tema::tebal(&k.bor.nama));
+                ui.label(tema::tebal(format!("{}{}", k.proyek.nama, if k.berubah() { " •" } else { "" }))).on_hover_text(match (&k.asal, k.berubah()) {
+                    (_, true) => "Ada perubahan yang belum disimpan".into(),
+                    (Some(p), _) => p.display().to_string(),
+                    _ => "Belum disimpan sebagai berkas".into(),
+                });
                 let chip = egui::Button::new(RichText::new(k.jalur.nama()).size(12.0)).fill(Color32::TRANSPARENT).stroke(Stroke::new(1.0, tema::GARIS)).corner_radius(12).sense(egui::Sense::hover());
                 ui.add(chip).on_hover_text("Jalan masuk proyek ini");
                 ui.separator();
@@ -191,23 +226,52 @@ impl App {
             if self.kerja.is_some() {
                 ui.menu_button("Tampilan ▾", |ui| self.menu_tampilan(ui));
             }
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| ui.label(tema::redup("Grade Control Excellence")));
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.label(tema::redup("Grade Control Excellence"));
+                if let Some(k) = self.ket_sibuk() {
+                    ui.label(k);
+                    ui.spinner();
+                }
+            });
         });
     }
     fn menu_berkas(&mut self, ui: &mut egui::Ui) {
+        let ctx = ui.ctx().clone();
         if ui.button("Proyek baru: import data bor…").clicked() {
-            self.kerja = None;
-            self.awal = Default::default();
+            self.minta(Lalu::Baru, &ctx);
+        }
+        if ui.button("Buka proyek…").clicked() {
+            self.pilih_buka(&ctx);
+        }
+        if self.kerja.is_some() {
+            if ui.add(egui::Button::new("Simpan proyek").shortcut_text("Ctrl+S")).clicked() {
+                self.simpan(false, &ctx);
+            }
+            if ui.button("Simpan sebagai…").clicked() {
+                self.simpan(true, &ctx);
+            }
+        }
+        ui.separator();
+        if let Some(j) = self.kerja.as_ref().map(|k| k.jalur) {
+            for p in [Peran::Topo, Peran::Pit] {
+                if ui.button(format!("Import {}…", p.nama().to_lowercase())).clicked() {
+                    self.pilih_lapangan(p, &ctx);
+                }
+            }
+            if j == Jalur::Lanjut && ui.button("Import wireframe geologi…").clicked() {
+                self.pilih_wireframe(&ctx);
+            }
+            ui.separator();
         }
         if ui.button("Buka data latihan").clicked() {
-            self.awal.latihan(self.kerja.as_ref().map_or(Jalur::Nol, |k| k.jalur), ui.ctx());
+            self.minta(Lalu::Latihan, &ctx);
         }
         ui.separator();
         if ui.button("Tentang…").clicked() {
             self.tentang = true;
         }
         if ui.button("Keluar").clicked() {
-            ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
+            self.minta(Lalu::Keluar, &ctx);
         }
     }
     fn menu_tampilan(&mut self, ui: &mut egui::Ui) {
@@ -357,7 +421,7 @@ fn kotak_galat(isi: &str) {
 }
 fn main() {
     let opsi = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default().with_title(format!("GC-Ex Drill Hole native {VERSI} (tahap 1)")).with_inner_size([1600.0, 900.0]).with_min_inner_size([1000.0, 600.0]),
+        viewport: egui::ViewportBuilder::default().with_title(format!("GC-Ex Drill Hole native {VERSI} (tahap 2)")).with_inner_size([1600.0, 900.0]).with_min_inner_size([1000.0, 600.0]),
         depth_buffer: 32,
         multisampling: render3d::MSAA as u16,
         renderer: eframe::Renderer::Wgpu,

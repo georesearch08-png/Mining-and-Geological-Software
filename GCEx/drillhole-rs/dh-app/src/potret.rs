@@ -7,7 +7,7 @@ use std::sync::mpsc::{Receiver, channel};
 type Adegan = (&'static str, fn(&mut App));
 const ADEGAN: [Adegan; 9] = [
     ("1-mulai", |_| {}),
-    ("2-3d", |a| a.buka(crate::awal::baca_latihan().unwrap(), Jalur::Nol)),
+    ("2-3d", |a| a.buka(crate::awal::baca_latihan(Jalur::Nol).unwrap())),
     ("3-penampang", |a| {
         a.ke_tab(Tab::Penampang);
         a.kerja.as_mut().unwrap().setel_arah(90.0, 180.0);

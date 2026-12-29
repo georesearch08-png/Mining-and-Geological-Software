@@ -295,6 +295,37 @@ pub fn pasang(d: &mut Value, peran: Peran, l: Lembar, jam: i64) {
     d[isi] = l.data.into();
     d["date"] = waktu::iso(jam).into();
 }
+pub struct Versi {
+    pub id: String,
+    pub nama: String,
+    pub info: String,
+    pub aktif: bool,
+}
+pub fn versi(d: &Value, peran: Peran) -> Vec<Versi> {
+    let [k, _] = peran.kunci();
+    let t = |v: &Value, k: &str| v[k].as_str().unwrap_or("").to_string();
+    d["spv"][k].as_array().into_iter().flatten().map(|v| Versi { id: t(v, "id"), nama: t(v, "name"), info: t(v, "info"), aktif: v["id"] == d["spAct"][k] }).collect()
+}
+/// `spActivate`
+pub fn aktifkan(d: &mut Value, peran: Peran, id: &str, jam: i64) {
+    let [k, isi] = peran.kunci();
+    let kini = d["spAct"][k].clone();
+    if kini == id || !versi(d, peran).iter().any(|v| v.id == id) {
+        return;
+    }
+    let mut lama = d[isi].take();
+    let mut baru = Value::Null;
+    for v in d["spv"][k].as_array_mut().into_iter().flatten() {
+        if v["id"] == kini {
+            v["data"] = lama.take();
+        } else if v["id"] == id {
+            baru = v["data"].take();
+        }
+    }
+    d[isi] = if baru.is_null() { json!([]) } else { baru };
+    d["spAct"][k] = id.into();
+    d["date"] = waktu::iso(jam).into();
+}
 /// Permukaan versi aktif untuk digambar: segitiga asli bila ada, selain itu triangulasi titiknya. Namanya nama versi.
 pub fn permukaan(d: &Value, peran: Peran) -> Option<Mesh> {
     let [k, isi] = peran.kunci();

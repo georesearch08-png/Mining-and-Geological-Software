@@ -69,6 +69,8 @@ struct Area {
     versi: u64,
     ruas: Vec<(wgpu::Buffer, u32)>,
     segitiga: Option<(wgpu::Buffer, u32)>,
+    versi_muka: u64,
+    muka: Vec<(wgpu::Buffer, u32)>,
 }
 struct Gpu {
     garis: wgpu::RenderPipeline,
@@ -121,6 +123,8 @@ pub struct Gambar {
     pub versi: u64,
     pub ruas: Arc<Vec<Ruas>>,
     pub segitiga: Vec<Titik>,
+    /// topografi dan wireframe; hanya diunggah bila versinya berubah
+    pub muka: (u64, Arc<Vec<Titik>>),
     /// penampang dan denah: urutan gambar menentukan yang di atas, bukan kedalaman
     pub dua_d: bool,
 }
@@ -140,11 +144,15 @@ impl egui_wgpu::CallbackTrait for Gambar {
         let a = g.area.entry(self.area).or_insert_with(|| {
             let ubuf = dev.create_buffer(&wgpu::BufferDescriptor { label: None, size: 80, usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
             let bg = dev.create_bind_group(&wgpu::BindGroupDescriptor { label: None, layout: bgl, entries: &[wgpu::BindGroupEntry { binding: 0, resource: ubuf.as_entire_binding() }] });
-            Area { ubuf, bg, versi: 0, ruas: vec![], segitiga: None }
+            Area { ubuf, bg, versi: 0, ruas: vec![], segitiga: None, versi_muka: 0, muka: vec![] }
         });
         if a.versi != self.versi {
             a.versi = self.versi;
             a.ruas = self.ruas.chunks(PER_BUFFER).map(|c| (buf(dev, q, bytemuck::cast_slice(c)), c.len() as u32)).collect();
+        }
+        if a.versi_muka != self.muka.0 {
+            a.versi_muka = self.muka.0;
+            a.muka = self.muka.1.chunks(PER_BUFFER / 3 * 3).map(|c| (buf(dev, q, bytemuck::cast_slice(c)), c.len() as u32)).collect();
         }
         a.segitiga = (!self.segitiga.is_empty()).then(|| (buf(dev, q, bytemuck::cast_slice(&self.segitiga)), self.segitiga.len() as u32));
         let mut u = [0f32; 20];
@@ -167,8 +175,8 @@ impl egui_wgpu::CallbackTrait for Gambar {
             rp.set_vertex_buffer(0, b.slice(..));
             rp.draw(0..6, 0..*n);
         }
-        if let Some((b, n)) = &a.segitiga {
-            rp.set_pipeline(&g.isi);
+        rp.set_pipeline(&g.isi);
+        for (b, n) in a.muka.iter().chain(&a.segitiga) {
             rp.set_vertex_buffer(0, b.slice(..));
             rp.draw(0..*n, 0..1);
         }

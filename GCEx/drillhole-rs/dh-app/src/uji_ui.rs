@@ -17,7 +17,7 @@ impl Meja {
     }
     fn latihan() -> Meja {
         let mut m = Meja::baru();
-        m.a.buka(awal::baca_latihan().unwrap(), Jalur::Nol);
+        m.a.buka(awal::baca_latihan(Jalur::Nol).unwrap());
         m.lukis(vec![]);
         m
     }
@@ -59,7 +59,7 @@ impl Meja {
     }
     fn tunggu_baca(&mut self) {
         let t = Instant::now();
-        while self.a.awal_sibuk() {
+        while self.a.awal_sibuk() || self.a.sibuk() {
             assert!(t.elapsed() < Duration::from_secs(60), "pembacaan tidak selesai");
             std::thread::sleep(Duration::from_millis(20));
             self.lukis(vec![]);
@@ -115,7 +115,7 @@ fn berkas_dikenali_dan_ditampilkan() {
     m.a.awal.baca(f, None, &m.ctx.clone());
     m.tunggu_baca();
     assert_eq!(m.a.awal.masukan.tabel.each_ref().map(Option::is_some), [true, false, true, false]);
-    assert!(m.a.awal.galat.len() == 1 && m.a.awal.galat[0].contains("CSV"), "{:?}", m.a.awal.galat);
+    assert!(m.a.awal.galat.len() == 1 && m.a.awal.galat[0].contains("workbook"), "{:?}", m.a.awal.galat);
     m.klik("Tampilkan");
     m.tunggu_baca();
     let k = m.a.kerja.as_ref().expect("proyek terbuka");
@@ -184,4 +184,114 @@ fn gambar_cocok_dengan_statistik() {
             assert_eq!(ruas.iter().filter(|r| r.warna[..3] == c).count(), j.n, "{tab:?} kelas {i}");
         }
     }
+}
+
+fn data(n: &str) -> std::path::PathBuf {
+    std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../data")).join(n)
+}
+impl Meja {
+    /// Proyek dari satu berkas Excel berisi empat tabel dan satu lembar catatan.
+    fn excel(jalur: &str) -> Meja {
+        let mut m = Meja::baru();
+        m.klik(jalur);
+        m.a.awal.baca(vec![data("mini.xlsx")], None, &m.ctx.clone());
+        m.tunggu_baca();
+        assert!(m.a.awal.galat.is_empty(), "{:?}", m.a.awal.galat);
+        assert_eq!((m.a.awal.masukan.tabel.iter().flatten().count(), m.a.awal.nama.as_str()), (4, "mini"));
+        m.klik("Tampilkan");
+        m.tunggu_baca();
+        m
+    }
+}
+
+/// Excel dan CSV yang isinya sama menghasilkan data proyek yang sama.
+#[test]
+fn excel_sama_dengan_csv() {
+    let m = Meja::excel("Mulai dari nol");
+    let mut c = Meja::baru();
+    c.a.awal.baca(["collar", "survey", "assay", "geologi"].map(|k| data(&format!("mini_{k}.csv"))).to_vec(), None, &c.ctx.clone());
+    c.tunggu_baca();
+    c.klik("Tampilkan");
+    c.tunggu_baca();
+    let [x, y] = [&m, &c].map(|m| &m.a.kerja.as_ref().unwrap().proyek.data);
+    for k in ["collars", "surveys", "elements", "assays", "geoCat", "geoRows", "asCat", "benchmap"] {
+        assert_eq!(x[k], y[k], "{k}");
+    }
+}
+
+/// Import topografi dan wireframe, simpan, buka lagi: isinya kembali dan tergambar di 3D maupun sayatan.
+#[test]
+fn topografi_wireframe_simpan_buka() {
+    let mut m = Meja::excel("Lanjutkan dari Surpac / Leapfrog");
+    let ctx = m.ctx.clone();
+    m.a.impor_lapangan(dh_core::spasial::Peran::Topo, vec![data("mini_topo.dxf")], &ctx);
+    m.tunggu_baca();
+    m.a.impor_wireframe(vec![data("mini_wf.obj")], &ctx);
+    m.tunggu_baca();
+    assert!(m.a.meja.galat.is_none(), "{:?}", m.a.meja.galat);
+    m.klik("Data Spasial");
+    assert!(m.ada("DTM 288 segitiga, 169 titik"));
+    m.klik("Import Wireframe Geologi");
+    assert!(m.ada("mini_wf"));
+
+    let segitiga = |m: &mut Meja| m.a.kerja.as_mut().unwrap().isi_muka().1.len() / 3;
+    let garis = |m: &mut Meja| {
+        let k = m.a.kerja.as_ref().unwrap();
+        k.garis_muka(&k.slab()).len()
+    };
+    assert_eq!(segitiga(&mut m), 288 + 12);
+    m.klik("Penampang");
+    // lewat pusat data: topografi terpotong sepanjang penampang, kotak wireframe terpotong keliling
+    assert!(garis(&mut m) > 24 + 4, "{}", garis(&mut m));
+    m.klik("     Topografi");
+    assert_eq!(segitiga(&mut m), 12);
+    m.klik("     Topografi");
+    m.klik("     Wireframe");
+    assert_eq!(segitiga(&mut m), 288);
+
+    let f = std::env::temp_dir().join(format!("dhui_{}.prj", std::process::id()));
+    assert!(m.a.kerja.as_ref().unwrap().berubah());
+    m.a.simpan_ke(f.clone(), &ctx);
+    m.tunggu_baca();
+    assert!(!m.a.kerja.as_ref().unwrap().berubah());
+    let lama = m.a.kerja.as_ref().unwrap().proyek.clone();
+
+    let mut n = Meja::baru();
+    n.a.minta(crate::simpanan::Lalu::Buka(f.clone()), &n.ctx.clone());
+    n.tunggu_baca();
+    let k = n.a.kerja.as_ref().expect("proyek terbuka");
+    assert_eq!((&k.proyek.data, &k.proyek.work), (&lama.data, &lama.work));
+    assert_eq!((k.jalur, k.berubah(), k.muka.len(), k.muka[1].muka.tampak), (Jalur::Lanjut, false, 2, false));
+    std::fs::remove_file(f).unwrap();
+}
+
+#[test]
+fn permukaan_di_lokasi_lain_ditolak() {
+    let mut m = Meja::latihan();
+    let f = std::env::temp_dir().join(format!("dhui_{}_jauh.csv", std::process::id()));
+    std::fs::write(&f, "x,y,z\n1000,1000,5\n1100,1000,5\n1100,1100,6\n1000,1100,6\n").unwrap();
+    m.a.impor_lapangan(dh_core::spasial::Peran::Topo, vec![f.clone()], &m.ctx.clone());
+    m.tunggu_baca();
+    assert!(m.a.meja.galat.as_ref().unwrap().contains("2 km"));
+    assert!(m.a.kerja.as_ref().unwrap().muka.is_empty() && !m.a.kerja.as_ref().unwrap().berubah());
+    m.klik("Tutup pesan");
+    assert!(m.a.meja.galat.is_none());
+    std::fs::remove_file(f).unwrap();
+}
+
+/// Proyek yang belum tersimpan tidak hilang tanpa ditanya.
+#[test]
+fn ditanya_sebelum_proyek_ditutup() {
+    let mut m = Meja::excel("Mulai dari nol");
+    let ctx = m.ctx.clone();
+    m.a.minta(crate::simpanan::Lalu::Baru, &ctx);
+    m.klik("Batal");
+    assert!(m.a.kerja.is_some() && m.a.meja.tanya.is_none());
+    m.a.minta(crate::simpanan::Lalu::Baru, &ctx);
+    m.klik("Jangan simpan");
+    assert!(m.a.kerja.is_none());
+    // data latihan tidak ditanyakan
+    let mut m = Meja::latihan();
+    m.a.minta(crate::simpanan::Lalu::Baru, &m.ctx.clone());
+    assert!(m.a.kerja.is_none());
 }
