@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Ore Works</title>
-<script>window.GCEX_VER='0.40.4';</script>
+<script>window.GCEX_VER='0.40.5';</script>
 <script>/* Ore Works Desktop: prompt() / alert() / confirm() lewat jendela milik aplikasi (Electron tidak menyediakan prompt()).
    Di browser biasa tidak berubah. Sama dengan web-src/mdlbig.js GC-Ex. */
 (function(){var D=window.gcexDesktop;if(!D)return;
@@ -8295,23 +8295,24 @@ const mix=(a,b,t)=>th(hx(a).map((v,i)=>v+(hx(b)[i]-v)*t));
 const lumH=h=>{const f=v=>{v/=255;return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4);};const a=hx(h);return 0.2126*f(a[0])+0.7152*f(a[1])+0.0722*f(a[2]);},kontras=(a,b)=>{const x=lumH(a),y=lumH(b);return (Math.max(x,y)+0.05)/(Math.min(x,y)+0.05);};
 const geser=(h,ke,lawan,min)=>{let x=h,k=0;while(kontras(x,lawan)<min&&k<60){x=mix(x,ke,0.04);k++;}return x;};
 /* tema: nilai dasar token */
-const TEMA={terang:{nm:'Terang',surf:'#FFFFFF',tx:'#1B232C',chrome:'#1B232C',on:'#FFFFFF',bg3d:['#D9DDE1','#F6F7F8'],bgg:['#1B232C','#3A4450'],polos:'#F2F3F5'},
- gelap:{nm:'Gelap',surf:'#1A2129',tx:'#E3E8ED',chrome:'#0D1217',on:'#F2F5F7',bg3d:['#0F151A','#2A333D'],bgg:['#0F151A','#2A333D'],polos:'#161C22'},
+const TEMA={native:{nm:'GC-Ex native',surf:'#2A2A2A',tx:'#E2E2E2',chrome:'#252525',on:'#E2E2E2',bg3d:['#161616','#161616'],bgg:['#161616','#161616'],polos:'#161616',dk:true},
+ terang:{nm:'Terang',surf:'#FFFFFF',tx:'#1B232C',chrome:'#1B232C',on:'#FFFFFF',bg3d:['#D9DDE1','#F6F7F8'],bgg:['#1B232C','#3A4450'],polos:'#F2F3F5'},
+ gelap:{nm:'Gelap',surf:'#1A2129',tx:'#E3E8ED',chrome:'#0D1217',on:'#F2F5F7',bg3d:['#0F151A','#2A333D'],bgg:['#0F151A','#2A333D'],polos:'#161C22',dk:true},
  kontras:{nm:'Kontras tinggi',surf:'#FFFFFF',tx:'#000000',chrome:'#000000',on:'#FFFFFF',bg3d:['#FFFFFF','#FFFFFF'],bgg:['#000000','#1A1A1A'],polos:'#FFFFFF',kuat:true}};
-const AKSEN=[{k:'teal',nm:'Teal (bawaan)',c:'#17806B'},{k:'biru',nm:'Biru',c:'#1F5FBF'},{k:'hijau',nm:'Hijau',c:'#2E7D32'},{k:'oranye',nm:'Oranye',c:'#B4530F'},{k:'abu',nm:'Abu-abu',c:'#4A5561'}];
+const AKSEN=[{k:'baja',nm:'Biru baja',c:'#6E9FD9'},{k:'teal',nm:'Teal',c:'#17806B'},{k:'biru',nm:'Biru',c:'#1F5FBF'},{k:'hijau',nm:'Hijau',c:'#2E7D32'},{k:'oranye',nm:'Oranye',c:'#B4530F'},{k:'abu',nm:'Abu-abu',c:'#4A5561'}];
 const LAMA={dasar:'biru',azurit:'biru',malakit:'teal',garmal:'teal',ow:'teal',gcex:'teal',kuarsa:'teal',oksida:'oranye',garnierit:'hijau',hp:'abu'};
-let TK='terang',AK='teal';try{TK=localStorage.getItem('ow.tema')||'terang';AK=localStorage.getItem('ow.aksen')||LAMA[localStorage.getItem('ow.palet')]||'teal';}catch(e){}
-if(!TEMA[TK])TK='terang';if(!AKSEN.some(a=>a.k===AK))AK='teal';
-function token(){const T=TEMA[TK],A=AKSEN.find(a=>a.k===AK).c,gelap=TK==='gelap',kuat=!!T.kuat;
+let TK='native',AK='baja';try{TK=localStorage.getItem('ow.tema')||'native';AK=localStorage.getItem('ow.aksen')||LAMA[localStorage.getItem('ow.palet')]||(TK==='native'?'baja':'teal');}catch(e){}
+if(!TEMA[TK])TK='native';if(!AKSEN.some(a=>a.k===AK))AK='baja';
+function token(){const T=TEMA[TK],A=AKSEN.find(a=>a.k===AK).c,gelap=!!T.dk,kuat=!!T.kuat;
  const ac=geser(A,'#000000','#FFFFFF',kuat?7:4.6);               /* latar tombol utama, tulisan putih */
  const actx=gelap?geser(A,'#FFFFFF',T.surf,4.8):geser(A,'#000000',T.surf,kuat?7:4.8);  /* aksen sebagai teks */
- const sel=gelap?mix(A,T.surf,0.72):mix(A,'#FFFFFF',kuat?0.75:0.84);
+ const sel=TK==='native'?mix(A,'#1F1F1F',0.65):gelap?mix(A,T.surf,0.72):mix(A,'#FFFFFF',kuat?0.75:0.84);
  const ac2=gelap?'#D4A85A':kuat?'#7A5400':'#B5893E';
  return {'--ow-surf':T.surf,'--ow-tx':T.tx,'--ow-chrome':T.chrome,'--ow-on':T.on,'--ow-ac':ac,'--ow-ac-tx':actx,'--ow-ac2':ac2,'--ow-sel':sel,
   '--ow-k':kuat?'2.2':'1','--ow-r':'4px','--ow-fs-s':'11px','--ow-fs':'12px','--ow-fs-l':'14px',
   '--ow-font':'"Segoe UI",system-ui,-apple-system,Arial,sans-serif','--ow-sh':gelap?'0 4px 14px rgb(0 0 0 / .45)':kuat?'0 0 0 2px #000':'0 4px 14px rgb(16 24 32 / .16)'};}
 const tok=document.createElement('style');tok.id='ow-token';document.head.appendChild(tok);
-function tulisToken(){const t=token();tok.textContent=':root{'+Object.entries(t).map(([k,v])=>k+':'+v).join(';')+';color-scheme:'+(TK==='gelap'?'dark':'light')+'}';}
+function tulisToken(){const t=token();tok.textContent=':root{'+Object.entries(t).map(([k,v])=>k+':'+v).join(';')+';color-scheme:'+(TEMA[TK].dk?'dark':'light')+'}';}
 /* ---------- penulisan ulang CSS ---------- */
 const CHR=hx(BASE.chrome),AVG=a=>(a[0]+a[1]+a[2])/3,SAT=a=>Math.max(...a)-Math.min(...a),D=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
 const ANK_AC=['#17806B','#126A58','#1F6FEB','#1557C0','#3D86F5','#1E8C6E','#0E6B58'].map(hx),ANK_SEL=['#D5ECE4','#EEF4FF','#DFE9FB','#E3F0EA','#DCE8FC','#E6F4EF','#CFE8DF'].map(hx),ANK_G=['#B5893E','#E0962E','#D9AE66'].map(hx),ANK_NV=['#1B2A4E','#24365F','#2A3F6C','#2C3B57','#34465A','#1C2733','#2B3445'].map(hx);
@@ -8385,11 +8386,12 @@ new MutationObserver(ms=>{for(const m of ms){const n=m.target.nodeType===1?m.tar
 function bgP(){const T=TEMA[TK];return {terang:T.bg3d,gelap:T.bgg,polos:T.polos};}
 function latar(){try{const k=document.body.dataset.bg||'terang',B=bgP();if(S.background&&S.background.isTexture)S.background.dispose();
  if(k==='polos'||!B[k])S.background=new THREE.Color(B.polos);else{const c=document.createElement('canvas');c.width=4;c.height=256;const x=c.getContext('2d'),gr=x.createLinearGradient(0,0,0,256);gr.addColorStop(0,B[k][0]);gr.addColorStop(1,B[k][1]);x.fillStyle=gr;x.fillRect(0,0,4,256);S.background=new THREE.CanvasTexture(c);}if(window.reqR)reqR();}catch(e){}}
-function terapkan(){tulisToken();hitungUlang();const R=document.documentElement;R.dataset.owTema=TK;R.dataset.owAksen=AK;document.body.dataset.palet=AK;document.body.classList.toggle('ow-dk',TK==='gelap');
- try{localStorage.setItem('ow.tema',TK);localStorage.setItem('ow.aksen',AK);localStorage.setItem('ow.imTema',TK==='gelap'?'dk':'');}catch(e){}
+function terapkan(){tulisToken();hitungUlang();const R=document.documentElement;R.dataset.owTema=TK;R.dataset.owAksen=AK;document.body.dataset.palet=AK;document.body.classList.toggle('ow-dk',!!TEMA[TK].dk);
+ try{localStorage.setItem('ow.tema',TK);localStorage.setItem('ow.aksen',AK);localStorage.setItem('ow.imTema',TEMA[TK].dk?'dk':'');}catch(e){}
  latar();if(window.reqR)reqR();try{if(window.scDraw)scDraw();}catch(e){}try{tampil(false);}catch(e){}}
 if(typeof window.osBg==='function'){const o=window.osBg;window.osBg=function(k){const r=o.apply(this,arguments);latar();return r;};}
 window.owTema={daftar:()=>Object.keys(TEMA).map(k=>({k,nm:TEMA[k].nm})),aktif:()=>TK,pakai:k=>{if(!TEMA[k])return;TK=k;terapkan();catat('Tema: '+TEMA[k].nm);},
+ gelap:()=>!!TEMA[TK].dk,tukar:()=>owTema.pakai(TEMA[TK].dk?'terang':'native'),
  aksen:()=>AKSEN.map(a=>({k:a.k,nm:a.nm,c:a.c})),aksenAktif:()=>AK,pakaiAksen:k=>{if(!AKSEN.some(a=>a.k===k))return;AK=k;terapkan();catat('Warna aksen: '+AKSEN.find(a=>a.k===k).nm);},
  css:()=>tok.textContent,tulisUlang,kontras};
 /* kompatibilitas: owPalet lama → aksen */
@@ -9833,7 +9835,7 @@ wn.querySelectorAll('#imHd .seg button').forEach(b=>b.onclick=()=>{if(b.dataset.
 wn.querySelectorAll('#imTabs button').forEach(b=>b.onclick=()=>{IM.tab=b.dataset.t;segarUI();});
 wn.querySelectorAll('#imTop .tg button').forEach(b=>b.onclick=()=>{if(b.dataset.m==='flag'||b.dataset.m==='erase')IM.tab='flag';else if(b.dataset.m==='digit')IM.tab='str';mulai(IM.mode===b.dataset.m?null:b.dataset.m);});
 g('imRAll').onclick=()=>bangunSemua();g('imRm').onclick=()=>{const r=g('imR');r.classList.toggle('min');g('imRm').innerHTML=r.classList.contains('min')?'+':'&minus;';};
-g('imTema').onclick=()=>{if(window.owTema){owTema.pakai(owTema.aktif()==='gelap'?'terang':'gelap');wn.classList.toggle('dk',owTema.aktif()==='gelap');g('imR').classList.toggle('dk',owTema.aktif()==='gelap');return;}wn.classList.toggle('dk');g('imR').classList.toggle('dk',wn.classList.contains('dk'));try{localStorage.setItem('ow.imTema',wn.classList.contains('dk')?'dk':'');}catch(err){}try{scDraw();}catch(err){}};
+g('imTema').onclick=()=>{if(window.owTema){owTema.tukar();wn.classList.toggle('dk',owTema.gelap());g('imR').classList.toggle('dk',owTema.gelap());return;}wn.classList.toggle('dk');g('imR').classList.toggle('dk',wn.classList.contains('dk'));try{localStorage.setItem('ow.imTema',wn.classList.contains('dk')?'dk':'');}catch(err){}try{scDraw();}catch(err){}};
 g('imSec').addEventListener('mousemove',ev=>{try{const cv=kanvas(),r=cv.getBoundingClientRect(),q=SC.q;if(!q||!SC.inv)return;const p=SC.inv(ev.clientX-r.left,ev.clientY-r.top);g('imCo').textContent=q.m==='h'?'E '+fmt(p[0],1)+'   N '+fmt(p[1],1)+'   RL '+fmt(q.rl,1):'Jarak '+fmt(p[0],1)+'   RL '+fmt(p[1],1)+'   Az '+fmt(+g('sca').value||0,1)+'\u00b0';}catch(err){}});
 /* statistik domain */
 function statDom(d){const s={h:new Set(),n:0,l:0,m:0,lv:0},el=IM.opt.el||kolomAs()[0],A=asActive();
@@ -10270,6 +10272,8 @@ Object.assign(KAMUS,{"Komposit sampel": ["Sample compositing", "Sample compositi
 const LANG=[['id','Bahasa Indonesia','ID'],['en','English (US)','EN'],['gb','English (UK)','UK'],['es','Español','ES'],['su','Basa Sunda','SU']],IX={en:0,gb:1,es:2,su:3};
 let L='id';try{L=localStorage.getItem('ow.lang')||'id';}catch(e){}if(!LANG.some(x=>x[0]===L))L='id';
 const RX=/\d+(?:[.,]\d+)*/g,ATR=['title','placeholder','aria-label'],SKIP='script,style,textarea,#vgbt,#vght,#tav tbody,.notr,[contenteditable="true"]';
+/* 0.40.5: layar mulai & tema GC-Ex native */
+for(const [k,v] of Object.entries({"Mulai dari data bor": ["Start with drillhole data", "Start with drillhole data", "Empezar con datos de sondajes", "Mimitian tina data bor"], "Pilih tabel CSV yang sudah ada. Boleh sebagian dulu, sisanya menyusul.": ["Choose the CSV tables you already have. You can add the rest later.", "Choose the CSV tables you already have. You can add the rest later.", "Elija las tablas CSV que ya tiene. Puede cargar algunas ahora y el resto después.", "Pilih tabél CSV nu geus aya. Sawaréh heula ogé meunang, sésana nuturkeun."], "Hole ID, easting, northing, RL, kedalaman total": ["Hole ID, easting, northing, RL, total depth", "Hole ID, easting, northing, RL, total depth", "Hole ID, este, norte, RL, profundidad total", "Hole ID, easting, northing, RL, jero total"], "Azimut dan dip menurut kedalaman": ["Azimuth and dip by depth", "Azimuth and dip by depth", "Azimut y buzamiento por profundidad", "Azimut jeung dip nurutkeun jerona"], "Kadar tiap interval from–to": ["Grade for each from–to interval", "Grade for each from–to interval", "Ley de cada intervalo from–to", "Kadar unggal interval from–to"], "Litologi dan alterasi tiap interval": ["Lithology and alteration for each interval", "Lithology and alteration for each interval", "Litología y alteración de cada intervalo", "Litologi jeung alterasi unggal interval"], "Pilih CSV": ["Choose CSV", "Choose CSV", "Elegir CSV", "Pilih CSV"], "Ganti": ["Change", "Change", "Cambiar", "Ganti"], "Impor topografi": ["Import topography", "Import topography", "Importar topografía", "Impor topografi"], "Lihat demo": ["View demo", "View demo", "Ver demo", "Tingali demo"], "# kampanye": ["# campaigns", "# campaigns", "# campañas", "# kampanye"], "Teal": ["Teal", "Teal", "Verde azulado", "Teal"], "Biru baja": ["Steel blue", "Steel blue", "Azul acero", "Bulao baja"], "GC-Ex native": ["GC-Ex native", "GC-Ex native", "GC-Ex native", "GC-Ex native"]}))if(!KAMUS[k])KAMUS[k]=v;
 function tr(s){if(L==='id'||s==null)return null;const t=String(s).replace(/\s+/g,' ').trim();if(!t||!/[A-Za-z]/.test(t))return null;const nums=t.match(RX)||[],k=t.replace(RX,'#');let e=KAMUS[k],tn=false;if(!e&&KAMUS['# · '+k]){e=KAMUS['# · '+k];tn=true;}/* judul langkah tanpa nomor (menu) */if(!e){const q=trPola(t);if(q==null)return null;const a0=String(s).match(/^\s*/)[0],b0=String(s).match(/\s*$/)[0];return a0+baku(q)+b0;}
  let i=0;const o=(tn?e[IX[L]].replace(/^#\s*·\s*/,''):e[IX[L]]).replace(/#/g,()=>i<nums.length?nums[i++]:'#');const a=String(s).match(/^\s*/)[0],b=String(s).match(/\s*$/)[0];return a+baku(o)+b;}
 /* pola dengan nama dinamis (domain / lapisan): [regex, [us, gb, es, su]] */
@@ -10417,7 +10421,7 @@ body.ow-dk #scw.studio #stdoCv{background:#000}body.ow-dk #scw.studio #stdoCv #s
 `;document.head.appendChild(st);
  if(LS('ow.imTema')==='dk')document.body.classList.add('ow-dk');
  const b=document.createElement('button');b.id='stdoTema';b.title='Ganti tema terang / gelap';b.innerHTML='&#9680; <span>Tema</span>';hd.insertBefore(b,g('stdoFs'));
- b.onclick=()=>{if(window.owTema)owTema.pakai(owTema.aktif()==='gelap'?'terang':'gelap');};/* 0.37.0: tema seluruh aplikasi */
+ b.onclick=()=>{if(window.owTema)owTema.tukar();};/* 0.37.0: tema seluruh aplikasi */
 })();
 /* ================= Ore Works 0.32.0: Demo Implisit — vein bercabang vertikal (string tertutup Y) =================
    Pemilik 20 Nov 2026: "buatkan simulasi implisit untuk vein Bercabang Vertikal. Letakan dalam menu demo".
@@ -11894,6 +11898,61 @@ window.owUI={maks,pres,get maksOn(){return !!MK;},get presOn(){return PR;},skala
  /* bilah alat & Studio dibangun / diterjemahkan ulang sesudah halaman dimuat → amati seluruh body (dibatasi satu kali per bingkai) */
  const mulai=()=>{semua();mo.observe(document.body,{childList:true,subtree:true});};
  if(document.readyState==='complete')setTimeout(mulai,0);else addEventListener('load',()=>setTimeout(mulai,0));
+})();
+</script>
+<style id="owMulaiCss">
+#owMulai{position:absolute;left:50%;top:50%;transform:translate(-50%,-52%);width:min(620px,calc(100% - 48px));max-height:calc(100% - 60px);overflow:auto;z-index:4;display:none;color:var(--ow-tx);font:13px/1.45 var(--ow-font)}
+#owMulai.on{display:block}
+#owMulai h2{font-size:24px;line-height:1.2;font-weight:600;margin:0 0 6px;letter-spacing:-.2px}
+#owMulai p{margin:0 0 20px;color:color-mix(in srgb,var(--ow-tx) 72%,var(--ow-surf));font-size:14px}
+#owMulai .lg{display:grid;grid-template-columns:76px 1fr;margin:0}
+#owMulai svg{width:76px;height:256px;display:block}
+#owMulai .br{height:64px;display:flex;align-items:center;gap:14px;box-sizing:border-box;border-top:1px solid color-mix(in srgb,var(--ow-tx) 16%,var(--ow-surf))}
+#owMulai .br b{display:block;font-size:14px;font-weight:600}
+#owMulai .br span{color:color-mix(in srgb,var(--ow-tx) 66%,var(--ow-surf))}
+#owMulai .br>div{flex:1;min-width:0}
+#owMulai .br.ada span{color:var(--ow-ac-tx)}
+#owMulai button{height:32px;padding:0 14px;margin:0;font-size:13px;white-space:nowrap}
+#owMulai .kk{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 0 76px;align-items:center}
+#owMulai .kk .ut{background:var(--ow-ac);border-color:var(--ow-ac);color:#fff;font-weight:600}
+#owMulai .kk .ut:disabled{opacity:1;background:transparent!important;color:color-mix(in srgb,var(--ow-tx) 58%,var(--ow-surf));border-color:color-mix(in srgb,var(--ow-tx) 22%,var(--ow-surf));cursor:default}
+#owMulai .kk i{flex:1}
+
+/* tema GC-Ex native: sisa warna lama yang tidak lewat token */
+html[data-ow-tema=native] #owlang{background:var(--ow-chrome)!important;border-color:rgb(255 255 255 / .22)!important}
+html[data-ow-tema=native] #mbar #pjname .ed{color:var(--ow-ac-tx)!important}
+html[data-ow-tema=native] footer#status{border-top-color:var(--ow-ac)!important}
+html[data-ow-tema=native] #lgbar select{background:var(--ow-surf);color:var(--ow-tx);border:1px solid rgb(255 255 255 / .25);border-radius:var(--ow-r)}
+html[data-ow-tema=native] #owSkala{text-shadow:none!important;background:rgb(37 37 37 / .82)!important;color:var(--ow-tx)!important}
+html[data-ow-tema=native] #owSkala .nt{color:rgb(190 194 199)!important}
+html[data-ow-tema=native] #owSkala .bar{border-color:var(--ow-tx)!important}
+html[data-ow-tema=native] #owSkala .bar i:nth-child(2n){background:var(--ow-tx)!important}
+html[data-ow-tema=native] #lgb i{outline:1px solid rgb(255 255 255 / .38)}
+html[data-ow-tema=native] #ptb .ptr.l0 .ic svg{filter:brightness(1.4) saturate(.85)}
+html[data-ow-tema=native] #scw.studio{--acf:var(--ow-ac-tx)!important;--mu:rgb(172 177 183)!important}
+/* penampang tetap kertas putih: warna litologi, alterasi, dan kadar sama dengan 3D, legenda, dan cetakan */
+html[data-ow-tema=native] body.ow-dk #scw.studio #stdoCv{background:white}
+html[data-ow-tema=native] body.ow-dk #scw.studio #stdoCv #scc,html[data-ow-tema=native] #imw.dk #imSec canvas#scc{filter:none}
+</style>
+<script>
+(function(){const g=id=>document.getElementById(id),cv=g('cv');
+ const T=[['collar','Collar','Hole ID, easting, northing, RL, kedalaman total'],['survey','Survey','Azimut dan dip menurut kedalaman'],['assay','Assay','Kadar tiap interval from–to'],['geo','Geologi','Litologi dan alterasi tiap interval']];
+ /* satu lubang bor menerus lewat empat baris: collar di permukaan, lintasan survey, batang kadar, log litologi */
+ const kd=[3,5,4,9,18,31,24,12,6,4],wr=['#4662d7','#4662d7','#4662d7','#36aaf9','#a4fc3b','#e4460a','#fb8022','#1ae4b6','#4662d7','#4662d7'];
+ const svg='<svg viewBox="0 0 76 256" aria-hidden="true"><path d="M2 34C16 28 30 36 44 32S64 34 72 30" fill="none" stroke="#b3a184" stroke-width="2"/><path d="M26 33V256" stroke="currentColor" stroke-opacity=".55" stroke-width="2"/><circle cx="26" cy="32" r="6" fill="var(--ow-ac-tx)"/>'
+  +'<path d="M26 78l9 3M26 96l12 5M26 114l15 8" stroke="var(--ow-ac-tx)" stroke-width="2"/>'
+  +kd.map((w,i)=>'<rect x="28" y="'+(131+i*6)+'" width="'+w+'" height="5" fill="'+wr[i]+'"/>').join('')
+  +'<rect x="19" y="194" width="14" height="20" fill="#7d8c6a"/><rect x="19" y="214" width="14" height="13" fill="#d9c27a"/><rect x="19" y="227" width="14" height="29" fill="#8d6f86"/></svg>';
+ const el=document.createElement('section');el.id='owMulai';el.setAttribute('aria-label','Mulai project');
+ el.innerHTML='<h2>Mulai dari data bor</h2><p>Pilih tabel CSV yang sudah ada. Boleh sebagian dulu, sisanya menyusul.</p><div class="lg">'+svg+'<div>'+T.map(t=>'<div class="br" data-k="'+t[0]+'"><div><b>'+t[1]+'</b><span>'+t[2]+'</span></div><button>Pilih CSV</button></div>').join('')+'</div></div>'
+  +'<div class="kk"><button class="ut" disabled>Proses dataset</button><i></i><button data-a="pjo">Buka project</button><button data-a="sff">Impor topografi</button><button data-a="demo">Lihat demo</button></div>';
+ cv.appendChild(el);
+ el.querySelectorAll('.br').forEach(b=>{const f=g('dsf-'+b.dataset.k),d=b.querySelector('span'),t0=d.textContent,k=b.querySelector('button');b._awal=()=>{b.classList.remove('ada');d.textContent=t0;k.textContent='Pilih CSV';};b.querySelector('button').onclick=()=>f.click();
+  f.addEventListener('change',()=>{const n=f.files[0];if(n){b.classList.add('ada');d.textContent=n.name;b.querySelector('button').textContent='Ganti';el.querySelector('.ut').disabled=false;}});});
+ el.querySelector('.ut').onclick=()=>g('dsgo').click();
+ el.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>b.dataset.a==='demo'?window.owDemo&&owDemo():g(b.dataset.a).click());
+ const isi=()=>{let ds=0;try{ds=DS.length;}catch(e){}try{ds=ds||SF.length||WI.length||ORT.length||(window.GIS||[]).length||(window.FM&&FM.F.length)||(window.MS&&MS.L.length)||PLANs().length;}catch(e){}return ds;};
+ const cek=()=>{const k=!isi();if(!k&&el.classList.contains('on')){el.querySelectorAll('.br').forEach(b=>b._awal());el.querySelector('.ut').disabled=true;}el.classList.toggle('on',k);};setInterval(cek,400);cek();
 })();
 </script>
 </body></html>

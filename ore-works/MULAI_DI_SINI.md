@@ -35,7 +35,7 @@ Catatan: `oreworks-rs/SERAH_TERIMA.md` ditulis saat Ore Works masih di monorepo 
 ## 3. Keadaan saat dipisahkan
 - Native **0.28.3**: semua modul Ore Works HTML 0.40.2 sudah dimigrasikan (`oreworks-rs/MIGRASI.md`), 172 uji Rust
   lulus, zip portabel tanpa VC++ Redistributable.
-- HTML/Electron **0.40.4**.
+- HTML/Electron **0.40.5**.
 - Pekerjaan berikutnya (lihat juga `oreworks-rs/SERAH_TERIMA.md`):
   1. uji exe native di Windows sungguhan (buka `.owproj` nyata, demo, simpan, ekspor);
   2. terjemahan ES / SU belum lengkap (EN sudah);
