@@ -12,6 +12,7 @@ pub const TD: &str = "TOTAL_DEPTH|EOH|MAX_DEPTH|HOLE_DEPTH|TD|DEPTH|LENGTH|FINAL
 pub const SDEP: &str = "DEPTH|SURVEY_DEPTH|AT|DISTANCE|DEPTH_M|KEDALAMAN|KEDALAMAN_SURVEY|JARAK";
 pub const DIP: &str = "DIP|INCLINATION|INCL|INC|KEMIRINGAN|INKLINASI";
 pub const AZI: &str = "AZIMUTH|AZI|AZ|AZM|BEARING|BRG|AZIMUT|ARAH";
+const GRUP: &str = "BENCH|LEVEL|AREA|PIT|BLOCK|ZONE|ZONA|PHASE|PROSPECT|LOKASI|JENIS_LUBANG|HOLE_TYPE|HOLE_PURPOSE|PURPOSE|TUJUAN|JENIS";
 const META: &str = "BATCH_ID|BATCH|LAB_REF|LAB_STAT|LAB|MOISTURE|COMMENT|COMMENTS|REMARK|REMARKS|QAQC|QC|DATE|SAMPLE_TYPE|STATUS|LENGTH|LEN|INTERVAL|SAMPLE_LENGTH|WEIGHT|WT|RECOVERY|REC|CORE_REC";
 const CEXCL: &str = "BATCH_ID|BATCH|LAB_REF|LAB|COMMENT|COMMENTS|REMARK|REMARKS|DATE|SAMPLE_ID|SAMPLE ID|SAMPLE|SAMP_ID|HOLE_ID|FROM|TO";
 /// kode berbeda paling banyak dalam satu kolom kategori
@@ -29,6 +30,22 @@ pub struct Tabel {
 
 fn normal(s: &str) -> String {
     s.trim().to_uppercase().chars().filter(|c| !c.is_whitespace() && !"_-.()[]/".contains(*c)).collect()
+}
+/// Kategori kolom geologi dari namanya (`guessKat`): litologi, alterasi, oksidasi, mineralisasi, vein, struktur, deskripsi, kode lain.
+pub fn kategori_geologi(h: &str) -> &'static str {
+    let n = h.trim().to_lowercase().split(|c: char| c.is_whitespace() || c == '.').filter(|x| !x.is_empty()).collect::<Vec<_>>().join("_");
+    // (kategori, awal nama, isi nama)
+    const G: [(&str, &str, &str); 7] = [
+        ("lith", "lith|litologi|rock|batuan", ""),
+        ("alt", "alt", "alter|ubahan"),
+        ("ox", "ox", "oks|weath|lapuk"),
+        ("min", "", "miner|sulf|sulph"),
+        ("vein", "qv", "vein|urat|domain|orebody|orezone|ore_zone"),
+        ("str", "", "struct|struk|fault|sesar|joint|kekar"),
+        ("desc", "desc|desk|ket|remark|catatan|comment", ""),
+    ];
+    let daftar = |d: &'static str| d.split('|').filter(|x| !x.is_empty());
+    G.iter().find(|(k, a, i)| daftar(a).any(|x| n.starts_with(x)) || daftar(i).any(|x| n.contains(x)) || (*k == "str" && n == "str")).map_or("code", |g| g.0)
 }
 fn dalam(h: &str, daftar: &str) -> bool {
     let n = normal(h);
@@ -140,14 +157,19 @@ impl Peran {
 impl Tabel {
     pub fn baca(nama_berkas: &str, isi: &[u8]) -> Result<Tabel, String> {
         let (t, bukan_utf8) = dekode(isi);
-        let mut baris = belah(t.strip_prefix('\u{feff}').unwrap_or(&t)).into_iter();
+        let nama = nama_berkas.rsplit_once('.').map_or(nama_berkas, |p| p.0);
+        let t = Tabel::dari_baris(nama, nama_berkas, belah(t.strip_prefix('\u{feff}').unwrap_or(&t)))?;
+        Ok(Tabel { bukan_utf8, ..t })
+    }
+    /// `mkTable`
+    pub fn dari_baris(nama: &str, sumber: &str, baris: Vec<Vec<Option<String>>>) -> Result<Tabel, String> {
+        let mut baris = baris.into_iter();
         // kepala = baris pertama (dari 30) yang terisi sedikitnya dua sel
-        let kepala = baris.by_ref().take(30).find(|r| r.iter().flatten().count() >= 2).ok_or_else(|| format!("{nama_berkas}: tidak ada baris kepala kolom"))?;
+        let kepala = baris.by_ref().take(30).find(|r| r.iter().flatten().count() >= 2).ok_or_else(|| format!("{sumber}: tidak ada baris kepala kolom"))?;
         let mut h: Vec<String> = kepala.into_iter().map(Option::unwrap_or_default).collect();
         let r: Vec<_> = baris.filter(|r| r.iter().any(Option::is_some)).collect();
         h.resize(h.len().max(r.iter().map(Vec::len).max().unwrap_or(0)), String::new());
-        let nama = nama_berkas.rsplit_once('.').map_or(nama_berkas, |p| p.0).to_string();
-        Ok(Tabel { nama, sumber: nama_berkas.into(), h, r, bukan_utf8 })
+        Ok(Tabel { nama: nama.into(), sumber: sumber.into(), h, r, bukan_utf8: false })
     }
     pub fn sel(&self, baris: usize, kolom: Option<usize>) -> Option<&str> {
         self.r[baris].get(kolom?)?.as_deref()
@@ -196,6 +218,10 @@ impl Tabel {
             })
             .collect()
     }
+    /// Kolom pengelompok lubang di tabel collar (bench, area, zona, …) dengan paling banyak 300 isi berbeda.
+    pub fn kolom_grup(&self, kecuali: &[Option<usize>]) -> Option<usize> {
+        (0..self.h.len()).filter(|k| !kecuali.contains(&Some(*k)) && dalam(&self.h[*k], GRUP)).find(|&k| (1..=300).contains(&(0..self.r.len()).map(|i| teks(self.sel(i, Some(k)))).filter(|s| !s.is_empty()).collect::<HashSet<_>>().len()))
+    }
     /// Kecocokan tabel dengan sebuah peran; 0 = kolom khasnya tidak ada.
     pub fn nilai(&self, p: Peran) -> f64 {
         let ada = |a| self.cari(a).is_some();
@@ -232,6 +258,12 @@ impl Tabel {
 mod uji {
     use super::*;
 
+    #[test]
+    fn kategori_dari_nama_kolom() {
+        for (n, k) in [("Lith", "lith"), ("Alterasi", "alt"), ("Oksidasi", "ox"), ("Ore Zone", "vein"), ("STR", "str"), ("Street", "code"), ("Keterangan", "desc"), ("Kode", "code")] {
+            assert_eq!(kategori_geologi(n), k, "{n}");
+        }
+    }
     #[test]
     fn angka_seperti_html() {
         for (s, v) in [("1,5", Some(1.5)), ("<0.01", Some(0.005)), ("> 30", Some(30.0)), ("-", None), ("", None), ("1.2.3", None), ("inf", None), ("nan", None), ("5.", Some(5.0)), (".5e1", Some(5.0)), ("-99", Some(-99.0)), ("12abc", None)] {
