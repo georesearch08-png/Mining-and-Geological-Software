@@ -4,8 +4,11 @@
 mod awal;
 mod blok;
 mod kamera;
+mod longsec;
 mod pandang;
 mod panel;
+mod panel_model;
+mod pemodelan;
 #[cfg(feature = "potret")]
 mod potret;
 mod render3d;
@@ -43,13 +46,15 @@ pub enum Tab {
     Denah,
     Penampang,
     TigaD,
+    Long,
     Log,
 }
-const TAB: [(Tab, &str, &str); 5] = [
+const TAB: [(Tab, &str, &str); 6] = [
     (Tab::Split, "Split", "Tampilan 3D dan penampang berdampingan"),
     (Tab::Denah, "Level plan", "Sayatan mendatar pada satu elevasi"),
     (Tab::Penampang, "Penampang", "Sayatan tegak atau miring sebagai gambar 2D"),
     (Tab::TigaD, "3D", "Tampilan 3D"),
+    (Tab::Long, "Long section", "GT tiap lubang di sepanjang vein, dari Ore Geometry"),
     (Tab::Log, "Log", "Data satu lubang dari collar sampai dasar"),
 ];
 /// Kotak di atas area gambar yang bisa dikecilkan.
@@ -71,6 +76,7 @@ pub struct Kerja {
     pub tersimpan: u64,
     pub muka: Vec<simpanan::Tampilan>,
     pub versi_muka: u64,
+    pub model: pemodelan::Pemodelan,
     pub bm: Option<blok::Blok>,
     /// block model diganti sejak proyek dibuka: berkas sumber lama di `.prj` tidak disalin lagi
     pub bm_diganti: bool,
@@ -143,7 +149,9 @@ impl App {
             self.catat(false, g);
         }
         let jalur = if dh_core::simpan::lanjut(&h.proyek) { Jalur::Lanjut } else { Jalur::Nol };
+        let model = pemodelan::Pemodelan::baru(&h.proyek.work);
         self.kerja = Some(Kerja {
+            model,
             proyek: h.proyek,
             asal: None,
             ubah: 1,
@@ -180,6 +188,10 @@ impl App {
             if ui.input_mut(|i| i.consume_shortcut(&tekan(egui::Key::S))) {
                 self.simpan(false, &ui.ctx().clone());
             }
+            // Ctrl+Z di kolom isian milik kolom itu
+            if !ui.ctx().egui_wants_keyboard_input() && ui.input_mut(|i| i.consume_shortcut(&tekan(egui::Key::Z))) {
+                self.urungkan();
+            }
         }
         self.ui_tanya(&ui.ctx().clone());
         let atas = |f: Color32| egui::Frame::new().fill(f).inner_margin(egui::Margin::symmetric(12, 0));
@@ -203,8 +215,8 @@ impl App {
         let mut buka = self.tentang;
         egui::Window::new("Tentang").open(&mut buka).collapsible(false).resizable(false).anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0]).show(&ui.ctx().clone(), |ui| {
             ui.label(tema::tebal("GC-Ex Drill Hole Ultimate").size(16.0));
-            ui.label(format!("Versi native {VERSI}, tahap 2"));
-            ui.label(tema::redup("Pekerjaan nyata masih memakai GC-Ex Drill Hole yang biasa.\nTahap ini membaca dan menampilkan data bor, topografi, dan wireframe, lalu menyimpannya sebagai proyek.\nPemodelan dan estimasi belum ada."));
+            ui.label(format!("Versi native {VERSI}, tahap 3"));
+            ui.label(tema::redup("Pekerjaan nyata masih memakai GC-Ex Drill Hole yang biasa.\nTahap ini menampilkan data bor, membuat domain dan solid vein, dan menghitung Ore Geometry.\nGeostatistik dan estimasi belum ada."));
             ui.label(tema::redup("© Copyright Habil Abdillah 2026"));
         });
         self.tentang = buka;
@@ -283,6 +295,11 @@ impl App {
         }
         if ui.button("Keluar").clicked() {
             self.minta(Lalu::Keluar, &ctx);
+        }
+    }
+    pub fn urungkan(&mut self) {
+        if self.kerja.as_mut().is_some_and(Kerja::urungkan) {
+            self.catat(true, "Perubahan domain diurungkan");
         }
     }
     fn menu_tampilan(&mut self, ui: &mut egui::Ui) {
@@ -403,6 +420,9 @@ impl App {
 
 impl Kerja {
     pub fn ket_sayatan(&self) -> String {
+        if self.tab == Tab::Long {
+            return self.model.ket_long();
+        }
         if self.tab == Tab::Denah || (self.tab != Tab::Penampang && self.bidang.datar()) {
             return format!("Bidang mendatar RL {} m, tebal {} m", tema::angka(self.elevasi, 1), tema::angka(self.tebal, 1));
         }
@@ -439,7 +459,7 @@ fn kotak_galat(isi: &str) {
 }
 fn main() {
     let opsi = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default().with_title(format!("GC-Ex Drill Hole native {VERSI} (tahap 2)")).with_inner_size([1600.0, 900.0]).with_min_inner_size([1000.0, 600.0]),
+        viewport: egui::ViewportBuilder::default().with_title(format!("GC-Ex Drill Hole native {VERSI} (tahap 3)")).with_inner_size([1600.0, 900.0]).with_min_inner_size([1000.0, 600.0]),
         depth_buffer: 32,
         multisampling: render3d::MSAA as u16,
         renderer: eframe::Renderer::Wgpu,

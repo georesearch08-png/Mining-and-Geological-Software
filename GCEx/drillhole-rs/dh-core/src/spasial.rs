@@ -111,7 +111,7 @@ pub fn dari_json(v: &Value) -> Garis {
 
 /// `TIN.soup`: DXF 3DFACE = segitiga DTM asli, dipakai apa adanya.
 pub type Segitiga = (Vec<f64>, Vec<f64>, Vec<f64>, Vec<u32>);
-fn segitiga_asli(segs: &[Vec<P3>]) -> Option<Segitiga> {
+pub(crate) fn segitiga_asli(segs: &[Vec<P3>]) -> Option<Segitiga> {
     if segs.iter().map(|p| p.len() + 1).sum::<usize>() < 80 {
         return None;
     }
@@ -230,9 +230,9 @@ pub fn baca(f: &[mesh::Berkas]) -> Result<Lembar, String> {
     let dari = |x: &[&str]| f.iter().filter(|b| x.contains(&ekstensi(&b.0).as_str())).cloned().collect::<Vec<_>>();
     let nama = |f: &[mesh::Berkas]| f.iter().map(|b| b.0.as_str()).collect::<Vec<_>>().join(", ");
     let semua_dxf = !f.is_empty() && dari(&["dxf"]).len() == f.len();
-    let ms = if semua_dxf { mesh::baca(f, false).ok().map(|m| m.0).filter(|m| m.iter().any(|m| !m.t.is_empty())) } else { None };
+    let ms = if semua_dxf { mesh::baca(f, true).ok().map(|m| m.0).filter(|m| m.iter().any(|m| !m.t.is_empty())) } else { None };
     let ms = match ms {
-        None if !dari(&["dtm"]).is_empty() => Some(mesh::baca(&dari(&["dtm", "str"]), false)?.0),
+        None if !dari(&["dtm"]).is_empty() => Some(mesh::baca(&dari(&["dtm", "str"]), true)?.0),
         x => x,
     };
     let mut kotak = KOTAK_KOSONG;
@@ -252,7 +252,7 @@ pub fn baca(f: &[mesh::Berkas]) -> Result<Lembar, String> {
     let (mut data, mut n) = (vec![], [0, 0]);
     for (nama, isi) in f {
         let xyz = !["str", "dxf"].contains(&ekstensi(nama).as_str());
-        let m = baca_garis(isi, nama, false).and_then(|r| masukkan(r, if xyz { 0.0 } else { 0.25 })).map_err(|e| format!("{nama}: {e}"))?;
+        let m = baca_garis(isi, nama, true).and_then(|r| masukkan(r, if xyz { 0.0 } else { 0.25 })).map_err(|e| format!("{nama}: {e}"))?;
         (0..2).for_each(|i| n[i] += m.n[i]);
         for k in 0..3 {
             kotak[2 * k] = kotak[2 * k].min(m.kotak[2 * k]);

@@ -91,10 +91,14 @@ impl Kerja {
     fn muka_berganti(&mut self) {
         self.versi_muka += 1;
         self.ubah += 1;
+        self.model.jadwalkan();
     }
     fn pasang_lapangan(&mut self, peran: Peran) {
         self.muka.retain(|t| t.asal != Asal::Lapangan(peran));
         self.muka.extend(lapangan(&self.proyek, peran));
+        if peran == Peran::Topo {
+            self.model.topo_baru();
+        }
         self.muka_berganti();
     }
     pub fn aktifkan(&mut self, peran: Peran, id: &str) {
@@ -150,7 +154,7 @@ impl App {
         });
         self.meja.tugas = Some((ket, rx));
     }
-    fn gagal(&mut self, t: String) {
+    pub fn gagal(&mut self, t: String) {
         self.catat(false, t.clone());
         self.meja.galat = Some(t);
     }
@@ -225,7 +229,7 @@ impl App {
         }
     }
     pub fn impor_wireframe(&mut self, f: Vec<PathBuf>, ctx: &egui::Context) {
-        self.latar("Membaca wireframe…", ctx, move || Selesai::Wireframe(baca_berkas(f).and_then(|f| dh_core::mesh::baca(&f, false))));
+        self.latar("Membaca wireframe…", ctx, move || Selesai::Wireframe(baca_berkas(f).and_then(|f| dh_core::mesh::baca(&f, true))));
     }
 
     pub fn pilih_blok(&mut self, ctx: &egui::Context) {
@@ -263,6 +267,9 @@ impl App {
     }
 
     pub fn detak(&mut self, ctx: &egui::Context) {
+        for t in self.kerja.as_mut().map(|k| k.detak_model(ctx)).unwrap_or_default() {
+            self.catat(false, t);
+        }
         if ctx.input(|i| i.viewport().close_requested()) && !self.meja.boleh_tutup && self.kerja.as_ref().is_some_and(Kerja::berubah) {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             self.meja.tanya = Some(Lalu::Keluar);
