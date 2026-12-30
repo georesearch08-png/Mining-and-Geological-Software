@@ -32,6 +32,7 @@ selesai atau ditinggalkan.
 - Kerja di cabang sendiri lalu pull request. Push ke `main` hanya atas permintaan pemilik, sesudah `git fetch` dan memastikan tidak ada
   build yang berjalan. Jangan memakai `[skip ci]`.
 - Commit yang mengubah `.github/workflows/*` tidak bisa menjadi titik tag Release baru (GitHub menolak, HTTP 403). Susulkan commit lain.
+- Release terkunci begitu terbit (immutable, sejak 30 Des 2026): berkasnya tidak bisa ditambah atau diganti. Rilis yang gagal berarti nomor versi baru.
 - Aplikasi luring: tanpa pembaruan otomatis dan tanpa panggilan ke internet.
 
 ## Keamanan

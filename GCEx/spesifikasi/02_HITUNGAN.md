@@ -171,7 +171,7 @@ proporsi 0. Urutannya wajib sama karena jumlah blok terbuang per alasan ditampil
 - `.mdl` berotasi: pusat blok diputar ke lapangan, sisi blok mengikuti sumbu model, juga bila sumbu tegaknya miring (04 bagian 1).
 - Laporan dan ringkasan per RL: blok dibagi ke sub-blok minimum di sumbunya sendiri, pusat tiap sub-blok diputar ke lapangan, lalu dinilai satu per
   satu (RL, poligon, permukaan, domain, bench). Proporsi volume terhadap permukaan **ditolak** untuk model berotasi.
-- Menghitung ke dalam model berotasi (Drill Hole HTML 0.25.8; native: estimasi, uji skenario, AOI): pusat blok, titik diskretisasi, titik uji
+- Menghitung ke dalam model berotasi (Drill Hole HTML 0.25.9; native: estimasi, uji skenario, AOI): pusat blok, titik diskretisasi, titik uji
   batas solid, dan blok baru mengikuti sumbu blok lalu diputar ke lapangan. Sampel, variogram, solid, topografi, dan batas area tetap di lapangan.
   Kisi blok baru berpangkal di origin `.mdl` (tanpa `.mdl`: sudut blok pertama). Kunci jawaban: `uji_emas/rotasi/jawaban_estimasi.json`.
 - Ekspor `.mdl` dari model berotasi **ditolak** dengan pesan.
