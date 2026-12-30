@@ -299,6 +299,9 @@ impl Toko {
     pub fn final_(&self) -> String {
         format!("{}_final", self.nama_atribut().0)
     }
+    pub fn est(&self) -> String {
+        format!("{}_est", self.nama_atribut().0)
+    }
     /// `meReset`: hapus semua hasil satu domain.
     pub fn hapus(&mut self, dom: &str) {
         self.b.retain(|b| b.dom != dom);

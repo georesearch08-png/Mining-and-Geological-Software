@@ -5,6 +5,7 @@ mod awal;
 mod blok;
 mod grafik;
 mod kamera;
+mod lapor;
 mod longsec;
 mod pandang;
 mod panel;
@@ -53,8 +54,9 @@ pub enum Tab {
     Log,
     Geostat,
     Studio,
+    Lapor,
 }
-const TAB: [(Tab, &str, &str); 8] = [
+const TAB: [(Tab, &str, &str); 9] = [
     (Tab::Split, "Split", "Tampilan 3D dan penampang berdampingan"),
     (Tab::Denah, "Level plan", "Sayatan mendatar pada satu elevasi"),
     (Tab::Penampang, "Penampang", "Sayatan tegak atau miring sebagai gambar 2D"),
@@ -63,6 +65,7 @@ const TAB: [(Tab, &str, &str); 8] = [
     (Tab::Log, "Log", "Data satu lubang dari collar sampai dasar"),
     (Tab::Geostat, "Geostatistik", "Grafik variogram dan sebaran kadar di sayatan sekarang"),
     (Tab::Studio, "Studio Estimasi", "Semua tahap estimasi berurutan, dengan status tiap domain"),
+    (Tab::Lapor, "Reporting", "Tonase dan kadar block model di dalam batas yang dipilih"),
 ];
 /// Kotak di atas area gambar yang bisa dikecilkan.
 #[derive(Clone, Copy)]
@@ -85,6 +88,7 @@ pub struct Kerja {
     pub versi_muka: u64,
     pub model: pemodelan::Pemodelan,
     pub taksir: taksir::Taksir,
+    pub lapor: lapor::Lapor,
     pub bm: Option<blok::Blok>,
     /// block model diganti sejak proyek dibuka: berkas sumber lama di `.prj` tidak disalin lagi
     pub bm_diganti: bool,
@@ -179,6 +183,7 @@ impl App {
             muka: h.muka,
             versi_muka: 1,
             taksir: taksir::Taksir::baru(&b, h.bm.map(Arc::new), toko),
+            lapor: Default::default(),
             bm: None,
             bm_diganti: false,
             unsur: b.unsur_awal(),
@@ -396,6 +401,7 @@ impl App {
             // panel kanan mengikuti tab yang punya pengaturannya sendiri
             match t {
                 Tab::Geostat => k.pilih = "gs",
+                Tab::Lapor => k.pilih = "rep",
                 Tab::Studio => k.buka_tahap(k.taksir.tahap),
                 _ => {}
             }

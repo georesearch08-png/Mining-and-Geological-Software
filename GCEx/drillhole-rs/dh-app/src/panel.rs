@@ -125,6 +125,7 @@ impl App {
                             "Geostatistik" => Some(("gs", k.taksir.isi().map_or(String::new(), |i| format!("nugget {}%", tema::angka(100.0 * i.m.c0 / i.m.sill(), 0))))),
                             "Model Estimation" => Some(("me", k.taksir.toko.as_ref().map_or(String::new(), |t| format!("{} blok", bulat(t.b.len()))))),
                             "Studio Estimasi" => Some(("studio", String::new())),
+                            "Reporting BM" => Some(("rep", k.lapor.ket())),
                             _ => None,
                         };
                         if let Some((id, ket)) = isi {
@@ -137,6 +138,9 @@ impl App {
                                 }
                                 if id == "gs" && k.tab != crate::Tab::Studio {
                                     k.tab = crate::Tab::Geostat;
+                                }
+                                if id == "rep" {
+                                    k.tab = crate::Tab::Lapor;
                                 }
                                 k.pilih = id;
                                 self.panel_data = false;
@@ -171,6 +175,7 @@ impl App {
             (false, "dom") => minta_model = k.ui_domain(ui),
             (false, "og") => minta_model = k.ui_ore(ui),
             (false, "gs") => minta_model = k.ui_geostat(ui),
+            (false, "rep") => minta_model = k.ui_lapor(ui),
             (false, "me") => minta_model = k.ui_estimasi(ui),
             (true, _) => k.ui_data(ui),
             (_, "val") => k.ui_temuan(ui),
@@ -178,7 +183,7 @@ impl App {
         });
         let ctx = ui.ctx().clone();
         if let Some(m) = minta_model {
-            self.layani(m);
+            self.layani(m, &ctx);
         }
         match minta {
             Some(Asal::Lapangan(p)) => self.pilih_lapangan(p, &ctx),

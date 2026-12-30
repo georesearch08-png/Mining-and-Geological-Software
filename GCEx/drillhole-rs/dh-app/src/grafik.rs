@@ -6,6 +6,7 @@ use crate::taksir::{Dialog, KOMPOSIT, LAPORAN, TAHAP, VALIDASI, VARIOGRAM};
 use crate::{App, Kerja, tema};
 use dh_core::domain::Domain;
 use dh_core::estimasi::{self, Par, Validasi};
+use dh_core::reporting::{self, Hasil};
 use dh_core::geostat::{self, Analisis, Isi, Lag, Trans};
 use eframe::egui::{self, Align2, Color32, FontId, Painter, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, pos2, vec2};
 
@@ -85,7 +86,7 @@ fn bingkai(ui: &egui::Ui, l: Rect, judul: &str, kunci: &[(Color32, Tanda, &str)]
     }
     Bidang { p, r: Rect::from_min_max(l.min + vec2(52.0, 54.0), l.max - vec2(18.0, 40.0)), x, y }
 }
-fn kosong(ui: &egui::Ui, l: Rect, t: &str) {
+pub fn kosong(ui: &egui::Ui, l: Rect, t: &str) {
     ui.painter_at(l).text(l.center(), Align2::CENTER_CENTER, t, FontId::proportional(13.0), tema::REDUP);
 }
 /// Keterangan titik terdekat dari kursor.
@@ -535,5 +536,55 @@ impl Kerja {
                 });
             });
         });
+    }
+}
+
+/// Tonase (batang) dan kadar (garis) per cut-off, berdampingan karena satuannya berbeda.
+pub fn grade_tonase(ui: &mut egui::Ui, h: &Hasil) {
+    let k = h.atribut.iter().position(|a| *a == h.kadar).unwrap_or(0);
+    let d: Vec<[f64; 2]> = h.baris.iter().map(|g| { let t = reporting::total(g); [t.ton / 1000.0, if t.s.is_empty() { f64::NAN } else { t.kadar(k) }] }).collect();
+    let dua = ui.available_width() >= 620.0;
+    let w = if dua { ui.available_width() / 2.0 } else { ui.available_width() };
+    let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), if dua { 230.0 } else { 460.0 }), Sense::hover());
+    let u = h.satuan.get(k).map_or("", String::as_str);
+    for (i, judul, warna) in [(0, "Tonase (kt)".to_string(), BIRU), (1, format!("Kadar {} ({u})", h.kadar), JINGGA)] {
+        let l = Rect::from_min_size(r.min + if dua { vec2(w * i as f32, 0.0) } else { vec2(0.0, 230.0 * i as f32) }, vec2(w, 230.0));
+        let hy = d.iter().map(|q| q[i]).filter(|v| v.is_finite()).fold(0.0, f64::max) * 1.1;
+        let b = bingkai(ui, l, &judul, &[], [-0.5, d.len() as f64 - 0.5], [0.0, hy.max(1e-6)]);
+        let b = Bidang { r: Rect::from_min_max(b.r.min - vec2(0.0, 14.0), b.r.max), ..b };
+        let g = langkah((b.y[1] - b.y[0]) / (b.r.height() as f64 / 44.0).max(1.0));
+        for v in crate::pandang::tanda(b.y[0], b.y[1], g) {
+            let y = b.di(0.0, v).y;
+            b.p.hline(b.r.x_range(), y, Stroke::new(1.0, Color32::from_rgb(0x2A, 0x2C, 0x33)));
+            b.tulis(pos2(b.r.left() - 6.0, y), Align2::RIGHT_CENTER, sumbu(v, g));
+        }
+        let kolom = b.r.width() / d.len() as f32;
+        let tiap = (42.0 / kolom).ceil().max(1.0) as usize;
+        let mut t = vec![];
+        if i == 1 {
+            for r in (0..d.len()).collect::<Vec<_>>().split(|&j| !d[j][1].is_finite()) {
+                b.garis(r.iter().map(|&j| (j as f64, d[j][1])), Stroke::new(2.0, warna));
+            }
+        }
+        for (j, q) in d.iter().enumerate() {
+            let c = dh_core::js::angka(h.cut[j]).replace('.', ",");
+            if j % tiap == 0 {
+                b.tulis(pos2(b.di(j as f64, 0.0).x, b.r.bottom() + 4.0), Align2::CENTER_TOP, format!("≥ {c}"));
+            }
+            if !q[i].is_finite() {
+                continue;
+            }
+            let p = b.di(j as f64, q[i]);
+            if i == 0 {
+                let s = (kolom * 0.6).min(44.0) / 2.0;
+                b.p.rect_filled(Rect::from_min_max(pos2(p.x - s, p.y), pos2(p.x + s, b.r.bottom())), egui::CornerRadius { nw: 4, ne: 4, sw: 0, se: 0 }, warna);
+            } else {
+                b.p.circle(p, 4.0, warna, Stroke::new(1.5, tema::DASAR));
+            }
+            t.push((p, format!("≥ {c}: {}", if i == 0 { format!("{} kt", a(q[0], 1)) } else { format!("{} {u}", a(q[1], 3)) })));
+        }
+        b.p.hline(b.r.x_range(), b.r.bottom(), Stroke::new(1.0, tema::GARIS));
+        b.tulis(pos2(b.r.center().x, b.r.bottom() + 18.0), Align2::CENTER_TOP, format!("Cut-off {}", h.kadar));
+        sorot(ui, l, &judul, &b, &t);
     }
 }

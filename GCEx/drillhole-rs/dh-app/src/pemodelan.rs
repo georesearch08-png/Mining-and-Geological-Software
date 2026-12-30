@@ -10,6 +10,7 @@ use dh_core::mesh::Mesh;
 use dh_core::oregeo::{self, Aturan, AturanLs, AturanShell, Hasil, Long, Shell, Sumbu};
 use dh_core::rujukan::{Muka, rgb};
 use dh_core::sayatan::Slab;
+use dh_core::spasial::Peran;
 use dh_core::solid::{self, Dalam, Ringkasan, Solid, Topo};
 use dh_core::{ekspor, js, waktu};
 use eframe::egui;
@@ -428,7 +429,7 @@ impl Kerja {
     }
     #[cfg(any(test, feature = "potret"))]
     pub fn model_sibuk(&self) -> bool {
-        self.model.sibuk.contains(&true) || self.model.jadwal.iter().any(Option::is_some) || self.taksir.sibuk()
+        self.model.sibuk.contains(&true) || self.model.jadwal.iter().any(Option::is_some) || self.taksir.sibuk() || self.lapor.sibuk()
     }
     fn mulai_solid(&mut self, ctx: &egui::Context) {
         let m = &mut self.model;
@@ -621,9 +622,13 @@ pub enum MintaModel {
     UjiBlok,
     MeBlok,
     MeRun,
+    /// 0 = grade × tonase, 1 = metode tonase, 2 = per pit / progres
+    Lapor(u8),
+    ImporLapangan(Peran),
+    ImporTali,
 }
 impl App {
-    pub fn layani(&mut self, m: MintaModel) {
+    pub fn layani(&mut self, m: MintaModel, ctx: &egui::Context) {
         let Some(k) = &self.kerja else { return };
         let nama = k.slug();
         let berkas = match m {
@@ -633,6 +638,9 @@ impl App {
                 }
                 return;
             }
+            MintaModel::ImporLapangan(p) => return self.pilih_lapangan(p, ctx),
+            MintaModel::ImporTali => return self.pilih_tali(ctx),
+            MintaModel::Lapor(j) => k.berkas_lapor(j),
             MintaModel::EksporFlag => vec![(format!("DomainFlag_{nama}.csv"), k.model.gm.csv())],
             MintaModel::Solid(j) => k.berkas_solid(j),
             MintaModel::Shell(j) => k.berkas_shell(j),

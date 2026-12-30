@@ -655,3 +655,116 @@ fn uji_estimasi_dan_skenario_tidak_mengubah_model() {
     assert!(m.k().taksir.toko.as_ref().is_none_or(|t| t.run.is_empty()));
     assert!(std::sync::Arc::ptr_eq(m.k().taksir.dasar.as_ref().unwrap(), &dasar));
 }
+
+fn contoh(n: &str) -> std::path::PathBuf {
+    std::path::PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/tutorial-gcex/data")).join(n)
+}
+/// Reporting lewat panelnya, dengan angka yang sudah tertulis di `docs/tutorial-gcex/data/BACA_SAYA.txt`.
+#[test]
+fn reporting_dari_panel() {
+    use dh_core::spasial::Peran;
+    let mut m = Meja::baru();
+    m.a.buka(awal::baca_latihan(Jalur::Lanjut).unwrap());
+    m.ukuran = egui::vec2(1600.0, 2000.0);
+    m.klik("Reporting BM");
+    assert!(m.tampil("Belum ada block model."));
+    let ctx = m.ctx.clone();
+    m.a.impor_blok(contoh("SIM_BM_GC_kadar.csv"), &ctx);
+    m.tunggu_baca();
+    m.klik("Reporting BM");
+    // topografi yang diimpor dari sini langsung menjadi batas
+    for n in ["SIM_topo_akhir_juni.dxf", "SIM_topo_akhir_juli.dxf"] {
+        m.a.impor_lapangan(Peran::Topo, vec![contoh(n)], &ctx);
+        m.tunggu_baca();
+        assert_eq!(m.k().pilih, "rep");
+    }
+    m.klik("Constraint");
+    assert!(m.ada("Di bawah topografi (sisa)"));
+    m.klik("Hitung reporting");
+    m.tunggu_model();
+    assert!(m.tampil("Tonase dan kadar per cut-off") && m.tampil("Per bench"));
+    let h = m.k().lapor.hasil().unwrap().n;
+    assert!(h[0] > 0 && h[0] < h[1], "{h:?}");
+    m.klik("Tampilkan hanya blok terlapor");
+    assert_eq!(m.k().blok_tampil().len(), h[0]);
+    m.klik("Block Model");
+    m.klik("Tampilkan semua blok");
+    assert_eq!(m.k().blok_tampil().len(), h[1]);
+    // setelan berubah = hasil lama ditandai
+    m.klik("Reporting BM");
+    assert!(!m.tampil("Setelan atau datanya sudah berubah"));
+    m.k().lapor.atur.as_mut().unwrap().cutoff = "0; 1".into();
+    assert!(m.tampil("Setelan atau datanya sudah berubah"));
+
+    m.k().lapor.atur.as_mut().unwrap().cutoff = "0".into();
+    m.klik("Pit");
+    m.klik("Progres topografi ke topografi");
+    let p = &mut m.k().lapor.prog;
+    // Juli diimpor belakangan
+    let (a, b) = (p.atas.clone(), p.bawah.clone());
+    let daftar = m.a.kerja.as_ref().unwrap().proyek.data["spv"]["topo"].as_array().unwrap().iter().map(|v| (v["name"].as_str().unwrap().to_string(), v["id"].as_str().unwrap().to_string())).collect::<Vec<_>>();
+    let versi = |n: &str| dh_core::reporting::Asal::Versi(Peran::Topo, daftar.iter().find(|d| d.0.contains(n)).unwrap().1.clone());
+    assert!(a.is_some() && b.is_some());
+    let p = &mut m.k().lapor.prog;
+    (p.atas, p.bawah) = (Some(versi("juni")), Some(versi("juli")));
+    m.klik("Hitung progres");
+    m.tunggu_model();
+    let t = m.k().berkas_lapor(2).remove(0).1;
+    let baris = t.lines().find(|l| l.contains("→") && l.starts_with('"')).unwrap().to_string();
+    assert!(baris.contains(",2439,") && baris.contains(",396337.5"), "{baris}");
+
+    for n in ["SIM_pit_fase1.dxf", "SIM_pit_fase2.dxf"] {
+        m.a.impor_lapangan(Peran::Pit, vec![contoh(n)], &ctx);
+        m.tunggu_baca();
+    }
+    m.a.impor_lapangan(Peran::Topo, vec![contoh("SIM_topo_akhir_juni.dxf")], &ctx);
+    m.tunggu_baca();
+    m.klik("Per desain pit");
+    let pit = m.k().proyek.data["spv"]["pit"].as_array().unwrap().iter().map(|v| (v["name"].as_str().unwrap().to_string(), v["id"].as_str().unwrap().to_string())).collect::<Vec<_>>();
+    let topo = m.k().proyek.data["spAct"]["topo"].as_str().unwrap().to_string();
+    let p = &mut m.k().lapor.prog;
+    p.topo = Some(dh_core::reporting::Asal::Versi(Peran::Topo, topo));
+    p.pit = ["fase1", "fase2"].map(|n| dh_core::reporting::Asal::Versi(Peran::Pit, pit.iter().find(|d| d.0.contains(n)).unwrap().1.clone())).to_vec();
+    m.klik("Hitung per pit");
+    m.tunggu_model();
+    let t = m.k().berkas_lapor(2).remove(0).1;
+    assert!(t.contains(",3384,") && t.contains(",549900.") && t.contains(",16103,"), "{t}");
+    m.klik("Metode");
+    m.klik("Hitung kedua metode");
+    m.tunggu_model();
+    assert!(m.tampil("Tonase cara Surpac dan cara GC-Ex"));
+}
+/// String untuk poligon: ikut tersimpan di proyek, bisa dipakai dan dihapus.
+#[test]
+fn string_jadi_poligon_laporan() {
+    let mut m = Meja::baru();
+    m.a.buka(awal::baca_latihan(Jalur::Lanjut).unwrap());
+    let ctx = m.ctx.clone();
+    m.a.impor_blok(contoh("SIM_BM_GC_kadar.csv"), &ctx);
+    m.tunggu_baca();
+    m.ukuran = egui::vec2(1600.0, 2000.0);
+    m.klik("Reporting BM");
+    m.klik("Constraint");
+    let e = m.k().bm.as_ref().unwrap().m.ext;
+    let cx = (e[0] + e[1]) / 2.0 + 0.1;
+    let f = std::env::temp_dir().join(format!("dhui_{}_area.str", std::process::id()));
+    let mut s = String::from("area,1-Jan-26,,\r\n0, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000\r\n");
+    for (x, y) in [(e[0] - 1.0, e[2] - 1.0), (cx, e[2] - 1.0), (cx, e[3] + 1.0), (e[0] - 1.0, e[3] + 1.0), (e[0] - 1.0, e[2] - 1.0)] {
+        s += &format!("1, {y:.3}, {x:.3}, 100.000, \r\n");
+    }
+    std::fs::write(&f, s + "0, 0.000, 0.000, 0.000, \r\n0, 0.000, 0.000, 0.000, END\r\n").unwrap();
+    m.a.impor_tali(f.clone(), &ctx);
+    m.tunggu_baca();
+    std::fs::remove_file(f).unwrap();
+    assert_eq!(m.k().lapor.atur.as_ref().unwrap().poligon, "st:0:*");
+    m.klik("Hitung reporting");
+    m.tunggu_model();
+    let n = m.k().lapor.hasil().unwrap().n;
+    let di = m.k().bm.as_ref().unwrap().m.x.iter().filter(|x| **x < cx).count();
+    assert_eq!(n[0], di);
+    let mut b = m.simpan_buka("tali");
+    assert_eq!(b.k().proyek.work["md"]["str"][0]["np"], 5);
+    m.klik("Hapus string");
+    assert_eq!(m.k().proyek.work["md"]["str"].as_array().unwrap().len(), 0);
+    assert!(m.k().lapor.atur.as_ref().unwrap().poligon.is_empty());
+}

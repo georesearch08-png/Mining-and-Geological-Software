@@ -1,7 +1,7 @@
 //! Menu Berkas: buka dan simpan proyek, import topografi, desain pit, dan wireframe. Pekerjaan berkas berjalan di latar.
 use crate::awal::Hasil;
 use crate::{App, Jalur, Kerja, tema};
-use dh_core::berkas::P3;
+use dh_core::berkas::{self, P3, Ruas};
 use dh_core::mesh::Mesh;
 use dh_core::model::Model;
 use dh_core::proyek::Proyek;
@@ -43,6 +43,7 @@ enum Selesai {
     Simpan(PathBuf, u64, Result<(), String>),
     Lapangan(Peran, Result<Lembar, String>),
     Wireframe(Result<(Vec<Mesh>, Vec<String>), String>),
+    Tali(String, Result<Vec<Ruas>, String>),
     /// block model dan pekerjaan proyek yang sudah memuatnya
     Blok(PathBuf, Box<Result<Model, String>>),
 }
@@ -116,6 +117,7 @@ impl Kerja {
     pub fn hapus_model(&mut self, i: usize) {
         let Asal::Model(j) = self.muka[i].asal else { return };
         rujukan::hapus(Arc::make_mut(&mut self.proyek.work), j);
+        self.lapor.hapus_muka(j);
         self.muka.remove(i);
         for t in &mut self.muka {
             if let Asal::Model(x) = &mut t.asal
@@ -269,6 +271,9 @@ impl App {
         for t in self.kerja.as_mut().map(|k| k.detak_taksir(ctx)).unwrap_or_default() {
             self.catat(false, t);
         }
+        if let Some(t) = self.kerja.as_mut().and_then(Kerja::detak_lapor) {
+            self.catat(false, t);
+        }
         if ctx.input(|i| i.viewport().close_requested()) && !self.meja.boleh_tutup && self.kerja.as_ref().is_some_and(Kerja::berubah) {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             self.meja.tanya = Some(Lalu::Keluar);
@@ -309,6 +314,7 @@ impl App {
             }
             Selesai::Lapangan(peran, r) => self.terima_lapangan(peran, r),
             Selesai::Wireframe(r) => self.terima_wireframe(r),
+            Selesai::Tali(n, r) => self.terima_tali(n, r),
             Selesai::Blok(p, r) => self.terima_blok(p, *r),
         }
     }
@@ -321,8 +327,36 @@ impl App {
                 let t = format!("{} {} dimasukkan: {}", peran.nama(), l.sumber, l.info);
                 spasial::pasang(Arc::make_mut(&mut k.proyek.data), peran, l, waktu::sekarang());
                 k.pasang_lapangan(peran);
-                k.pilih = "spasial";
+                if k.pilih == "rep" {
+                    k.lapor.permukaan_masuk(peran);
+                } else {
+                    k.pilih = "spasial";
+                }
                 self.catat(false, t);
+            }
+        }
+    }
+    pub fn pilih_tali(&mut self, ctx: &egui::Context) {
+        if let Some(f) = rfd::FileDialog::new().add_filter("STR, DXF", &["str", "dxf"]).pick_file() {
+            self.impor_tali(f, ctx);
+        }
+    }
+    pub fn impor_tali(&mut self, f: PathBuf, ctx: &egui::Context) {
+        self.latar("Membaca string…", ctx, move || {
+            let n = nama(&f);
+            let r = std::fs::read(&f).map_err(|e| e.to_string()).and_then(|u| berkas::baca_garis(&u, &n, true));
+            Selesai::Tali(n, r)
+        });
+    }
+    fn terima_tali(&mut self, n: String, r: Result<Vec<Ruas>, String>) {
+        let Some(k) = &mut self.kerja else { return };
+        match r.and_then(|g| if g.iter().any(|r| r.p.len() >= 3) { Ok(g) } else { Err("tidak ada garis dengan tiga titik atau lebih".into()) }) {
+            Err(e) => self.gagal(format!("{n}: {e}")),
+            Ok(g) => {
+                let i = rujukan::tambah_tali(Arc::make_mut(&mut k.proyek.work), &n, &g);
+                k.lapor.poligon_masuk(i);
+                k.ubah += 1;
+                self.catat(false, format!("String {n} dimasukkan: {} segmen", tema::angka(g.len() as f64, 0)));
             }
         }
     }

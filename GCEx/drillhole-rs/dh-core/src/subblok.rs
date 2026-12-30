@@ -40,6 +40,15 @@ pub type Isian = [Option<f64>; 3];
 pub fn isian(ui: &Value) -> Isian {
     std::array::from_fn(|k| ui["subMin"][k].as_f64().filter(|v| *v > 0.0))
 }
+/// Simpan isian pemakai (`rpSubSet`). Tanpa `bxui`, HTML menyusun setelan tampilan sendiri; begitu ada, isinya harus lengkap (`bxDefUI`).
+pub fn setel(work: &mut Value, m: &Model, i: Isian) {
+    if !work["bxui"].is_object() {
+        let a = m.num.keys().find(|a| a.to_lowercase().starts_with("au")).or(m.num.keys().next());
+        let besar = m.n > 300_000 && a.is_some();
+        work["bxui"] = serde_json::json!({"attr": a.or(m.kat.keys().next()), "cls": {}, "catCol": {}, "catOn": {}, "fAttr": a.filter(|_| besar).map_or("", |a| a), "fOp": "ge", "fVal": if besar { "0.01" } else { "" }, "disp": "cube", "op": 0.85, "max": 40000, "sg": 2.6, "sgCol": "", "grad": false, "olMode": "all", "olMin": 2, "olDesc": "ORE", "olSrc": "slab"});
+    }
+    work["bxui"]["subMin"] = i.iter().map(|v| v.map_or(Value::Null, js::nilai)).collect();
+}
 /// `rpSubMin`
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SubMin {

@@ -333,6 +333,9 @@ impl App {
         if k.tab == Tab::Geostat {
             return self.ui_geostat_tab(ui, l);
         }
+        if k.tab == Tab::Lapor {
+            return self.ui_lapor_tab(ui, l);
+        }
         // Studio: bilah tahap dan status di atas, lalu gambar atau tabel tahapnya
         let studio = k.tab == Tab::Studio;
         let l = if studio {

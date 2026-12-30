@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, channel};
 
 type Adegan = (&'static str, fn(&mut App));
-const ADEGAN: [Adegan; 36] = [
+const ADEGAN: [Adegan; 41] = [
     ("1-mulai", |_| {}),
     ("2-3d", |a| a.buka(crate::awal::baca_latihan(Jalur::Nol).unwrap())),
     ("3-penampang", |a| {
@@ -151,6 +151,37 @@ const ADEGAN: [Adegan; 36] = [
         k.buka_skenario();
         k.uji_skenario(None, &Default::default());
     }),
+    ("37-reporting", |a| {
+        a.meja.tanya = None;
+        a.buka(crate::awal::baca_latihan(Jalur::Lanjut).unwrap());
+        a.impor_blok(contoh("SIM_BM_GC_kadar.csv").remove(0), &Default::default());
+        a.ke_tab(Tab::Lapor);
+    }),
+    ("38-reporting-constraint", |a| {
+        a.kerja.as_mut().unwrap().pilih = "rep";
+        a.impor_lapangan(Peran::Topo, contoh("SIM_topo_akhir_juni.dxf"), &Default::default());
+        let k = a.kerja.as_mut().unwrap();
+        k.lapor.bagian = crate::lapor::Bagian::Batas;
+        k.hitung_lapor(&Default::default());
+    }),
+    ("39-reporting-hasil", |a| {
+        let k = a.kerja.as_mut().unwrap();
+        k.hitung_lapor(&Default::default());
+        a.impor_lapangan(Peran::Topo, contoh("SIM_topo_akhir_juli.dxf"), &Default::default());
+    }),
+    ("40-reporting-progres", |a| {
+        let k = a.kerja.as_mut().unwrap();
+        k.lapor.bagian = crate::lapor::Bagian::Progres;
+        k.lapor.prog.topo_ke_topo = true;
+        k.hitung_lapor(&Default::default());
+    }),
+    ("41-blok-terlapor", |a| {
+        let k = a.kerja.as_mut().unwrap();
+        (k.lapor.bagian, k.lapor.hanya) = (crate::lapor::Bagian::Batas, true);
+        k.bm.as_mut().unwrap().mulai = 0;
+        a.ke_tab(Tab::TigaD);
+        a.arah([-1.0, -1.0, 0.9]);
+    }),
 ];
 fn contoh(n: &str) -> Vec<PathBuf> {
     vec![PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/tutorial-gcex/data")).join(n)]
@@ -168,7 +199,7 @@ impl Potret {
         let i = a.iter().position(|x| x == "--potret")?;
         let folder = PathBuf::from(a.get(i + 1)?);
         std::fs::create_dir_all(&folder).unwrap();
-        Some(Potret { folder, ke: 0, bingkai: 0, rx: None })
+        Some(Potret { folder, ke: std::env::var("POTRET_MULAI").ok().and_then(|n| n.parse().ok()).unwrap_or(0), bingkai: 0, rx: None })
     }
     pub fn detak(&mut self, a: &mut App, ctx: &egui::Context) {
         ctx.request_repaint();

@@ -72,7 +72,7 @@ impl Blok {
 /// Hasil saringan dan gambar yang disimpan antar-frame.
 #[derive(Default)]
 pub struct Gambaran {
-    kunci: Option<(usize, String, usize, Vec<f64>)>,
+    kunci: Option<(usize, String, usize, Vec<f64>, u64)>,
     pub pilih: Arc<Vec<usize>>,
     sisi: Option<Arc<Vec<Titik>>>,
     pub terlalu_banyak: bool,
@@ -82,9 +82,9 @@ impl Kerja {
     /// Nomor blok yang lolos saringan.
     pub fn blok_tampil(&mut self) -> Arc<Vec<usize>> {
         let Some(b) = self.bm_lihat() else { return Default::default() };
-        let k = Some((Arc::as_ptr(&b.m) as usize, b.atribut.clone(), b.mulai, self.kelas.batas.clone()));
+        let k = Some((Arc::as_ptr(&b.m) as usize, b.atribut.clone(), b.mulai, self.kelas.batas.clone(), self.lapor.kunci_topeng(&b.m)));
         if self.g.blok.kunci != k {
-            self.g.blok = Gambaran { kunci: k, pilih: Arc::new(b.terpilih(&self.kelas)), ..Default::default() };
+            self.g.blok = Gambaran { kunci: k, pilih: Arc::new(self.lapor.saring(&b.m, b.terpilih(&self.kelas))), ..Default::default() };
         }
         self.g.blok.pilih.clone()
     }
@@ -209,6 +209,15 @@ impl Kerja {
             ui.label(tema::redup("Warna memakai batas kelas yang sama dengan data bor."));
         } else {
             b.mulai = 0;
+        }
+        if !(self.taksir.lihat_uji && self.taksir.blok_uji.is_some()) {
+            self.ui_sub_blok(ui);
+            if self.lapor.hanya {
+                ui.colored_label(tema::KUNING, "Hanya blok terlapor yang tampil.");
+                if ui.button("Tampilkan semua blok").clicked() {
+                    self.lapor.hanya = false;
+                }
+            }
         }
         if self.g.blok.terlalu_banyak {
             ui.colored_label(tema::KUNING, "Blok terlalu banyak untuk digambar semua di 3D; hanya sebagian yang tampak. Naikkan batas tampil atau nyalakan Slicer.");

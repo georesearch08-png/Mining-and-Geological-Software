@@ -379,9 +379,13 @@ fn bukan_kadar(a: &str) -> bool {
     let l = a.to_lowercase();
     l.starts_with("est_") || ["sb_frac", "sg", "dens", "density", "bd", "x", "y", "z", "xc", "yc", "zc", "dx", "dy", "dz"].contains(&l.as_str())
 }
-/// `rpUnitDef`
+/// `rpUnitDef`, tetapi satuan yang tertulis di nama atribut didahulukan (HTML menganggap `ZN_PPM` persen)
 pub fn satuan_bawaan(a: &str) -> String {
-    if persen(a) { "%" } else { "g/t" }.into()
+    let l = a.to_lowercase();
+    if l.contains("ppm") {
+        return "ppm".into();
+    }
+    if persen(a) || l.contains("pct") { "%" } else { "g/t" }.into()
 }
 /// Atribut yang bisa menjadi SG dan proporsi
 pub fn attr_sg(m: &Model) -> Option<&String> {
@@ -403,7 +407,8 @@ impl Atur {
         let mut atribut = vec![kadar.clone()];
         for a in m.num.keys().filter(|a| a.to_lowercase().ends_with("_final")).chain(m.num.keys().filter(|a| !hasil_estimasi(a))) {
             let e = el(a);
-            if !e.is_empty() && !ada.contains(&e) && !atribut.contains(a) {
+            // densitas bukan kadar, walau tercatat sebagai unsur di data bor
+            if !e.is_empty() && !nama_sg(a) && !ada.contains(&e) && !atribut.contains(a) {
                 ada.push(e);
                 atribut.push(a.clone());
             }
