@@ -609,7 +609,8 @@ Proporsi volume terhadap permukaan belum mendukung block model berotasi. Matikan
 {}: susunan model .mdl berotasi ini belum dikenali	{}: the layout of this rotated .mdl model is not recognised yet
 Model berotasi: miring {}° ke azimuth {}°	Rotated model: dipping {}° towards azimuth {}°
 Model berotasi: bearing {}°	Rotated model: bearing {}°
-Block model ini berotasi. Estimasi ke dalam blok, kerangka blok (AOI), dan ekspor .mdl belum mendukung model berotasi, jadi dihentikan. Tampilan 3D, sayatan, saringan, dan laporan grade × tonase tetap bisa dipakai	This block model is rotated. Estimation into blocks, block frameworks (AOI) and .mdl export do not support rotated models yet, so this was stopped. 3D view, sections, filters and grade × tonnage reports still work
+Model aktif berotasi: blok baru mengikuti sumbu dan kisi model itu. Samakan ukuran blok dengan ukuran blok induknya	The active model is rotated: new blocks follow the axes and grid of that model. Use the same block size as its parent blocks
+Block model ini berotasi. Ekspor .mdl belum mendukung model berotasi, jadi dihentikan. Estimasi, kerangka blok (AOI), tampilan, dan laporan grade × tonase tetap bisa dipakai	This block model is rotated. .mdl export does not support rotated models yet, so this was stopped. Estimation, block frameworks (AOI), the views and grade × tonnage reports still work
 Model Estimation	Model Estimation
 Model referensi	Reference model
 Model terlalu besar untuk dimuat sekaligus: {} blok lolos filter, batasnya {}. Bagian teratas yang muat: isi RL bawah {}	The model is too large to load at once: {} blocks pass the filter, the limit is {}. Topmost part that fits: set lower RL to {}

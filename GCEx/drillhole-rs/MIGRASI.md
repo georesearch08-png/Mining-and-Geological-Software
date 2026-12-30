@@ -69,6 +69,7 @@ Sengaja disalin, bukan dirujuk: tiap software di repo ini berdiri sendiri.
 - STR dan DTM Surpac dibaca sebagai Y, X, Z, sama dengan bawaan HTML. Sampai tahap 2 native keliru membacanya sebagai X, Y, Z.
 - Estimasi: selubung halo dan waste, sub-blok, lapisan laterit, sesar, saringan kampanye dan DOM, serta parameter dari log Surpac belum ada.
   Pitch dinamis dari lineasi belum dihitung. Unsur tambahan memakai satu top-cut untuk semua domain.
+- Model berotasi: estimasi, uji skenario, dan kerangka blok diuji lawan `../uji_emas/rotasi/jawaban_estimasi.json` di `dh-core/tests/estimasi_paritas.rs`.
 - Kerangka blok dibatasi kotak dan topografi saja, belum oleh desain pit atau poligon.
 - Validasi dan status domain dihitung saat Model Estimation atau Studio dibuka, bukan saat proyek dibuka.
 - Validasi silang skenario dengan batas soft tidak mengeluarkan komposit yang letaknya persis sama, jadi hasilnya cenderung terlalu baik. Sama dengan HTML.

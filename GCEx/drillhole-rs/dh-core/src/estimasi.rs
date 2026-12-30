@@ -7,7 +7,7 @@ use crate::jejak::P3;
 use crate::js::{self, angka, r_fixed, to_fixed};
 use crate::json;
 use crate::krige::{Elips, Hasil, Maju, PASS_BAWAAN, Pass, Sampel, diskret, kov_blok, krige, paralel, selisih};
-use crate::model::{KOSONG, Kategori, Model, baca_ta, ta};
+use crate::model::{KOSONG, Kategori, Kisi, Model, Rotasi, baca_ta, ta};
 use crate::sayatan::kali;
 use crate::solid::{Dalam, Kerangka, Muka, Solid, Topo, kerangka_mesh};
 use crate::waktu;
@@ -346,9 +346,6 @@ pub struct Terpasang {
 /// `meApply`
 pub fn pasang(dasar: &Model, t: &Toko, gm: &Gm) -> Terpasang {
     let asal = atribut_asal(dasar, Some(t));
-    if dasar.rot.is_some() {
-        return Terpasang { m: Arc::new(dasar.clone()), n_dasar: dasar.n, asal, letak: vec![None; t.b.len()] };
-    }
     let mut m = dasar.clone();
     let tambah: Vec<&Baris> = t.b.iter().filter(|b| b.jenis == 2).collect();
     let (n0, n) = (dasar.n, dasar.n + tambah.len());
@@ -595,19 +592,23 @@ pub fn padat<'a>(gm: &Gm, id: &str, solid: &'a HashMap<String, Arc<Solid>>) -> O
     solid.get(id)?;
     Some(gm.grup(id).iter().filter_map(|i| solid.get(i)).map(|s| &**s).collect())
 }
+/// Ukuran blok yang paling banyak muncul.
+fn terbanyak(m: &Model, l: impl Iterator<Item = usize>) -> Option<P3> {
+    let mut n: IndexMap<[u32; 3], usize> = IndexMap::new();
+    l.for_each(|i| *n.entry([m.sx[i], m.sy[i], m.sz[i]].map(f32::to_bits)).or_default() += 1);
+    n.iter().fold(None, |p: Option<(&[u32; 3], &usize)>, q| if p.is_none_or(|p| q.1 > p.1) { Some(q) } else { p }).map(|x| x.0.map(|b| f32::from_bits(b) as f64))
+}
 /// `meAddCands`: sel di dalam solid yang belum terisi blok, seukuran blok terbanyak. Juga jumlah sel di luar batas block model.
 fn calon(m: &Model, w: &Batas, dalam: &[usize], off: [f64; 2]) -> (Vec<(P3, P3)>, usize) {
-    let terbanyak = |l: &mut dyn Iterator<Item = usize>| {
-        let mut n: IndexMap<[u32; 3], usize> = IndexMap::new();
-        l.for_each(|i| *n.entry([m.sx[i], m.sy[i], m.sz[i]].map(f32::to_bits)).or_default() += 1);
-        n.iter().fold(None, |p: Option<(&[u32; 3], &usize)>, q| if p.is_none_or(|p| q.1 > p.1) { Some(q) } else { p }).map(|x| x.0.map(|b| f32::from_bits(b) as f64))
-    };
     let langkah = |n: usize| (n / 50_000).max(1);
-    let Some(s) = (if dalam.is_empty() { terbanyak(&mut (0..m.n).step_by(langkah(m.n))) } else { terbanyak(&mut dalam.iter().copied().step_by(langkah(dalam.len()))) }).filter(|s| s.iter().all(|s| *s > 0.0)) else { return (vec![], 0) };
+    let Some(s) = (if dalam.is_empty() { terbanyak(m, (0..m.n).step_by(langkah(m.n))) } else { terbanyak(m, dalam.iter().copied().step_by(langkah(dalam.len()))) }).filter(|s| s.iter().all(|s| *s > 0.0)) else { return (vec![], 0) };
     let tiga = |v: &Value| (v.as_array()?.len() >= 3).then(|| [0, 1, 2].map(|i| num(&v[i])));
     let o = tiga(&m.mdl["origin"]).unwrap_or([m.x[0], m.y[0], m.z[0]].iter().zip(ukuran(m, 0)).map(|(a, s)| a - s / 2.0).collect::<Vec<_>>().try_into().unwrap());
     let ext = tiga(&m.mdl["extent"]);
     let k = [0, 1, 2].map(|i| w.k[i].map(|v| v + if i < 2 { off[i] } else { 0.0 }));
+    // berotasi: kisi dan kotak pembatas di sumbu model
+    let kisi = m.kisi();
+    let (o, k) = kisi.as_ref().map_or((o, k), |g| ([0.0; 3], g.kotak(k)));
     let r = [0, 1, 2].map(|i| k[i].map(|v| ((v - o[i]) / s[i]).floor() as i64));
     if r.iter().map(|r| (r[1] - r[0] + 1) as f64).product::<f64>() > 4e6 {
         return (vec![], 0);
@@ -615,6 +616,7 @@ fn calon(m: &Model, w: &Batas, dalam: &[usize], off: [f64; 2]) -> (Vec<(P3, P3)>
     let mut isi: HashSet<Kunci> = HashSet::new();
     for q in 0..m.n {
         let (p, u) = ([m.x[q], m.y[q], m.z[q]], ukuran(m, q));
+        let p = kisi.as_ref().map_or(p, |g| g.dari(p));
         let t = [0, 1, 2].map(|i| [p[i] - u[i] / 2.0, p[i] + u[i] / 2.0]);
         if (0..3).any(|i| t[i][1] < k[i][0] - s[i] || t[i][0] > k[i][1] + s[i]) {
             continue;
@@ -632,6 +634,7 @@ fn calon(m: &Model, w: &Batas, dalam: &[usize], off: [f64; 2]) -> (Vec<(P3, P3)>
             for c in r[2][0]..=r[2][1] {
                 let i = [a, b, c];
                 let p = [0, 1, 2].map(|k| o[k] + (i[k] as f64 + 0.5) * s[k]);
+                let p = kisi.as_ref().map_or(p, |g| g.ke(p));
                 if isi.contains(&i) || !w.di([p[0] - off[0], p[1] - off[1], p[2]]) {
                     continue;
                 }
@@ -741,13 +744,13 @@ impl Mesin {
         ada(self.p.pass.iter().map(|p| p.faktor).fold(f64::MIN, f64::max))
     }
 }
-/// Titik diskretisasi dan kovarians dalam blok, satu kali per ukuran blok.
+/// Titik diskretisasi (mengikuti sumbu blok) dan kovarians dalam blok, satu kali per ukuran blok.
 struct Ukuran(HashMap<[u64; 3], (Vec<P3>, f64)>);
 impl Ukuran {
-    fn baru(l: impl Iterator<Item = P3>, p: &Par) -> Ukuran {
+    fn baru(l: impl Iterator<Item = P3>, p: &Par, rot: Option<&Rotasi>) -> Ukuran {
         let mut o = HashMap::new();
         for s in l {
-            o.entry(s.map(f64::to_bits)).or_insert_with(|| { let d = diskret(s, p.nd); let c = kov_blok(&p.m, &d); (d, c) });
+            o.entry(s.map(f64::to_bits)).or_insert_with(|| { let mut d = diskret(s, p.nd); if let Some(r) = rot { d.iter_mut().for_each(|q| *q = r.ke_lapangan(*q)); } let c = kov_blok(&p.m, &d); (d, c) });
         }
         Ukuran(o)
     }
@@ -798,18 +801,10 @@ pub fn keadaan(a: &Bahan, d: &Domain, t: Option<&Toko>, o: &Opsi) -> Result<Kead
     Ok(Keadaan { pertama: lama.is_none(), lubang: berubah(lama, &jejak(a.b, &c)).0, parameter: t.and_then(|t| t.par.get(&d.id)).is_some_and(|x| *x != ph) })
 }
 
-/// Menulis atau menyusun blok di sumbu lapangan salah untuk model berotasi, jadi ditolak (`bxTolakRot`)
-pub fn tolak_rotasi(m: &Model) -> Result<(), String> {
-    if m.rot.is_none() {
-        return Ok(());
-    }
-    Err("Block model ini berotasi. Estimasi ke dalam blok, kerangka blok (AOI), dan ekspor .mdl belum mendukung model berotasi, jadi dihentikan. Tampilan 3D, sayatan, saringan, dan laporan grade × tonase tetap bisa dipakai.".into())
-}
 /// `meRun` sampai `meCommit`: estimasi ulang blok yang terpengaruh di semua domain `ikut`. Hasilnya simpanan baru; yang lama tidak diubah.
 /// Kesalahan per domain tidak menghentikan domain lain. `Ok(None)` = dibatalkan.
 #[allow(clippy::type_complexity)]
 pub fn jalankan(a: &Bahan, dasar: &Model, toko: Option<&Toko>, ikut: &[String], o: &Opsi, maju: &Maju) -> Result<Option<(Toko, Vec<(String, String)>)>, String> {
-    tolak_rotasi(dasar)?;
     let kosong = Toko::default();
     let t = pasang(dasar, toko.unwrap_or(&kosong), a.gm);
     let (jam, off, m) = (waktu::sekarang(), a.b.offset, &t.m);
@@ -881,7 +876,7 @@ pub fn jalankan(a: &Bahan, dasar: &Model, toko: Option<&Toko>, ikut: &[String], 
         let (baru, luar) = if o.tambah { calon(m, &w, &dalam, off) } else { (vec![], 0) };
         let n_baru = baru.len();
         blok.extend(baru.into_iter().filter(|b| diambil.insert(kunci(b.0))).map(|(p, s)| Blok { p, s, jenis: 2 }));
-        let uk = Ukuran::baru(blok.iter().map(|b| b.s), &mesin.p);
+        let uk = Ukuran::baru(blok.iter().map(|b| b.s), &mesin.p, m.rot.as_ref());
         maju.jadi.store(0, std::sync::atomic::Ordering::Relaxed);
         let tanggal = waktu::tanggal(jam).replace('-', "").parse().unwrap_or(0);
         let Some(hasil) = paralel(blok.len(), maju, |i| {
@@ -1087,6 +1082,7 @@ pub fn csv_run(s: &Toko) -> String {
     o.join("\r\n") + "\r\n"
 }
 
+const MAKS: usize = 4_000_000;
 /// Kerangka blok baru tanpa block model acuan (`AOI`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Aoi {
@@ -1113,14 +1109,17 @@ impl Aoi {
     pub fn bawaan(b: &Bor, m: Option<&Model>, topo: bool) -> Aoi {
         let q = &b.batas;
         let mut k = [q[0] - 50.0 + b.offset[0], q[1] + 50.0 + b.offset[0], q[2] - 50.0 + b.offset[1], q[3] + 50.0 + b.offset[1], q[4] - 20.0, q[5] + 10.0];
-        let mut origin = [0.0; 3];
+        let (mut origin, mut blok) = ([0.0; 3], [5.0, 5.0, 2.5]);
         if let Some(m) = m {
+            if m.rot.is_some() {
+                blok = terbanyak(m, (0..m.n).step_by((m.n / 50_000).max(1)).filter(|i| m.sx[*i] > 0.0)).unwrap_or(blok);
+            }
             (0..3).for_each(|i| { k[2 * i] = k[2 * i].min(m.ext[2 * i]); k[2 * i + 1] = k[2 * i + 1].max(m.ext[2 * i + 1]); });
             if m.mdl["origin"].is_array() {
                 origin = [0, 1, 2].map(|i| num(&m.mdl["origin"][i]));
             }
         }
-        Aoi { batas: k.map(bulat), blok: [5.0, 5.0, 2.5], origin, snap: true, topo, isi: m.is_some(), nama: String::new() }
+        Aoi { batas: k.map(bulat), blok, origin, snap: true, topo, isi: m.is_some(), nama: String::new() }
     }
     fn json(&self) -> Value {
         let (n, k) = (js::nilai, &self.batas);
@@ -1142,8 +1141,9 @@ impl Aoi {
         };
         (o.batas.iter().chain(&o.blok).all(|v| v.is_finite())).then_some(o)
     }
-    fn rapi(&self) -> Result<Aoi, String> {
+    fn rapi(&self, dasar: Option<&Model>) -> Result<Aoi, String> {
         let mut o = self.clone();
+        let putar = self.isi && dasar.is_some_and(|m| m.rot.is_some());
         for i in 0..3 {
             let (s, g) = (o.blok[i], o.origin[i]);
             if s <= 0.0 || s.is_nan() {
@@ -1152,6 +1152,9 @@ impl Aoi {
             let [a, z] = [2 * i, 2 * i + 1];
             if o.batas[z] <= o.batas[a] {
                 return Err("Batas area tidak valid: maksimum harus lebih besar dari minimum.".into());
+            }
+            if putar {
+                continue; // blok baru mengikuti kisi model (`telusuri_putar`)
             }
             if o.snap {
                 o.batas[a] = g + ((o.batas[a] - g) / s + 1e-9).floor() * s;
@@ -1162,22 +1165,24 @@ impl Aoi {
     }
     /// Hitung bloknya; `buat` = simpan pusat bloknya juga.
     fn telusuri(&self, off: [f64; 2], dasar: Option<&Model>, topo: Option<&Topo>, mut buat: impl FnMut(P3)) -> Result<HitungAoi, String> {
-        const MAKS: usize = 4_000_000;
         let n = [0, 1, 2].map(|i| ((self.batas[2 * i + 1] - self.batas[2 * i]) / self.blok[i]).floor().max(0.0) as usize);
         let semua = n.iter().map(|n| *n as f64).product::<f64>();
         if semua == 0.0 {
             return Err("Batas area atau ukuran blok tidak valid.".into());
         }
-        if semua > 4.0 * MAKS as f64 {
+        let putar = dasar.filter(|_| self.isi).and_then(|m| Some((m, m.kisi()?)));
+        if putar.is_none() && semua > 4.0 * MAKS as f64 {
             return Err(format!("Grid {} sel terlalu besar. Perbesar ukuran blok atau perkecil area.", js::ribuan(semua as usize)));
         }
         if self.topo && topo.is_none() {
             return Err("Topografi belum ada: matikan potong topografi atau impor topografi dulu.".into());
         }
         let topo = topo.filter(|_| self.topo);
+        if let Some((m, g)) = putar {
+            return self.telusuri_putar(off, m, &g, topo, buat);
+        }
         let mut isi: HashSet<Kunci> = HashSet::new();
         if let Some(m) = dasar.filter(|_| self.isi) {
-            tolak_rotasi(m)?;
             let k = |i: usize, v: f64| ((v - self.batas[2 * i]) / self.blok[i]).floor() as i64;
             for q in (0..m.n).filter(|q| m.sx[*q] > 0.0) {
                 let (p, s) = ([m.x[q], m.y[q], m.z[q]], ukuran(m, q));
@@ -1217,12 +1222,55 @@ impl Aoi {
         }
         Ok(h)
     }
+    /// `aoiScanRot`: blok baru di kisi dan sumbu model berotasi; area dan topografi tetap di lapangan.
+    fn telusuri_putar(&self, off: [f64; 2], m: &Model, g: &Kisi, topo: Option<&Topo>, mut buat: impl FnMut(P3)) -> Result<HitungAoi, String> {
+        let (a, s) = (&self.batas, self.blok);
+        let b = g.kotak([[a[0], a[1]], [a[2], a[3]], [a[4], a[5]]]);
+        let r = [0, 1, 2].map(|k| ((b[k][0] / s[k] + 1e-9).floor() as i64, (b[k][1] / s[k] - 1e-9).ceil() as i64));
+        let mut h = HitungAoi { grid: r.map(|r| (r.1 - r.0).max(0) as usize), ..Default::default() };
+        let semua = h.grid.iter().map(|n| *n as f64).product::<f64>();
+        if semua > 4.0 * MAKS as f64 {
+            return Err(format!("Grid {} sel terlalu besar. Perbesar ukuran blok atau perkecil area.", js::ribuan(semua as usize)));
+        }
+        let mut isi: HashSet<Kunci> = HashSet::new();
+        for q in (0..m.n).filter(|q| m.sx[*q] > 0.0) {
+            let (p, u) = (g.dari([m.x[q], m.y[q], m.z[q]]), ukuran(m, q));
+            let c = [0, 1, 2].map(|i| ((p[i] - u[i] / 2.0 + 1e-4) / s[i]).floor() as i64..=((p[i] + u[i] / 2.0 - 1e-4) / s[i]).floor() as i64);
+            for i in c[0].clone() {
+                for j in c[1].clone() {
+                    isi.extend(c[2].clone().map(|k| [i, j, k]));
+                }
+            }
+        }
+        for i in r[0].0..r[0].1 {
+            for j in r[1].0..r[1].1 {
+                for k in r[2].0..r[2].1 {
+                    let p = g.ke([(i as f64 + 0.5) * s[0], (j as f64 + 0.5) * s[1], (k as f64 + 0.5) * s[2]]);
+                    if (0..3).any(|k| p[k] < a[2 * k] || p[k] > a[2 * k + 1]) {
+                        continue;
+                    }
+                    if topo.is_some_and(|t| t.di_segitiga(p[0] - off[0], p[1] - off[1]).is_none_or(|z| p[2] > z)) {
+                        h.topo += 1;
+                    } else if isi.contains(&[i, j, k]) {
+                        h.tercakup += 1;
+                    } else {
+                        h.n += 1;
+                        if h.n > MAKS {
+                            return Err("Lebih dari 4 juta blok baru. Perbesar ukuran blok atau perkecil area.".into());
+                        }
+                        buat(p);
+                    }
+                }
+            }
+        }
+        Ok(h)
+    }
     pub fn hitung(&self, b: &Bor, dasar: Option<&Model>, topo: Option<&Topo>) -> Result<HitungAoi, String> {
-        self.rapi()?.telusuri(b.offset, dasar, topo, |_| {})
+        self.rapi(dasar)?.telusuri(b.offset, dasar, topo, |_| {})
     }
     /// `aoiModel`
     pub fn bangun(&self, b: &Bor, dasar: Option<&Model>, topo: Option<&Topo>) -> Result<(Model, HitungAoi), String> {
-        let o = self.rapi()?;
+        let o = self.rapi(dasar)?;
         let mut p = vec![];
         let h = o.telusuri(b.offset, dasar, topo, |q| p.push(q))?;
         let lama = dasar.filter(|_| o.isi);
@@ -1329,7 +1377,6 @@ pub struct HasilUji {
 }
 /// `SK.uji`: validasi silang dan grade terhadap tonase. Block model tidak berubah. `None` = dibatalkan.
 pub fn uji_skenario(a: &Bahan, d: &Domain, s: &Skenario, cutoff: Option<&[f64]>, m: &Model, sg: f64, maju: &Maju) -> Result<Option<HasilUji>, String> {
-    tolak_rotasi(m)?;
     let p = Par::dari(&s.est).ok_or("Parameter skenario tidak lengkap.")?;
     let sasaran = komposit(a.b, a.gm, d, &p, false, &[])?;
     let c = if p.hard { sasaran.clone() } else { komposit(a.b, a.gm, d, &p, true, &[])? };
@@ -1366,7 +1413,7 @@ pub fn uji_skenario(a: &Bahan, d: &Domain, s: &Skenario, cutoff: Option<&[f64]>,
         o
     }, <[f64]>::to_vec);
     let blok = w.blok(m, a.b.offset);
-    let uk = Ukuran::baru(blok.iter().map(|&i| ukuran(m, i)), &x.p);
+    let uk = Ukuran::baru(blok.iter().map(|&i| ukuran(m, i)), &x.p, m.rot.as_ref());
     let Some(e) = paralel(blok.len(), maju, |k| { let i = blok[k]; let (d, cbb) = uk.di(ukuran(m, i)); x.duga(&x.p.m, lokal(m, i, a.b.offset), d, cbb, None).map(|h| h.2.est).filter(|e| e.is_finite()) }) else { return Ok(None) };
     let gt: Vec<Value> = cutoff.iter().map(|&co| {
         let (mut nb, mut vol, mut t, mut g) = (0, 0.0, 0.0, 0.0);

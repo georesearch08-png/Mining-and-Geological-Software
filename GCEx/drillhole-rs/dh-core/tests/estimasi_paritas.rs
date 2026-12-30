@@ -413,3 +413,88 @@ fn block_model_berisi_hasil_html_terbaca() {
     j["num"][k] = dh_core::model::ta("Float64Array", &v.iter().flat_map(|x| (*x as f64).to_le_bytes()).collect::<Vec<u8>>());
     assert_eq!(dh_core::model::Model::dari_json(&j).unwrap().num, m.num);
 }
+
+/// Menghitung ke dalam model .mdl berotasi lawan `uji_emas/rotasi/jawaban_estimasi.json` (`tools/uji/rotasi_estimasi.py`, tanpa kode GC-Ex).
+#[test]
+fn model_berotasi() {
+    let baca = |n: &str| std::fs::read(format!("{}/../../uji_emas/rotasi/{n}", env!("CARGO_MANIFEST_DIR"))).unwrap();
+    let j: J = serde_json::from_slice(&baca("jawaban_estimasi.json")).unwrap();
+    let larik = |v: &J| -> Vec<f64> { v.as_array().unwrap().iter().map(f).collect() };
+    let mut r = std::io::Cursor::new(baca("rotasi_estimasi.mdl"));
+    let k = dh_core::mdl::baca_kepala(&mut r, "rotasi_estimasi").unwrap();
+    let m = dh_core::mdl::baca_mdl(&mut r, &k, &Default::default(), &mut |_, _, _| true).unwrap();
+    // lubang tegak, satu sampel per interval; topografi bidang miring
+    let mut c = ["Hole_ID,Easting,Northing,RL,Total_depth", "Hole_ID,Depth,Dip,Azimuth", "Hole_ID,From,To,Sample_ID,Au", "Hole_ID,From,To,Vein"].map(|s| format!("{s}\n"));
+    for h in j["lubang"].as_array().unwrap() {
+        let id = h[0].as_str().unwrap();
+        c[0] += &format!("{id},{},{},{},60\n", h[1], h[2], h[3]);
+        c[1] += &format!("{id},0,-90,0\n");
+        c[3] += &format!("{id},10,50,QV1\n");
+        h[4].as_array().unwrap().iter().enumerate().for_each(|(i, s)| c[2] += &format!("{id},{},{},{id}_{i},{}\n", s[0], s[1], s[2]));
+    }
+    let mut q = Masukan::default();
+    c.iter().enumerate().for_each(|(k, c)| q.tabel[k] = Some(Tabel::baca(["collar", "survey", "assay", "geologi"][k], c.as_bytes()).unwrap()));
+    let (mut d, buang) = data("rotasi", &q).unwrap();
+    let b = Bor::dari_data(&d, buang).unwrap();
+    let (a, t) = (larik(&j["kerangka"]["area"]), larik(&j["kerangka"]["topo"]));
+    let mut xyz = "X,Y,Z\n".to_string();
+    for (x, y) in (0..=24).flat_map(|x| (0..=24).map(move |y| (x, y))) {
+        let (x, y) = (a[0] - 60.0 + 20.0 * x as f64, a[2] - 60.0 + 20.0 * y as f64);
+        xyz += &format!("{x},{y},{}\n", t[0] + t[1] * (x - (a[0] + a[1]) / 2.0) + t[2] * (y - (a[2] + a[3]) / 2.0));
+    }
+    spasial::pasang(&mut d, Peran::Topo, spasial::baca(&[("topo.csv".into(), xyz.into_bytes())]).unwrap(), 0);
+    let topo = Topo::dari(&d, b.offset).unwrap();
+    let mut g = Gm::baca(&J::Null);
+    let k = Kolom::semua(&d);
+    let k = &k[Kolom::bawaan(&k)];
+    g.dari_kolom(&d, &b, k, &domain::kode(&d, &b, k), 0.0);
+    let id = g.dom[0].id.clone();
+    let mut mesh = dh_core::mesh::Mesh { nama: "rotasi".into(), ..Default::default() };
+    mesh.v = j["solid"]["titik"].as_array().unwrap().iter().map(|p| larik(p).try_into().unwrap()).collect();
+    mesh.t = j["solid"]["segitiga"].as_array().unwrap().iter().map(|t| [0, 1, 2].map(|i| t[i].as_u64().unwrap() as u32)).collect();
+    let solid = HashMap::from([(id.clone(), Arc::new(Solid { m: mesh, bagian: [0; 2], r: Default::default(), muka: None }))]);
+    let est = json!({"el": "Au", "L": 0, "tc": 0, "nd": j["nd"], "m": j["model"], "P": j["pass"]});
+    g.cari_mut(&id).unwrap().atur_lain("est", est.clone());
+    let bahan = Bahan { b: &b, gm: &g, solid: &solid };
+    let kunci = |p: [f64; 3]| p.map(|v| (v * 100.0).round() as i64);
+    let pusat = |v: &J| kunci([0, 1, 2].map(|i| f(&v[i])));
+
+    // estimasi dan blok tambahan
+    let run = |t: Option<&Toko>| { let (t, e) = estimasi::jalankan(&bahan, &m, t, std::slice::from_ref(&id), &Opsi::default(), &Maju::default()).unwrap().unwrap(); assert!(e.is_empty(), "{e:?}"); t };
+    let t = run(None);
+    let harap: HashMap<_, _> = j["blok"].as_array().unwrap().iter().map(|q| (pusat(q), q)).collect();
+    assert_eq!(t.b.len(), harap.len());
+    for q in &t.b {
+        let h = harap.get(&kunci(q.p)).unwrap_or_else(|| panic!("blok {:?} tidak ada di kunci jawaban", q.p));
+        assert_eq!(json!([q.s, q.jenis, q.pass, q.ns]), json!([[h[3], h[4], h[5]], h[6], h[9], h[10]]), "{:?}", q.p);
+        dekat(q.est, f(&h[7]), 1e-8, "kadar");
+        dekat(q.kv, f(&h[8]), 1e-8, "variansi kriging");
+    }
+    let tambah = t.b.iter().filter(|q| q.jenis == 2).count();
+    let p = estimasi::pasang(&m, &t, &g);
+    assert!(tambah > 0 && p.m.n == m.n + tambah && p.m.rot == m.rot && p.letak.iter().all(Option::is_some));
+    assert_eq!(p.m.num["au_est"].iter().filter(|v| **v > -99.0).count(), harap.len());
+    assert_eq!(run(Some(&t)).b.len(), t.b.len(), "run ulang tidak menambah blok lagi");
+
+    // uji skenario
+    let s = { let mut d = g.cari(&id).unwrap().clone(); d.atur_lain("sk", json!([{"n": "uji", "est": est}])); d };
+    let h = estimasi::uji_skenario(&bahan, &s, &estimasi::skenario(&s)[0], Some(&larik(&j["cutoff"])), &m, 2.5, &Maju::default()).unwrap().unwrap();
+    let mut s = s;
+    estimasi::terima_uji(&mut s, h);
+    let gt = &estimasi::skenario(&s)[0].gt;
+    assert_eq!(gt.len(), 4);
+    for (g, h) in gt.iter().zip(j["skenario"].as_array().unwrap()) {
+        [(g[0], 0), (g[1], 1), (g[2], 2), (g[4], 3)].iter().for_each(|(v, k)| dekat(*v, f(&h[*k]), 1e-8, "skenario"));
+    }
+
+    // kerangka blok di kisi model
+    assert_eq!(Aoi::bawaan(&b, Some(&m), true).blok, [100.0, 100.0, 8.0]);
+    for (n, pakai) in [("tanpa", false), ("dengan", true)] {
+        let o = Aoi { batas: a.clone().try_into().unwrap(), topo: pakai, ..Aoi::bawaan(&b, Some(&m), pakai) };
+        let (q, h) = o.bangun(&b, Some(&m), Some(&topo)).unwrap();
+        let urut = |mut v: Vec<[i64; 3]>| { v.sort(); v };
+        assert_eq!(o.hitung(&b, Some(&m), Some(&topo)).unwrap(), h);
+        assert_eq!((q.n - m.n, &q.rot), (h.n, &m.rot));
+        assert_eq!(urut((m.n..q.n).map(|i| kunci([q.x[i], q.y[i], q.z[i]])).collect()), urut(j["kerangka"][n].as_array().unwrap().iter().map(pusat).collect()), "{n} topografi");
+    }
+}

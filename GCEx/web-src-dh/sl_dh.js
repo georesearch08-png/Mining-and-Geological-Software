@@ -102,7 +102,7 @@ function slComps(R,k,els){var l=SL.L[k],e=l.est,unf=slIsBase(k)?'top':e.unf,cl=M
       if(e.mode==='2d'){C.push({id:h.id,x:r.x,y:r.y,z:0,T:r.T,v:vals,fc:r.c,f:sg[0],t:sg[1],len:sg[1]-sg[0]});return;}
       var th=r.zt-r.zb;z=unf==='top'?r.zt-q2[2]:(th>0.01?(r.zt-q2[2])/th*Tref:Tref/2);C.push({id:h.id,x:q2[0],y:q2[1],z:z,v:vals,fc:r.c,f:sg[0],t:sg[1],len:sg[1]-sg[0]});});});
   C.Tref=Tref;return C;}
-function slRun(){if(SL.job){SL.job.cancel=true;return;}var m=window.BX&&BX.m;if(!m){alert('Import block model GC dulu (menu Block Model).');return;}if(bxTolakRot())return;try{meEnsure();}catch(e){}
+function slRun(){if(SL.job){SL.job.cancel=true;return;}var m=window.BX&&BX.m;if(!m){alert('Import block model GC dulu (menu Block Model).');return;}try{meEnsure();}catch(e){}
   var R=slEnsure();if(!R){alert('Permukaan lapisan belum bisa dibangun: '+(SL.err||''));return;}var els=slEls();if(!els.length){alert('Database assay belum punya unsur.');return;}
   var P=[],X={};SL.L.forEach(function(l,k){if(!l.est||!l.est.on)return;var C=slComps(R,k,els);if(C.length<1){X[k]={err:'tanpa komposit'};return;}var two=l.est.mode==='2d',mo=slMo(l.est,two);
     X[k]={C:C,z0:new Float64Array(C.length),unf:slIsBase(k)?'top':l.est.unf,mo:mo,two:two,I:okIndex(C,Math.max(5,mo.R[0]/2)),Tref:C.Tref,e:l.est,cnt:[0,0,0],nE:0,nF:0,dc:{}};});
@@ -115,7 +115,7 @@ function slStep(){var J=SL.job;if(!J)return;var t=performance.now(),m=J.m,saveAc
       if(X.two)z=0;else{var th=la.top-la.bot;z=X.unf==='top'?la.top-q[2]:(th>0.01?(la.top-q[2])/th*X.Tref:X.Tref/2);}
       if(window.FLT)FLT._code=slCode([q[0],q[1],q[2]]);
       var sz=X.two?1:(X.unf==='top'?m.sz[i]:m.sz[i]*X.Tref/Math.max(0.01,la.top-la.bot)),dk=m.sx[i]+'_'+m.sy[i]+'_'+sz.toFixed(2),dc=X.dc[dk];
-      if(!dc){var nd=e.nd&&e.nd.length===3?e.nd:[2,2,2],D=okDisc([m.sx[i],m.sy[i],X.two?0:sz],[nd[0],nd[1],X.two?1:nd[2]]);dc=X.dc[dk]={D:D,cbb:okCbb(X.mo,D)};}
+      if(!dc){var nd=e.nd&&e.nd.length===3?e.nd:[2,2,2],D=m.rot?/* berotasi: titik mengikuti sumbu blok; z ruang unfold = kedalaman, jadi tandanya dibalik */bxDisc([m.sx[i],m.sy[i],m.sz[i]],nd).map(function(p){return[p[0],p[1],X.two?0:-p[2]*sz/m.sz[i]];}):okDisc([m.sx[i],m.sy[i],X.two?0:sz],[nd[0],nd[1],X.two?1:nd[2]]);dc=X.dc[dk]={D:D,cbb:okCbb(X.mo,D)};}
       var PS=e.P&&e.P.length?e.P.map(function(q){return{mult:+q.mult,min:+q.min,max:+q.max,mph:+q.mph||0};}):[{mult:1,min:Math.max(1,+e.nmin||3),max:Math.max(2,+e.nmax||16)},{mult:2,min:Math.max(1,(+e.nmin||3)-1),max:Math.max(2,+e.nmax||16)},{mult:3,min:1,max:Math.max(2,+e.nmax||16)}],res=null;
       for(var p=0;p<PS.length;p++){var sel=okSearch(X.mo,X.I,X.C,x,y,z,PS[p].mult,PS[p].max,X.two?0:(PS[p].mph!=null?PS[p].mph:Math.max(0,+e.mph||0)));if(sel.length<PS[p].min)continue;var w=null;
         if(e.met==='ok'&&sel.length>1){var r=okKrige(X.mo,X.C,X.z0,sel,x,y,z,dc.D,dc.cbb);if(r)w=Array.prototype.slice.call(r.w,0,sel.length);}

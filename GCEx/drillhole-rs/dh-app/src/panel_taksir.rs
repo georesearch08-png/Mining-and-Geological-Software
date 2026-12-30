@@ -820,6 +820,8 @@ impl Kerja {
             ui.checkbox(&mut o.isi, tr("Pertahankan blok yang ada, isi kekosongannya"));
             if !o.isi {
                 ui.colored_label(tema::kuning(), tr("Block model yang ada diganti seluruhnya."));
+            } else if self.taksir.dasar.as_ref().is_some_and(|m| m.rot.is_some()) {
+                ui.label(tema::redup("Model aktif berotasi: blok baru mengikuti sumbu dan kisi model itu. Samakan ukuran blok dengan ukuran blok induknya."));
             }
         }
         baris(ui, "Nama", |ui| drop(ui.add(egui::TextEdit::singleline(&mut o.nama).desired_width(150.0).hint_text(tr("otomatis")))));

@@ -114,6 +114,31 @@ pub fn norm_bearing(b: f64) -> f64 {
     ((b % 360.0) + 360.0) % 360.0
 }
 
+/// `BMR.kisi`: kisi model berotasi. Lokal = jarak dari pangkal kisi di sumbu model.
+pub struct Kisi {
+    o: [f64; 3],
+    r: Rotasi,
+}
+impl Kisi {
+    pub fn ke(&self, p: [f64; 3]) -> [f64; 3] {
+        let d = self.r.ke_lapangan(p);
+        [0, 1, 2].map(|k| self.o[k] + d[k])
+    }
+    pub fn dari(&self, p: [f64; 3]) -> [f64; 3] {
+        let d = [0, 1, 2].map(|k| p[k] - self.o[k]);
+        self.r.sumbu().map(|e| d[0] * e[0] + d[1] * e[1] + d[2] * e[2])
+    }
+    /// Kotak lapangan → kotak pembatasnya di sumbu model
+    pub fn kotak(&self, b: [[f64; 2]; 3]) -> [[f64; 2]; 3] {
+        let mut k = [[f64::MAX, f64::MIN]; 3];
+        for q in 0..8 {
+            let p = self.dari([b[0][q & 1], b[1][q >> 1 & 1], b[2][q >> 2]]);
+            k.iter_mut().zip(p).for_each(|(k, v)| *k = [k[0].min(v), k[1].max(v)]);
+        }
+        k
+    }
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct Model {
     pub nama: String,
@@ -208,6 +233,18 @@ impl Model {
     /// Arah sumbu X, Y, Z blok di lapangan
     pub fn sumbu(&self) -> [[f64; 3]; 3] {
         self.rot.as_ref().map_or([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]], Rotasi::sumbu)
+    }
+    /// Kisi model berotasi; `None` = model tidak diputar. Pangkalnya origin `.mdl`, atau sudut blok pertama.
+    pub fn kisi(&self) -> Option<Kisi> {
+        let r = self.rot.clone()?;
+        let o = match self.mdl["origin"].as_array() {
+            Some(o) if o.len() >= 3 => [0, 1, 2].map(|k| o[k].as_f64().unwrap_or(f64::NAN)),
+            _ => {
+                let g = r.ke_lapangan([self.sx[0], self.sy[0], self.sz[0]].map(|s| s as f64 / 2.0));
+                [self.x[0] - g[0], self.y[0] - g[1], self.z[0] - g[2]]
+            }
+        };
+        Some(Kisi { o, r })
     }
     /// Titik lapangan di kerangka model terhadap (ext[0], ext[2], 0); di sana semua blok sejajar sumbu
     pub fn ke_model3(&self, p: [f64; 3]) -> [f64; 3] {

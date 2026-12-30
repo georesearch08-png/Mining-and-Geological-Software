@@ -59,18 +59,20 @@
   }
 
   /* 0 = seluruhnya di luar, 1 = seluruhnya di dalam, 2 = menyeberang batas */
-  function straddle(W, cx, cy, cz, sx, sy, sz) {
-    var hx = sx / 2, hy = sy / 2, hz = sz / 2, nIn = 0, nAll = 0, i, j, k;
+  function straddle(W, cx, cy, cz, sx, sy, sz, R) {   /* R = rotasi model (kosong = tegak): titik uji mengikuti sumbu blok */
+    var hx = sx / 2, hy = sy / 2, hz = sz / 2, bx = hx, by = hy, bz = hz, nIn = 0, nAll = 0, i, j, k;
+    if (R) { bx = by = bz = 0; [[hx, 0, 0], [0, hy, 0], [0, 0, hz]].forEach(function (p) { var g = BMR.putar(R, p); bx += Math.abs(g[0]); by += Math.abs(g[1]); bz += Math.abs(g[2]); }); }
     /* lewati solid yang kotak pembatasnya tidak bersinggungan dengan blok ini */
     var act = [];
     for (i = 0; i < W.length; i++) {
       var b = W[i].bb;
-      if (cx + hx < b[0] || cx - hx > b[1] || cy + hy < b[2] || cy - hy > b[3] || cz + hz < b[4] || cz - hz > b[5]) continue;
+      if (cx + bx < b[0] || cx - bx > b[1] || cy + by < b[2] || cy - by > b[3] || cz + bz < b[4] || cz - bz > b[5]) continue;
       act.push(W[i]);
     }
     if (!act.length) return 0;
     for (i = 0; i < 3; i++) for (j = 0; j < 3; j++) for (k = 0; k < 3; k++) {
       var x = cx + (i - 1) * hx * 0.98, y = cy + (j - 1) * hy * 0.98, z = cz + (k - 1) * hz * 0.98, inside = false;
+      if (R) { var g = BMR.putar(R, [x - cx, y - cy, z - cz]); x = cx + g[0]; y = cy + g[1]; z = cz + g[2]; }
       for (var q = 0; q < act.length && !inside; q++) if (act[q].w.f(x, y, z)) inside = true;
       nAll++; if (inside) nIn++;
     }
@@ -97,7 +99,7 @@
       if (!(m.sx[i] > 0)) { push(m.x[i], m.y[i], m.z[i], m.sx[i], m.sy[i], m.sz[i], i); nKeep++; continue; }
       var st = [[m.x[i], m.y[i], m.z[i], m.sx[i], m.sy[i], m.sz[i]]], anyStr = false;
       while (st.length) {
-        var b = st.pop(), s = straddle(W, b[0] - offX, b[1] - offY, b[2], b[3], b[4], b[5]);
+        var b = st.pop(), s = straddle(W, b[0] - offX, b[1] - offY, b[2], b[3], b[4], b[5], m.rot);
         if (s !== 2) { push(b[0], b[1], b[2], b[3], b[4], b[5], i); continue; }
         anyStr = true;
         /* anak hanya dibuat bila ukurannya masih >= batas minimum pada KETIGA sumbu */
@@ -106,7 +108,7 @@
         }
         var hx = b[3] / 2, hy = b[4] / 2, hz = b[5] / 2;
         for (var a = -1; a <= 1; a += 2) for (var q = -1; q <= 1; q += 2) for (var r = -1; r <= 1; r += 2)
-          st.push([b[0] + a * hx / 2, b[1] + q * hy / 2, b[2] + r * hz / 2, hx, hy, hz]);
+          { var g = [a * hx / 2, q * hy / 2, r * hz / 2]; if (m.rot) g = BMR.putar(m.rot, g); st.push([b[0] + g[0], b[1] + g[1], b[2] + g[2], hx, hy, hz]); }
         nSplit++;
       }
       if (anyStr) nStr++;
@@ -144,6 +146,7 @@
       if (o.z[i] < z0) z0 = o.z[i]; if (o.z[i] > z1) z1 = o.z[i];
       var kk = o.sx[i] + 'x' + o.sy[i] + 'x' + o.sz[i]; sz[kk] = (sz[kk] || 0) + 1;
     }
+    if (m.rot) o.rot = m.rot;
     o.s0 = s0; o.ext = [x0, x1, y0, y1, z0, z1];
     var ks = Object.keys(sz).sort(function (a, b) { return sz[b] - sz[a]; });
     o.sizes = ks.slice(0, 3).join(', ') + ' m' + (ks.length > 1 ? ' (sub-blok)' : '');
@@ -237,7 +240,6 @@
   SB.go = function () {
     if (SB.busy) return;
     var btn = document.getElementById('sbGo'), msg = document.getElementById('sbMsg');
-    if (bxTolakRot()) return;
     SB.busy = true; if (btn) btn.disabled = true; if (msg) msg.innerHTML = 'Memecah blok&hellip;';
     setTimeout(function () {
       try {
@@ -282,20 +284,20 @@
   SB.frac = function (nF, quiet) {   /* nF = titik cuplikan per sumbu; bawaan 10 (1.000 titik per blok perbatasan) */
     var m = BX.m;
     if (!m) { if (!quiet) alert('Belum ada block model aktif.'); return null; }
-    if (bxTolakRot(quiet)) return null;
     var W;
     try { W = solids(); } catch (e) { if (!quiet) alert(e.message || e); return null; }
     if (!W.length) { if (!quiet) alert('Belum ada solid domain terbangun (Geological Modelling ).'); return null; }
     var N = Math.max(4, Math.min(16, Math.round(+nF || 10)));
     var F = new Float32Array(m.n), nPart = 0, nFull = 0, nNol = 0, i;
     for (i = 0; i < m.n; i++) {
-      var cx = m.x[i] - offX, cy = m.y[i] - offY, cz = m.z[i], s = straddle(W, cx, cy, cz, m.sx[i], m.sy[i], m.sz[i]);
+      var cx = m.x[i] - offX, cy = m.y[i] - offY, cz = m.z[i], s = straddle(W, cx, cy, cz, m.sx[i], m.sy[i], m.sz[i], m.rot);
       if (s === 0) { F[i] = 0; nNol++; continue; }
       if (s === 1) { F[i] = 1; nFull++; continue; }
       var hx = m.sx[i] / 2, hy = m.sy[i] / 2, hz = m.sz[i] / 2, nIn = 0, a, b, c;
       for (a = 0; a < N; a++) for (b = 0; b < N; b++) for (c = 0; c < N; c++) {
         /* titik tengah sel cuplikan: integrasi titik-tengah, bukan titik sudut */
         var x = cx - hx + (2 * a + 1) * hx / N, y = cy - hy + (2 * b + 1) * hy / N, z = cz - hz + (2 * c + 1) * hz / N, ins = false;
+        if (m.rot) { var g = BMR.putar(m.rot, [x - cx, y - cy, z - cz]); x = cx + g[0]; y = cy + g[1]; z = cz + g[2]; }
         for (var q = 0; q < W.length && !ins; q++) if (W[q].w.f(x, y, z)) ins = true;
         if (ins) nIn++;
       }

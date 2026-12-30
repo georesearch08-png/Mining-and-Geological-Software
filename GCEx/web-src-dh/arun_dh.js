@@ -365,7 +365,6 @@
   window.arEst = function () {
     if (AR.busy) { alert('Autorun lain sedang berjalan.'); return; }
     if (!(window.BX && BX.m)) { alert('Belum ada block model GC. Import lewat menu Block Model, atau buat kerangka blok (AOI) dulu.'); return; }
-    if (bxTolakRot()) return;
     var S = arEstSiap().filter(function (x) { return AR.sel('est', x.d.id); });
     if (!S.length) { alert('Centang dulu domain yang ikut autorun (node Autorun Estimation).'); return; }
     var siap = S.filter(function (x) { return x.siap; });
@@ -439,7 +438,6 @@
     if (AR.busy) { alert('Autorun lain sedang berjalan.'); return; }
     if (!window.SL) { alert('Menu Stratified-Laterite belum siap.'); return; }
     if (!(window.BX && BX.m)) { alert('Belum ada block model GC. Import lewat menu Block Model, atau buat kerangka blok (AOI) dulu.'); return; }
-    if (bxTolakRot()) return;
     var L = SL.L || [];
     if (!L.length) { alert('Belum ada lapisan. Jalankan Autorun Lapisan dulu.'); return; }
 

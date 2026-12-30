@@ -48,6 +48,20 @@
       return m;
     },
 
+    /* geseran [u, v, w] di sumbu blok -> geseran di lapangan */
+    putar: function (R, p) { var S = sum3(R); return [0, 1, 2].map(function (j) { return p[0] * (S[0][j] || 0) + p[1] * (S[1][j] || 0) + p[2] * (S[2][j] || 0); }); },
+    /* kisi model berotasi: ke(a, b, c) lokal -> lapangan, dari(x, y, z) lapangan -> lokal. Pangkal = origin .mdl, atau sudut blok pertama */
+    kisi: function (m) {
+      var R = m.rot, S = sum3(R), g = m.mdl ? null : BMR.putar(R, [m.sx[0] / 2, m.sy[0] / 2, m.sz[0] / 2]), O = m.mdl ? m.mdl.origin : [m.x[0] - g[0], m.y[0] - g[1], m.z[0] - g[2]];
+      return {
+        ke: function (a, b, c) { var p = BMR.putar(R, [a, b, c]); return [O[0] + p[0], O[1] + p[1], O[2] + p[2]]; },
+        dari: function (x, y, z) { var d = [x - O[0], y - O[1], z - O[2]]; return S.map(function (e) { return d[0] * e[0] + d[1] * e[1] + d[2] * k3(e); }); },
+        /* kotak lapangan [x0, x1, y0, y1, z0, z1] -> kotak pembatasnya di sumbu model */
+        kotak: function (b) { var K = [1e18, -1e18, 1e18, -1e18, 1e18, -1e18]; for (var q = 0; q < 8; q++) this.dari(b[q & 1], b[2 + (q >> 1 & 1)], b[4 + (q >> 2)]).forEach(function (v, k) { K[2 * k] = Math.min(K[2 * k], v); K[2 * k + 1] = Math.max(K[2 * k + 1], v); }); return K; }
+      };
+    },
+    /* isi model diubah di tempat (hasil estimasi, blok tambahan): cache kerangka lokal tidak berlaku lagi */
+    lupa: function (m) { lokCache.delete(m); },
     /* setengah panjang bayangan blok i pada arah n */
     jari: function (m, i, n) { var S = sum3(m.rot), a = function (e) { return Math.abs(n[0] * e[0] + n[1] * e[1] + n[2] * k3(e)); }; return (m.sx[i] * a(S[0]) + m.sy[i] * a(S[1]) + m.sz[i] * a(S[2])) / 2; },
     /* pusat tiap sub-blok (koordinat lapangan); blok dibagi N = [nx, ny, nz] di sumbunya sendiri */
