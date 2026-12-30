@@ -831,3 +831,72 @@ fn tema_tersimpan_per_komputer() {
     assert_eq!(tema::kini(), (5, false));
     std::fs::remove_dir_all(f.parent().unwrap()).unwrap();
 }
+
+#[test]
+fn demo_kedua_jalan_masuk_sampai_akhir() {
+    for (j, judul) in [(Jalur::Nol, "Demo Mulai dari nol"), (Jalur::Lanjut, "Demo Lanjutkan")] {
+        let mut m = Meja::baru();
+        m.klik("Demo ▾");
+        assert!(m.ada(judul));
+        m.klik_di(Pos2::new(700.0, 700.0));
+        let ctx = m.ctx.clone();
+        m.a.minta(crate::simpanan::Lalu::Demo(j, 0), &ctx);
+        m.a.laju_demo = 2;
+        let (t, mut lihat, mut hasil) = (Instant::now(), vec![], vec![]);
+        while let Some((ke, n, judul, h)) = m.a.demo_langkah() {
+            assert!(t.elapsed() < Duration::from_secs(150), "demo {j:?} berhenti di \"{judul}\"");
+            m.lukis(vec![]);
+            if !h.is_empty() && !hasil.contains(&(judul, h.clone())) {
+                hasil.push((judul, h));
+            }
+            match m.a.demo_terlihat() {
+                Some(v) if lihat.len() <= ke => lihat.push((judul, v)),
+                Some(true) => lihat[ke].1 = true,
+                None if lihat.len() <= ke => lihat.push((judul, true)),
+                _ => {}
+            }
+            assert!(ke < n);
+            m.a.demo_maju(0.25, &ctx);
+            if m.a.kerja.as_ref().is_some_and(|k| k.model_sibuk()) || m.a.sibuk() {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+        }
+        println!("{j:?} {:.0?} {lihat:?}\n{hasil:?}", t.elapsed());
+        assert!(m.a.meja.galat.is_none(), "{:?}", m.a.meja.galat);
+        assert!(lihat.iter().all(|x| x.1), "tombol yang ditunjuk tidak tampil: {lihat:?}");
+        assert_eq!(lihat.last().unwrap().0, "Selesai");
+        assert_eq!(hasil.len(), 3, "{hasil:?}");
+        assert!(hasil.iter().all(|h| !h.1.starts_with('0')), "{hasil:?}");
+        // sesudah demo, proyek latihannya tetap terbuka dan tidak dianggap perlu disimpan
+        let k = m.a.kerja.as_ref().unwrap();
+        assert_eq!(k.tersimpan, k.ubah);
+    }
+}
+
+#[test]
+fn demo_menjaga_kerja_dan_bisa_dilewati() {
+    let mut m = Meja::latihan();
+    let ctx = m.ctx.clone();
+    m.k().ubah += 1;
+    m.a.minta(crate::simpanan::Lalu::Demo(Jalur::Lanjut, 0), &ctx);
+    assert!(m.a.demo_langkah().is_none() && m.a.meja.tanya.is_some(), "kerja yang belum disimpan harus ditanyakan dulu");
+    m.a.meja.tanya = None;
+    m.a.demo_mulai(Jalur::Lanjut, 8);
+    let tombol = |k| Event::Key { key: k, physical_key: None, pressed: true, repeat: false, modifiers: Default::default() };
+    for _ in 0..3000 {
+        m.lukis(vec![]);
+        if m.a.demo_langkah().unwrap().0 == 8 {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    // mengejar tetap menjalankan langkah sebelumnya: topografinya sudah masuk
+    assert_eq!(m.a.demo_langkah().unwrap().2, "Wireframe menjadi domain");
+    assert_eq!(m.k().muka.len(), 1);
+    m.lukis(vec![tombol(egui::Key::Space)]);
+    assert!(m.ada("Lanjut"));
+    m.klik("−");
+    assert!(m.ada("+") && !m.ada("Hasil: "));
+    m.lukis(vec![tombol(egui::Key::Escape)]);
+    assert!(m.a.demo_langkah().is_none());
+}

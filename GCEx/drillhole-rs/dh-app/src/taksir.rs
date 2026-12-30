@@ -164,7 +164,6 @@ impl Taksir {
     pub fn sibuk_analisis(&self) -> bool {
         self.oto[0].jalan()
     }
-    #[cfg(any(test, feature = "potret"))]
     pub fn sibuk(&self) -> bool {
         self.berat.is_some() || self.oto.iter().any(Otomatis::jalan)
     }

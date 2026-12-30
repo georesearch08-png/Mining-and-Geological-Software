@@ -3,6 +3,7 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 mod awal;
 mod blok;
+mod demo;
 mod gerbang;
 mod grafik;
 mod kamera;
@@ -143,6 +144,8 @@ pub struct App {
     pub lisensi: Option<gerbang::Lisensi>,
     pub info_lisensi: bool,
     pub ganti_kunci: bool,
+    pub demo: Option<demo::Demo>,
+    pub laju_demo: usize,
     pub pref: Option<std::path::PathBuf>,
     /// tema yang diminta alat potret
     #[cfg(feature = "potret")]
@@ -151,7 +154,7 @@ pub struct App {
 
 impl Default for App {
     fn default() -> Self {
-        App { awal: Default::default(), kerja: None, meja: Default::default(), kotak: Kotak { legenda: true, kompas: true, skala: true, bilah: true }, log_tampil: true, log_buka: false, panel_data: false, log: vec![], tentang: false, layar: egui::Rect::NOTHING, tinggi_bilah: 42.0, geser: [egui::Vec2::ZERO; 2], gpu: None, potretan: None, gerbang: Default::default(), lisensi: None, info_lisensi: false, ganti_kunci: false, pref: None, #[cfg(feature = "potret")] uji_tema: None }
+        App { awal: Default::default(), kerja: None, meja: Default::default(), kotak: Kotak { legenda: true, kompas: true, skala: true, bilah: true }, log_tampil: true, log_buka: false, panel_data: false, log: vec![], tentang: false, layar: egui::Rect::NOTHING, tinggi_bilah: 42.0, geser: [egui::Vec2::ZERO; 2], gpu: None, potretan: None, gerbang: Default::default(), lisensi: None, info_lisensi: false, ganti_kunci: false, demo: None, laju_demo: 1, pref: None, #[cfg(feature = "potret")] uji_tema: None }
     }
 }
 
@@ -232,6 +235,7 @@ impl App {
         if self.gerbang != gerbang::Gerbang::Buka {
             return self.ui_gerbang(ui);
         }
+        self.demo_detak(&ui.ctx().clone());
         self.awal_detak(ui.ctx());
         self.detak(ui.ctx());
         self.detak_tampilan(ui.ctx());
@@ -274,6 +278,7 @@ impl App {
         });
         self.tentang = buka;
         self.ui_info_lisensi(&ui.ctx().clone());
+        self.ui_demo(&ui.ctx().clone());
     }
 
     fn bilah_atas(&mut self, ui: &mut egui::Ui) {
@@ -298,6 +303,7 @@ impl App {
             (w.weak_bg_fill, w.bg_stroke) = (Color32::TRANSPARENT, Stroke::NONE);
             ui.menu_button("Berkas ▾", |ui| self.menu_berkas(ui));
             ui.menu_button("Tampilan ▾", |ui| self.menu_tampilan(ui));
+            ui.menu_button("Demo ▾", |ui| self.menu_demo(ui));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.label(tema::redup("Grade Control Excellence"));
                 if let Some(k) = self.ket_sibuk() {

@@ -35,6 +35,8 @@ pub enum Asal {
 pub enum Lalu {
     Baru,
     Latihan,
+    /// jalan masuk dan langkah pertama yang ditampilkan
+    Demo(Jalur, usize),
     Buka(PathBuf),
     Keluar,
 }
@@ -136,7 +138,6 @@ impl Kerja {
 }
 
 impl App {
-    #[cfg(test)]
     pub fn sibuk(&self) -> bool {
         self.meja.tugas.is_some()
     }
@@ -175,6 +176,7 @@ impl App {
                 self.awal = Default::default();
             }
             Lalu::Latihan => self.awal.latihan(self.kerja.as_ref().map_or(Jalur::Nol, |k| k.jalur), ctx),
+            Lalu::Demo(j, ke) => self.demo_mulai(j, ke),
             Lalu::Buka(p) => self.latar("Membuka proyek…", ctx, move || {
                 let h = simpan::buka(&p).and_then(Hasil::dari_proyek);
                 Selesai::Buka(p, Box::new(h))

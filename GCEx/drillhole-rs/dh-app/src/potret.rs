@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, channel};
 
 type Adegan = (&'static str, fn(&mut App));
-const ADEGAN: [Adegan; 50] = [
+const ADEGAN: [Adegan; 53] = [
     ("1-mulai", |_| {}),
     ("2-3d", |a| a.buka(crate::awal::baca_latihan(Jalur::Nol).unwrap())),
     ("3-penampang", |a| {
@@ -221,6 +221,12 @@ const ADEGAN: [Adegan; 50] = [
         a.uji_tema = Some((2, true));
         a.ke_tab(Tab::Lapor);
     }),
+    ("51-demo-pembuka", |a| {
+        a.uji_tema = Some((0, true));
+        a.demo_mulai(Jalur::Nol, 0);
+    }),
+    ("52-demo-kriging", |a| a.demo_mulai(Jalur::Nol, 11)),
+    ("53-demo-reporting", |a| a.demo_mulai(Jalur::Lanjut, 10)),
 ];
 /// Berkas PDF dan PNG yang akan diterima pengguna, untuk dilihat di samping potretnya.
 fn simpan_lembar(a: &mut App, n: &str) {
@@ -257,7 +263,7 @@ impl Potret {
             }
             return;
         }
-        if self.bingkai > 0 && (a.ket_sibuk().is_some() || a.kerja.as_ref().is_some_and(crate::Kerja::model_sibuk)) {
+        if self.bingkai > 0 && (a.ket_sibuk().is_some() || a.kerja.as_ref().is_some_and(crate::Kerja::model_sibuk) || a.demo_jalan()) {
             return;
         }
         self.bingkai += 1;

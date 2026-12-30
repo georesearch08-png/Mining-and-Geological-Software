@@ -427,7 +427,6 @@ impl Kerja {
         }
         catat
     }
-    #[cfg(any(test, feature = "potret"))]
     pub fn model_sibuk(&self) -> bool {
         self.model.sibuk.contains(&true) || self.model.jadwal.iter().any(Option::is_some) || self.taksir.sibuk() || self.lapor.sibuk()
     }
