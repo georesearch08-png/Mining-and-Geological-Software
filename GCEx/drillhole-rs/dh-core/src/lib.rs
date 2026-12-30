@@ -11,6 +11,7 @@ pub mod estimasi;
 pub mod geostat;
 pub mod json;
 pub mod krige;
+pub mod lembar;
 pub mod mdl;
 pub mod mesh;
 pub mod model;

@@ -6,6 +6,7 @@ mod blok;
 mod grafik;
 mod kamera;
 mod lapor;
+mod lembar;
 mod longsec;
 mod pandang;
 mod panel;
@@ -55,8 +56,9 @@ pub enum Tab {
     Geostat,
     Studio,
     Lapor,
+    Lembar,
 }
-const TAB: [(Tab, &str, &str); 9] = [
+const TAB: [(Tab, &str, &str); 10] = [
     (Tab::Split, "Split", "Tampilan 3D dan penampang berdampingan"),
     (Tab::Denah, "Level plan", "Sayatan mendatar pada satu elevasi"),
     (Tab::Penampang, "Penampang", "Sayatan tegak atau miring sebagai gambar 2D"),
@@ -66,6 +68,7 @@ const TAB: [(Tab, &str, &str); 9] = [
     (Tab::Geostat, "Geostatistik", "Grafik variogram dan sebaran kadar di sayatan sekarang"),
     (Tab::Studio, "Studio Estimasi", "Semua tahap estimasi berurutan, dengan status tiap domain"),
     (Tab::Lapor, "Reporting", "Tonase dan kadar block model di dalam batas yang dipilih"),
+    (Tab::Lembar, "Layout", "Lembar peta siap cetak dari gambar yang terakhir dilihat"),
 ];
 /// Kotak di atas area gambar yang bisa dikecilkan.
 #[derive(Clone, Copy)]
@@ -89,6 +92,7 @@ pub struct Kerja {
     pub model: pemodelan::Pemodelan,
     pub taksir: taksir::Taksir,
     pub lapor: lapor::Lapor,
+    pub lembar: lembar::Lembar,
     pub bm: Option<blok::Blok>,
     /// block model diganti sejak proyek dibuka: berkas sumber lama di `.prj` tidak disalin lagi
     pub bm_diganti: bool,
@@ -129,11 +133,14 @@ pub struct App {
     pub tinggi_bilah: f32,
     /// geseran skala dan kompas dari tempat bawaannya
     pub geser: [egui::Vec2; 2],
+    /// untuk menggambar lembar di luar layar; kosong di uji tanpa jendela
+    pub gpu: Option<eframe::egui_wgpu::RenderState>,
+    pub potretan: Option<lembar::Potretan>,
 }
 
 impl Default for App {
     fn default() -> Self {
-        App { awal: Default::default(), kerja: None, meja: Default::default(), kotak: Kotak { legenda: true, kompas: true, skala: true, bilah: true }, log_tampil: true, log_buka: false, panel_data: false, log: vec![], tentang: false, layar: egui::Rect::NOTHING, tinggi_bilah: 42.0, geser: [egui::Vec2::ZERO; 2] }
+        App { awal: Default::default(), kerja: None, meja: Default::default(), kotak: Kotak { legenda: true, kompas: true, skala: true, bilah: true }, log_tampil: true, log_buka: false, panel_data: false, log: vec![], tentang: false, layar: egui::Rect::NOTHING, tinggi_bilah: 42.0, geser: [egui::Vec2::ZERO; 2], gpu: None, potretan: None }
     }
 }
 
@@ -184,6 +191,7 @@ impl App {
             versi_muka: 1,
             taksir: taksir::Taksir::baru(&b, h.bm.map(Arc::new), toko),
             lapor: Default::default(),
+            lembar: Default::default(),
             bm: None,
             bm_diganti: false,
             unsur: b.unsur_awal(),
@@ -212,6 +220,7 @@ impl App {
     pub fn lukis(&mut self, ui: &mut egui::Ui) {
         self.awal_detak(ui.ctx());
         self.detak(ui.ctx());
+        self.detak_tampilan(ui.ctx());
         if self.kerja.is_some() && self.meja.tanya.is_none() {
             let tekan = |k| egui::KeyboardShortcut::new(egui::Modifiers::COMMAND, k);
             if ui.input_mut(|i| i.consume_shortcut(&tekan(egui::Key::S))) {
@@ -316,6 +325,15 @@ impl App {
             }
             ui.separator();
         }
+        if self.kerja.is_some() {
+            if ui.button("Simpan gambar tampilan (PNG)…").clicked() {
+                self.pilih_tampilan(&ctx);
+            }
+            if ui.button("Layout peta…").clicked() {
+                self.ke_tab(Tab::Lembar);
+            }
+            ui.separator();
+        }
         if ui.button("Buka data latihan").clicked() {
             self.minta(Lalu::Latihan, &ctx);
         }
@@ -402,6 +420,7 @@ impl App {
             match t {
                 Tab::Geostat => k.pilih = "gs",
                 Tab::Lapor => k.pilih = "rep",
+                Tab::Lembar => k.pilih = "out",
                 Tab::Studio => k.buka_tahap(k.taksir.tahap),
                 _ => {}
             }
@@ -509,7 +528,7 @@ fn main() {
             render3d::pasang(rs);
         }
         Ok(Box::new(Jendela {
-            app: App::default(),
+            app: App { gpu: cc.wgpu_render_state.clone(), ..Default::default() },
             #[cfg(feature = "potret")]
             potret: potret::Potret::dari_argumen(),
         }))

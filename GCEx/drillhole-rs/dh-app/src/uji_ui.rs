@@ -768,3 +768,29 @@ fn string_jadi_poligon_laporan() {
     assert_eq!(m.k().proyek.work["md"]["str"].as_array().unwrap().len(), 0);
     assert!(m.k().lapor.atur.as_ref().unwrap().poligon.is_empty());
 }
+
+/// Layout: isinya mengikuti tab terakhir, setelannya tersimpan di `work.map` milik HTML, dan skalanya tampil di lembar.
+#[test]
+fn layout_dari_tampilan_terakhir() {
+    let mut m = Meja::latihan();
+    std::sync::Arc::make_mut(&mut m.a.kerja.as_mut().unwrap().proyek.work)["map"] = serde_json::json!({"F": [1], "title": "Peta latihan"});
+    m.klik("Level plan");
+    m.klik("Layout");
+    for t in ["Layout & Ekspor", "Peta latihan", "Legenda", "DRILL HOLE ULTIMATE", "Simpan PDF…", "Simpan PNG…"] {
+        assert!(m.ada(t), "{t}");
+    }
+    assert_eq!(m.a.kerja.as_ref().unwrap().lembar.isi, Tab::Denah);
+    let ubah = m.a.kerja.as_ref().unwrap().ubah;
+    m.klik("Otomatis");
+    m.klik("1 : 500");
+    assert!(m.ada("Skala 1 : 500"));
+    m.klik("A4 lanskap");
+    m.klik("A3 potret");
+    let k = m.a.kerja.as_ref().unwrap();
+    assert_eq!((k.proyek.work["map"]["paper"].as_str(), k.proyek.work["map"]["F"][0].as_i64(), k.ubah), (Some("A3P"), Some(1), ubah + 1));
+    // dari tab 3D lembarnya pandangan perspektif, tanpa skala
+    m.klik("3D");
+    assert_eq!(m.a.kerja.as_ref().unwrap().tab, Tab::TigaD);
+    m.klik("Layout");
+    assert!(m.ada("Tidak berskala"));
+}

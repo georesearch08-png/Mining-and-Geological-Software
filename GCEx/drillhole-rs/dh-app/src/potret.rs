@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, channel};
 
 type Adegan = (&'static str, fn(&mut App));
-const ADEGAN: [Adegan; 41] = [
+const ADEGAN: [Adegan; 46] = [
     ("1-mulai", |_| {}),
     ("2-3d", |a| a.buka(crate::awal::baca_latihan(Jalur::Nol).unwrap())),
     ("3-penampang", |a| {
@@ -182,7 +182,40 @@ const ADEGAN: [Adegan; 41] = [
         a.ke_tab(Tab::TigaD);
         a.arah([-1.0, -1.0, 0.9]);
     }),
+    ("42-layout-3d", |a| {
+        let k = a.kerja.as_mut().unwrap();
+        k.lapor.hanya = false;
+        a.ke_tab(Tab::Lembar);
+        simpan_lembar(a, "layout-3d");
+    }),
+    ("43-layout-denah", |a| {
+        a.ke_tab(Tab::Denah);
+        let k = a.kerja.as_mut().unwrap();
+        k.elevasi = 190.0;
+        let w = std::sync::Arc::make_mut(&mut k.proyek.work);
+        w["map"] = serde_json::json!({"title": "Block model GC, RL 190", "sub": "Data latihan", "auth": "Geologis latihan", "paper": "A3L"});
+    }),
+    ("44-layout-denah-lembar", |a| {
+        a.ke_tab(Tab::Lembar);
+        simpan_lembar(a, "layout-denah");
+    }),
+    ("45-penampang", |a| {
+        a.ke_tab(Tab::Penampang);
+        std::sync::Arc::make_mut(&mut a.kerja.as_mut().unwrap().proyek.work)["map"]["paper"] = "A4P".into();
+    }),
+    ("46-layout-penampang", |a| {
+        a.ke_tab(Tab::Lembar);
+        a.kerja.as_mut().unwrap().lembar.skala = Some(1000.0);
+        simpan_lembar(a, "layout-penampang");
+    }),
 ];
+/// Berkas PDF dan PNG yang akan diterima pengguna, untuk dilihat di samping potretnya.
+fn simpan_lembar(a: &mut App, n: &str) {
+    let d = std::env::temp_dir();
+    a.simpan_lembar(&d.join(format!("{n}.pdf")), true);
+    a.simpan_lembar(&d.join(format!("{n}.png")), false);
+    assert!(a.meja.galat.is_none(), "{:?}", a.meja.galat);
+}
 fn contoh(n: &str) -> Vec<PathBuf> {
     vec![PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/tutorial-gcex/data")).join(n)]
 }

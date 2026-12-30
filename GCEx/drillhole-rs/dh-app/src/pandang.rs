@@ -58,7 +58,7 @@ impl Default for Gambaran {
 }
 
 /// Nomor isi buffer kartu grafis; unik selama aplikasi terbuka, karena buffernya dipakai bergantian oleh semua proyek.
-fn nomor_baru() -> u64 {
+pub fn nomor_baru() -> u64 {
     static N: AtomicU64 = AtomicU64::new(1);
     N.fetch_add(1, Ordering::Relaxed)
 }
@@ -235,6 +235,48 @@ impl Kerja {
         }
         (self.g.muka.1, self.g.muka.2.clone())
     }
+    pub fn gambar_3d(&mut self, pr: &Proyeksi, l: Rect) -> Gambar {
+        let (versi, ruas) = self.ruas(0, self.potong);
+        let padat = self.padat(0);
+        // Slicer: permukaan tampak sebagai garis potongnya
+        let muka = if self.potong { Default::default() } else { self.isi_muka() };
+        Gambar { area: 0, mvp: pr.mvp.as_mat4(), layar: l.size().into(), versi, ruas, segitiga: vec![], muka, padat, dua_d: false }
+    }
+    pub fn gambar_2d(&mut self, v: &Pandang2, l: Rect) -> Gambar {
+        let (b, pos) = self.sayatan();
+        let g = b.rangka();
+        let (versi, ruas) = self.ruas(1, true);
+        let padat = self.padat(1);
+        let (sumbu, pusat) = if g.datar { ([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], g.n], [0.0, 0.0, pos]) } else { ([g.u, g.w.map(|x| -x), g.n], [0, 1, 2].map(|i| g.c[i] + g.n[i] * pos)) };
+        let mvp = v.mvp(l, 1.0, sumbu, pusat, [0.0; 2], self.tebal.max(1.0)).as_mat4();
+        Gambar { area: 1, mvp, layar: l.size().into(), versi, ruas, segitiga: vec![], muka: Default::default(), padat, dua_d: true }
+    }
+    /// Batas semua data di bidang sayatan.
+    pub fn rentang_2d(&self) -> [f64; 4] {
+        let (g, b) = (self.sayatan().0.rangka(), &self.bor.batas);
+        (0..8usize).map(|i| g.datar2([b[i & 1], b[2 + (i >> 1 & 1)], b[4 + (i >> 2)]])).fold([f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY], |m, q| [m[0].min(q[0]), m[1].max(q[0]), m[2].min(q[1]), m[3].max(q[1])])
+    }
+    /// Sumbu mendatar dan tegak: nama, tanda, dan nilai di titik nolnya.
+    pub fn sumbu_2d(&self) -> [(&'static str, f64, f64); 2] {
+        let (b, pos) = self.sayatan();
+        let (g, off) = (b.rangka(), self.bor.offset);
+        // sumbu mendatar: E atau N bila searah, selain itu jarak dari pusat
+        let x = if g.datar || g.u[0].abs() > 0.9999 {
+            ("E", if g.datar { 1.0 } else { g.u[0].signum() }, off[0] + g.c[0])
+        } else if g.u[1].abs() > 0.9999 {
+            ("N", g.u[1].signum(), off[1] + g.c[1])
+        } else {
+            ("Jarak", 1.0, 0.0)
+        };
+        // sumbu tegak: N di denah, RL di penampang
+        [x, if g.datar { ("N", 1.0, off[1]) } else { ("RL", -g.w[2], g.c[2] + g.n[2] * pos) }]
+    }
+    /// Arah di ujung kiri dan kanan penampang.
+    pub fn ujung_2d(&self) -> [&'static str; 2] {
+        let g = self.sayatan().0.rangka();
+        let az = g.u[0].atan2(g.u[1]).to_degrees().rem_euclid(360.0);
+        [mata_angin(az + 180.0), mata_angin(az)]
+    }
     /// Geser sayatan sejauh `k` kali tebalnya.
     pub fn geser_sayatan(&mut self, k: f64) {
         let (b, p) = self.sayatan();
@@ -336,6 +378,9 @@ impl App {
         if k.tab == Tab::Lapor {
             return self.ui_lapor_tab(ui, l);
         }
+        if k.tab == Tab::Lembar {
+            return self.ui_lembar_tab(ui, l);
+        }
         // Studio: bilah tahap dan status di atas, lalu gambar atau tabel tahapnya
         let studio = k.tab == Tab::Studio;
         let l = if studio {
@@ -347,6 +392,10 @@ impl App {
         };
         let Some(k) = &mut self.kerja else { return };
         let tab = if studio { Tab::TigaD } else { k.tab };
+        // lembar Layout mulai dari gambar yang terakhir dilihat
+        if matches!(tab, Tab::Denah | Tab::Penampang | Tab::TigaD) {
+            (k.lembar.isi, k.lembar.layar) = (tab, l.size());
+        }
         let bilah = tab != Tab::TigaD || k.potong;
         match tab {
             Tab::Split => {
@@ -417,11 +466,7 @@ impl App {
                 }
             }
         }
-        let (versi, ruas) = k.ruas(0, k.potong);
-        let padat = k.padat(0);
-        // Slicer: permukaan tampak sebagai garis potongnya
-        let muka = if k.potong { Default::default() } else { k.isi_muka() };
-        p.add(egui_wgpu::Callback::new_paint_callback(l, Gambar { area: 0, mvp: pr.mvp.as_mat4(), layar: l.size().into(), versi, ruas, segitiga, muka, padat, dua_d: false }));
+        p.add(egui_wgpu::Callback::new_paint_callback(l, Gambar { segitiga, ..k.gambar_3d(&pr, l) }));
         if k.model.og_tampil && !k.potong {
             for x in k.model.shoot() {
                 if let Some(q) = pr.titik(x.s.p[1]) {
@@ -441,13 +486,7 @@ impl App {
         let iv = if bid.datar() { 0 } else { 1 };
         let r = ui.interact(l, ui.scope_id().with("2d"), Sense::click_and_drag());
         if std::mem::take(&mut k.g.paskan[iv + 1]) || r.double_clicked() {
-            let b = &k.bor.batas;
-            let mut m = [f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY];
-            for i in 0..8usize {
-                let q = g.datar2([b[i & 1], b[2 + (i >> 1 & 1)], b[4 + (i >> 2)]]);
-                m = [m[0].min(q[0]), m[1].max(q[0]), m[2].min(q[1]), m[3].max(q[1])];
-            }
-            k.g.p2[iv].muat(m, l, 1.0);
+            k.g.p2[iv].muat(k.rentang_2d(), l, 1.0);
         }
         if r.dragged() {
             k.g.p2[iv].geser(r.drag_delta(), 1.0);
@@ -463,23 +502,14 @@ impl App {
         let lk = langkah(v.mpp * 90.0);
         let kisi = Stroke::new(1.0, Color32::from_rgb(0x2A, 0x2C, 0x33));
         let tulis = |q: Pos2, al: Align2, t: String| { p.text(q, al, t, FontId::proportional(11.0), tema::REDUP); };
-        let off = k.bor.offset;
-        // sumbu mendatar: E atau N bila searah, selain itu jarak dari pusat
-        let (nama, s, o) = if g.datar || g.u[0].abs() > 0.9999 {
-            ("E", if g.datar { 1.0 } else { g.u[0].signum() }, off[0] + g.c[0])
-        } else if g.u[1].abs() > 0.9999 {
-            ("N", g.u[1].signum(), off[1] + g.c[1])
-        } else {
-            ("Jarak", 1.0, 0.0)
-        };
+        let [(nama, s, o), tegak] = k.sumbu_2d();
         let (x0, x1) = (o + s * a[0], o + s * c[0]);
         for t in tanda(x0.min(x1), x0.max(x1), lk) {
             let x = v.ke_layar([(t - o) * s, 0.0], l, 1.0).x;
             p.vline(x, l.y_range(), kisi);
             tulis(pos2(x + 3.0, l.top() + 4.0), Align2::LEFT_TOP, format!("{nama} {}", tema::angka(t, 0)));
         }
-        // sumbu tegak: N di denah, RL di penampang
-        let (nama, s, o) = if g.datar { ("N", 1.0, off[1]) } else { ("RL", -g.w[2], g.c[2] + g.n[2] * pos) };
+        let (nama, s, o) = tegak;
         for t in tanda(o + s * a[1], o + s * c[1], if g.datar { lk } else { langkah(v.mpp * 60.0 * s) }) {
             let y = v.ke_layar([0.0, (t - o) / s], l, 1.0).y;
             p.hline(l.x_range(), y, kisi);
@@ -487,17 +517,15 @@ impl App {
                 tulis(pos2(l.left() + 4.0, y - 1.0), Align2::LEFT_BOTTOM, format!("{nama} {}", tema::angka(t, 0)));
             }
         }
-        let (versi, ruas) = k.ruas(1, true);
-        let padat = k.padat(1);
-        let (sumbu, pusat) = if g.datar { ([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], g.n], [0.0, 0.0, pos]) } else { ([g.u, g.w.map(|x| -x), g.n], [0, 1, 2].map(|i| g.c[i] + g.n[i] * pos)) };
-        let kosong = !ruas.iter().any(|_| true);
-        let mvp = v.mvp(l, 1.0, sumbu, pusat, [0.0; 2], k.tebal.max(1.0)).as_mat4();
-        p.add(egui_wgpu::Callback::new_paint_callback(l, Gambar { area: 1, mvp, layar: l.size().into(), versi, ruas, segitiga: vec![], muka: Default::default(), padat, dua_d: true }));
+        let gambar = k.gambar_2d(&v, l);
+        let kosong = gambar.ruas.is_empty();
+        let pusat = if g.datar { [0.0, 0.0, pos] } else { [0, 1, 2].map(|i| g.c[i] + g.n[i] * pos) };
+        p.add(egui_wgpu::Callback::new_paint_callback(l, gambar));
         if !g.datar {
             // arah kedua ujung penampang
-            let az = g.u[0].atan2(g.u[1]).to_degrees().rem_euclid(360.0);
-            for (x, al, d) in [(l.left() + 10.0, Align2::LEFT_CENTER, az + 180.0), (l.right() - 10.0, Align2::RIGHT_CENTER, az)] {
-                p.text(pos2(x, l.center().y), al, mata_angin(d), tema::huruf_tebal(15.0), tema::KUNING);
+            let [kiri, kanan] = k.ujung_2d();
+            for (x, al, t) in [(l.left() + 10.0, Align2::LEFT_CENTER, kiri), (l.right() - 10.0, Align2::RIGHT_CENTER, kanan)] {
+                p.text(pos2(x, l.center().y), al, t, tema::huruf_tebal(15.0), tema::KUNING);
             }
         }
         if kosong {
@@ -777,7 +805,7 @@ impl App {
 pub fn tunjam(s: &dh_core::oregeo::Sumbu) -> String {
     format!("{}° → {:03}°", tema::angka(s.plunge, 0), s.trend.round() as i64 % 360)
 }
-fn titik_layar(p: &Proyeksi, q: P3) -> Option<Pos2> {
+pub fn titik_layar(p: &Proyeksi, q: P3) -> Option<Pos2> {
     p.titik(q)
 }
 pub fn gulir(ui: &egui::Ui, r: &egui::Response) -> Option<f64> {

@@ -7,8 +7,6 @@ use dh_core::spasial::{self, Peran};
 use dh_core::statistik::Kelas;
 use eframe::egui::{self, Color32, RichText, Sense, Stroke, vec2};
 
-const TAHAP: &str = "Menyusul di tahap berikutnya. Untuk sekarang pakai GC-Ex Drill Hole yang biasa.";
-
 fn judul(ui: &mut egui::Ui, t: &str) {
     ui.add_space(8.0);
     ui.label(tema::tebal(t).size(12.0).color(tema::REDUP));
@@ -119,35 +117,34 @@ impl App {
                             continue;
                         }
                         let m = &k.model;
-                        let isi = match *t {
-                            "Domain Estimasi" => Some(("dom", format!("{} domain", m.gm.dom.len()))),
-                            "Ore Geometry" => Some(("og", m.ore.as_ref().map_or(String::new(), |o| format!("{} intercept", bulat(o.0.h.iter().map(|h| h.ic.len()).sum()))))),
-                            "Geostatistik" => Some(("gs", k.taksir.isi().map_or(String::new(), |i| format!("nugget {}%", tema::angka(100.0 * i.m.c0 / i.m.sill(), 0))))),
-                            "Model Estimation" => Some(("me", k.taksir.toko.as_ref().map_or(String::new(), |t| format!("{} blok", bulat(t.b.len()))))),
-                            "Studio Estimasi" => Some(("studio", String::new())),
-                            "Reporting BM" => Some(("rep", k.lapor.ket())),
-                            _ => None,
+                        let (id, ket) = match *t {
+                            "Domain Estimasi" => ("dom", format!("{} domain", m.gm.dom.len())),
+                            "Ore Geometry" => ("og", m.ore.as_ref().map_or(String::new(), |o| format!("{} intercept", bulat(o.0.h.iter().map(|h| h.ic.len()).sum())))),
+                            "Geostatistik" => ("gs", k.taksir.isi().map_or(String::new(), |i| format!("nugget {}%", tema::angka(100.0 * i.m.c0 / i.m.sill(), 0)))),
+                            "Model Estimation" => ("me", k.taksir.toko.as_ref().map_or(String::new(), |t| format!("{} blok", bulat(t.b.len())))),
+                            "Studio Estimasi" => ("studio", String::new()),
+                            "Reporting BM" => ("rep", k.lapor.ket()),
+                            _ => ("out", String::new()),
                         };
-                        if let Some((id, ket)) = isi {
-                            if node(ui, t, Ok(ket), k.pilih == id || (id == "studio" && k.tab == crate::Tab::Studio)) {
-                                if id == "studio" {
-                                    k.tab = crate::Tab::Studio;
-                                    k.buka_tahap(k.taksir.tahap);
-                                    self.panel_data = false;
-                                    continue;
-                                }
-                                if id == "gs" && k.tab != crate::Tab::Studio {
-                                    k.tab = crate::Tab::Geostat;
-                                }
-                                if id == "rep" {
-                                    k.tab = crate::Tab::Lapor;
-                                }
-                                k.pilih = id;
+                        if node(ui, t, Ok(ket), k.pilih == id || (id == "studio" && k.tab == crate::Tab::Studio)) {
+                            if id == "studio" {
+                                k.tab = crate::Tab::Studio;
+                                k.buka_tahap(k.taksir.tahap);
                                 self.panel_data = false;
+                                continue;
                             }
-                            continue;
+                            if id == "gs" && k.tab != crate::Tab::Studio {
+                                k.tab = crate::Tab::Geostat;
+                            }
+                            if id == "rep" {
+                                k.tab = crate::Tab::Lapor;
+                            }
+                            if id == "out" {
+                                k.tab = crate::Tab::Lembar;
+                            }
+                            k.pilih = id;
+                            self.panel_data = false;
                         }
-                        node(ui, t, Err(TAHAP), false);
                     }
                 }
             });
@@ -167,6 +164,7 @@ impl App {
         ui.separator();
         let data = self.panel_data;
         let (mut minta, mut minta_bm, mut minta_model) = (None, false, None);
+        let mut simpan = None;
         let Some(k) = &mut self.kerja else { return };
         egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| match (data, k.pilih) {
             (false, "spasial") => minta = k.ui_spasial(ui),
@@ -175,12 +173,16 @@ impl App {
             (false, "dom") => minta_model = k.ui_domain(ui),
             (false, "og") => minta_model = k.ui_ore(ui),
             (false, "gs") => minta_model = k.ui_geostat(ui),
+            (false, "out") => simpan = k.ui_lembar(ui),
             (false, "rep") => minta_model = k.ui_lapor(ui),
             (false, "me") => minta_model = k.ui_estimasi(ui),
             (true, _) => k.ui_data(ui),
             (_, "val") => k.ui_temuan(ui),
             _ => k.ui_bor(ui),
         });
+        if let Some(pdf) = simpan {
+            self.pilih_lembar(pdf);
+        }
         let ctx = ui.ctx().clone();
         if let Some(m) = minta_model {
             self.layani(m, &ctx);

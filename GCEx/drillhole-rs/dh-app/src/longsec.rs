@@ -203,12 +203,16 @@ impl App {
     }
 }
 impl Kerja {
-    pub fn legenda_model(&self, ui: &mut egui::Ui) {
+    /// Domain dan grade shell yang sedang tampak: warna dan namanya.
+    pub fn isi_legenda(&self) -> [(&'static str, Vec<([u8; 3], String)>); 2] {
         let m = &self.model;
         let ada = |id: &str| m.gm.flag.values().flatten().any(|f| f.2 == id);
         let dom: Vec<([u8; 3], String)> = m.gm.dom.iter().filter(|d| d.tampak && ((m.tampil_solid && d.solid()) || (self.tampil_bor && ada(&d.id)))).map(|d| (dh_core::rujukan::rgb(&d.warna), d.nama.clone())).collect();
         let shell = m.shell.iter().filter(|s| s.1.tampak && m.og_tampil && m.og["gs"]["show"] != false).map(|s| (s.1.warna, format!("≥ {}", dh_core::js::angka(s.0.cut).replace('.', ",")))).collect();
-        for (judul, baris) in [("Domain", dom), ("Grade shell", shell)] {
+        [("Domain", dom), ("Grade shell", shell)]
+    }
+    pub fn legenda_model(&self, ui: &mut egui::Ui) {
+        for (judul, baris) in self.isi_legenda() {
             if baris.is_empty() {
                 continue;
             }
