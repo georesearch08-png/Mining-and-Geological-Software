@@ -1341,7 +1341,7 @@ dependencies = [
 
 [[package]]
 name = "nw-app"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "bytemuck",
  "eframe",
@@ -1363,7 +1363,7 @@ dependencies = [
 
 [[package]]
 name = "nw-core"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "libm",
  "serde",

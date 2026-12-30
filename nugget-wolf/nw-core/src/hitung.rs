@@ -60,6 +60,9 @@ pub struct Par {
     /// poligon AOI (x, y); kosong = kotak `aoi` saja
     #[serde(default)]
     pub poligon: Vec<Vec<[f64; 2]>>,
+    /// asal batas RL kotak `aoi`
+    #[serde(default)]
+    pub z: BatasZ,
     /// titik asal kisi blok
     #[serde(default)]
     pub asal: [f64; 3],
@@ -79,6 +82,23 @@ pub struct Par {
     /// arah sumbu block model yang dibuka; milik modelnya, jadi tidak ikut berkas parameter
     #[serde(skip)]
     pub putar: Option<crate::bm::Sumbu>,
+}
+/// Asal RL minimum dan maksimum AOI.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub enum SumberZ {
+    Bor,
+    Poligon,
+    /// angka di `Par::aoi`
+    Set,
+}
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+pub struct BatasZ {
+    /// `None` (juga berkas sebelum 0.7.0) = angka di `Par::aoi` bila ada, selain itu sebaran bor
+    pub sumber: Option<SumberZ>,
+    /// elevasi terendah dan tertinggi poligon; `None` = poligonnya tanpa elevasi
+    pub poligon: Option<[f64; 2]>,
+    /// tambahan ke bawah dan ke atas dari elevasi poligon (m)
+    pub tambah: [f64; 2],
 }
 /// Mode estimasi: seluruh AOI, di dalam poligon boundary, atau blok yang masih kosong di seluruh AOI.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
@@ -111,6 +131,14 @@ fn unsur_bawaan() -> String {
     "Au".into()
 }
 impl Par {
+    pub fn sumber_z(&self) -> SumberZ {
+        self.z.sumber.unwrap_or(if self.aoi.is_some() { SumberZ::Set } else { SumberZ::Bor })
+    }
+    /// RL minimum dan maksimum dari poligon; `None` bila tidak dipilih, tanpa elevasi, atau tebalnya nol.
+    pub fn rl_poligon(&self) -> Option<[f64; 2]> {
+        let z = self.z.poligon.filter(|_| self.sumber_z() == SumberZ::Poligon)?;
+        Some([z[0] - self.z.tambah[0], z[1] + self.z.tambah[1]]).filter(|z| z[1] - z[0] > 1e-6)
+    }
     /// Poligon yang membatasi estimasi; hanya dipakai pada mode Boundary.
     pub fn batas(&self) -> &[Vec<[f64; 2]>] {
         if self.lingkup == Lingkup::Boundary { &self.poligon } else { &[] }
@@ -169,7 +197,7 @@ impl Par {
 }
 impl Default for Par {
     fn default() -> Self {
-        Par { dari_wireframe: false, smu: [5.0; 3], toleransi: 0.10, cutoff: (0..=20).map(|i| i as f64 / 4.0).collect(), domain: BTreeMap::new(), simulasi: ParSim::default(), unsur: unsur_bawaan(), persen: false, lain: vec![], blok: None, sub: 1, aoi: None, poligon: vec![], asal: [0.0; 3], ambang: Ambang::default(), unsur_kelas: String::new(), tanpa_density_data: false, lingkup: Lingkup::Aoi, cara: Cara::Nol, putar: None }
+        Par { dari_wireframe: false, smu: [5.0; 3], toleransi: 0.10, cutoff: (0..=20).map(|i| i as f64 / 4.0).collect(), domain: BTreeMap::new(), simulasi: ParSim::default(), unsur: unsur_bawaan(), persen: false, lain: vec![], blok: None, sub: 1, aoi: None, poligon: vec![], z: BatasZ::default(), asal: [0.0; 3], ambang: Ambang::default(), unsur_kelas: String::new(), tanpa_density_data: false, lingkup: Lingkup::Aoi, cara: Cara::Nol, putar: None }
     }
 }
 

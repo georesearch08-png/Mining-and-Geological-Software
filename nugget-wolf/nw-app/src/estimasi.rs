@@ -1,7 +1,7 @@
 //! Banyak unsur dalam satu model, kerangka blok (AOI, ukuran, sub-blok, topografi), density per blok, dan kelas.
 use crate::app::{App, Kerja, Simpul, Sumber, Tab};
 use nw_core::data::{Blok, Catatan, Komposit};
-use nw_core::hitung::{self, Cara, Hasil, Lingkup, Par, Tanda};
+use nw_core::hitung::{self, Cara, Hasil, Lingkup, Par, SumberZ, Tanda};
 use nw_core::kelas::Kelas;
 use nw_core::kerangka::{self, Kerangka};
 use nw_core::kriging::{Duga, Kriging, Mutu, Sembunyi, Silang, Tipe};
@@ -105,7 +105,7 @@ impl App {
             }
         }
         if p.poligon.is_empty() && self.par.lingkup == Lingkup::Boundary {
-            (p.poligon, p.lingkup) = (self.par.poligon.clone(), Lingkup::Boundary);
+            (p.poligon, p.lingkup, p.z.poligon) = (self.par.poligon.clone(), Lingkup::Boundary, self.par.z.poligon);
         }
         if p.unsur != self.par.unsur {
             if let Some(i) = self.lembar.iter().position(|l| l.unsur == p.unsur) {
@@ -200,7 +200,13 @@ impl App {
         a[0].is_finite().then_some(a)
     }
     pub fn aoi(&self) -> Option<[f64; 6]> {
-        self.par.aoi.or_else(|| self.aoi_bawaan())
+        let bor = self.aoi_bawaan();
+        let mut a = self.par.aoi.or(bor)?;
+        let z = if self.par.sumber_z() == SumberZ::Bor { bor.map(|b| [b[4], b[5]]) } else { self.par.rl_poligon() };
+        if let Some(z) = z {
+            [a[4], a[5]] = z;
+        }
+        Some(a)
     }
     /// Blok dibuat dari wireframe di dalam AOI. Kerangka yang sama tidak menghapus hasil unsur lain.
     pub fn buat_kerangka(&mut self) -> Result<(), String> {

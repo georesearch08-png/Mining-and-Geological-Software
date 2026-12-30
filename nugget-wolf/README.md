@@ -28,7 +28,8 @@ instalasi, tanpa internet, dan data tidak dikirim ke mana pun.
    Tabel dengan beberapa kolom kadar dibaca sekaligus; unsur yang dikerjakan dipilih di bilah atas, dan tiap unsur punya variogram,
    top-cut, cut-off, dan pencarian sendiri.
 4. **AOI & blok**: ukuran blok induk (bawaan seperdelapan spasi bor), sub-blok minimum (bawaan separuh induk), dan area of interest
-   (bawaan sebaran bor ditambah 50 m). Boundary = poligon yang digambar di tab AOI, atau garis dari `.str` / `.dxf`.
+   (bawaan sebaran bor ditambah 50 m). *Batas Z* AOI: drill hole (bawaan), poligon (elevasi terendah dan tertinggi boundary, dengan tambahan
+   ke bawah dan ke atas), atau angka sendiri; arah tegaknya tetap kotak. Boundary = poligon yang digambar di tab AOI, atau garis dari `.str` / `.dxf`.
    Permukaan topografi (dikenali dari namanya, atau dipilih di panel Wireframe) memotong blok di atasnya.
 5. **Kriging** bila belum punya block model: *Setel otomatis* membuat blok dari wireframe, menjalankan ordinary kriging multi-pass, dan
    memilih maksimum komposit tiap pass, untuk semua unsur berurutan. Bila sudah punya block model, tekan **Hitung**.

@@ -11,7 +11,7 @@ use nw_core::bm::Bm;
 use nw_core::bor::{CatatanBor, DataBor, JenisBor, OpsiKomposit, PetaBor, SumberDomain};
 use nw_core::data::{self, Blok, Catatan, Komposit, Peta, Tabel};
 use nw_core::eksperimen::Lag;
-use nw_core::hitung::{self, Hasil, Lingkup, Par, Tanda};
+use nw_core::hitung::{self, Hasil, Lingkup, Par, SumberZ, Tanda};
 use nw_core::kelas::Kelas;
 use nw_core::kerangka::CatatanKerangka;
 use nw_core::kriging::{Duga, Kriging, Mutu, Sembunyi, Silang, Tipe, pas_tipe};
@@ -475,7 +475,7 @@ impl App {
         }
         // .str tanpa .dtm dan .dxf tanpa segitiga berisi garis: batas AOI, bukan wireframe
         let dtm: Vec<String> = wf.iter().filter(|f| nw_core::berkas::ekstensi(&f.0) == "dtm").map(|f| nw_core::berkas::pangkal(&f.0).to_lowercase()).collect();
-        let mut batas = vec![];
+        let (mut batas, mut rl) = (vec![], None::<[f64; 2]>);
         wf.retain(|(n, u)| {
             let garis = match nw_core::berkas::ekstensi(n).as_str() {
                 "str" => dtm.is_empty(),
@@ -484,12 +484,21 @@ impl App {
             };
             let l = garis.then(|| nw_core::berkas::poligon(n, u).ok()).flatten();
             let ada = l.is_some();
-            batas.extend(l.into_iter().flatten());
+            if let Some((l, z)) = l {
+                batas.extend(l);
+                rl = z.map(|z| rl.map_or(z, |r| [r[0].min(z[0]), r[1].max(z[1])])).or(rl);
+            }
             !ada
         });
         if !batas.is_empty() {
-            self.pesan = Some((true, format!("{} poligon dipakai sebagai boundary, dan mode estimasi menjadi Di dalam boundary. Untuk wireframe Surpac, buka .dtm dan .str bersamaan.", batas.len())));
-            (self.par.poligon, self.par.lingkup) = (batas, Lingkup::Boundary);
+            self.pesan = Some((true, format!("{} poligon dipakai sebagai boundary, dan mode estimasi menjadi Di dalam boundary. {} Untuk wireframe Surpac, buka .dtm dan .str bersamaan.", batas.len(), match rl {
+                Some(z) => {
+                    let n = |v| crate::grafik::ribuan(v, 1);
+                    format!("Elevasinya RL {} sampai {} m{}", n(z[0]), n(z[1]), if self.par.sumber_z() == SumberZ::Poligon { ", dipakai sebagai Batas Z." } else { "; untuk memakainya, pilih Poligon di Batas Z." })
+                }
+                None => "Poligon ini tanpa elevasi.".into(),
+            })));
+            (self.par.poligon, self.par.lingkup, self.par.z.poligon) = (batas, Lingkup::Boundary, rl);
             self.denah = Denah::default();
             self.ke(Simpul::Aoi, Tab::Aoi);
         }
@@ -703,7 +712,7 @@ impl App {
     /// Kadar di layar berasal dari kriging aplikasi ini, tetapi data atau parameternya sudah berubah.
     pub fn krig_lama(&self) -> bool {
         let inti = |p: &Par| p.domain.iter().map(|(n, d)| (n.clone(), d.vario.clone(), d.top_cut, d.pas.clone())).collect::<Vec<_>>();
-        self.krig.as_ref().is_some_and(|p| self.krig_basi || inti(p) != inti(&self.par) || (self.b_buatan && (p.blok(), p.sub, p.aoi, p.batas(), p.asal) != (self.par.blok(), self.par.sub, self.par.aoi, self.par.batas(), self.par.asal)))
+        self.krig.as_ref().is_some_and(|p| self.krig_basi || inti(p) != inti(&self.par) || (self.b_buatan && (p.blok(), p.sub, p.aoi, p.sumber_z(), p.rl_poligon(), p.batas(), p.asal) != (self.par.blok(), self.par.sub, self.par.aoi, self.par.sumber_z(), self.par.rl_poligon(), self.par.batas(), self.par.asal)))
     }
     /// Nilai awal pencarian semua domain dan semua unsur menurut tipe deposit; bila blok dibuat aplikasi, juga ukuran bloknya.
     pub fn terapkan_tipe(&mut self, t: Tipe) {
@@ -1327,6 +1336,29 @@ mod uji {
         a.buat_kerangka().unwrap();
         assert!((crate::estimasi::volume(&a.b.isi) / v - 100.0 / 201.0).abs() < 0.01 && a.b.isi.iter().all(|b| b.p[0] < 80.0));
         assert!(a.teks_terpotong().unwrap().contains("di luar AOI"));
+        // batas Z: bor, poligon, lalu angka sendiri
+        let bor = a.aoi().unwrap();
+        assert!(a.par.z.poligon.is_none() && a.pesan.as_ref().unwrap().1.contains("tanpa elevasi"));
+        a.par.z.sumber = Some(SumberZ::Poligon);
+        assert_eq!(a.aoi().unwrap(), bor);
+        a.terima(vec![("batas.str".into(), b"batas,30-Dec-26,0,\n0,0,0,0,\n1,-300,-300,80,\n1,300,-300,85,\n1,300,80,90,\n1,-300,80,80,\n1,-300,-300,80,\n0,0,0,0,\n0,0,0,0,END\n".to_vec())]);
+        assert!(a.pesan.as_ref().unwrap().1.contains("RL 80,0 sampai 90,0"), "{:?}", a.pesan);
+        assert_eq!(a.aoi().unwrap(), [bor[0], bor[1], bor[2], bor[3], 80.0, 90.0]);
+        a.par.z.tambah = [5.0, 0.0];
+        a.buat_kerangka().unwrap();
+        let z = |a: &App| a.b.isi.iter().fold([f64::INFINITY, f64::NEG_INFINITY], |z, b| [z[0].min(b.p[2] - b.uk[2] / 2.0), z[1].max(b.p[2] + b.uk[2] / 2.0)]);
+        assert_eq!(z(&a), [75.0, 90.0]);
+        // poligon datar tanpa tambahan tidak menjadi AOI setebal nol
+        (a.par.z.poligon, a.par.z.tambah) = (Some([80.0; 2]), [0.0; 2]);
+        assert_eq!(a.aoi().unwrap(), bor);
+        // berkas lama: kotak yang diketik tetap menang; tanpa kotak, sebaran bor
+        a.par.z = Default::default();
+        a.par.aoi = Some([-50.0, 210.0, -50.0, 210.0, 60.0, 75.0]);
+        assert_eq!((a.par.sumber_z(), a.aoi()), (SumberZ::Set, a.par.aoi));
+        // kotak samping diketik, Z tetap mengikuti bor
+        a.par.z.sumber = Some(SumberZ::Bor);
+        assert_eq!(a.aoi().unwrap(), [-50.0, 210.0, -50.0, 210.0, bor[4], bor[5]]);
+        (a.par.z, a.par.aoi) = Default::default();
         // ukuran blok diubah: SMU ikut selama belum dibedakan
         a.setel_blok([10.0, 10.0, 5.0]);
         assert_eq!(a.par.smu, [10.0, 10.0, 5.0]);

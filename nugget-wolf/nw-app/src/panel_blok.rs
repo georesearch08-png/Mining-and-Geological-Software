@@ -4,7 +4,7 @@ use crate::grafik::{self, Seri, Tanda, angka, ribuan};
 use crate::panel::{awas, baris, catatan, isian, persen, utama};
 use crate::tema::{self, tebal};
 use eframe::egui::{self, Align2, Color32, FontId, Pos2, RichText, Sense, Stroke, Ui, pos2, vec2};
-use nw_core::hitung::Lingkup;
+use nw_core::hitung::{Lingkup, SumberZ};
 use nw_core::kelas::{Ambang, Kelas};
 use nw_core::kerangka::MAKS_SUB;
 use nw_core::kriging::{Sembunyi, Tipe};
@@ -37,6 +37,7 @@ pub fn siluet(m: &Mesh) -> Vec<[[f64; 2]; 2]> {
 impl App {
     fn hapus_boundary(&mut self) {
         self.par.poligon.clear();
+        self.par.z.poligon = None;
         if self.par.lingkup == Lingkup::Boundary {
             self.par.lingkup = Lingkup::Aoi;
         }
@@ -111,16 +112,54 @@ impl App {
         ui.label(tebal("Area of interest"));
         if let Some(mut a) = self.aoi() {
             let mut geser = false;
-            for (k, n) in ["Timur minimum", "Timur maksimum", "Utara minimum", "Utara maksimum", "RL minimum", "RL maksimum"].iter().enumerate() {
+            for (k, n) in ["Timur minimum", "Timur maksimum", "Utara minimum", "Utara maksimum"].iter().enumerate() {
                 geser |= isian(ui, n, &mut a[k], 1.0, -1e8..=1e8, " m");
             }
-            if geser {
-                self.par.aoi = Some(a);
+            let sumber = self.par.sumber_z();
+            let mut pilih = sumber;
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("Batas Z").color(tema::redup()));
+                for (s, n, t) in [(SumberZ::Bor, "Drill hole", "Dari sebaran data bor, ditambah 20 m ke bawah dan 10 m ke atas"), (SumberZ::Poligon, "Poligon", "Dari elevasi terendah dan tertinggi boundary"), (SumberZ::Set, "Set elevasi", "RL minimum dan maksimum diketik sendiri")] {
+                    ui.selectable_value(&mut pilih, s, n).on_hover_text(t);
+                }
+            });
+            if sumber == SumberZ::Set {
+                for (k, n) in [(4, "RL minimum"), (5, "RL maksimum")] {
+                    geser |= isian(ui, n, &mut a[k], 1.0, -1e8..=1e8, " m");
+                }
+            } else {
+                if sumber == SumberZ::Poligon {
+                    ubah |= isian(ui, "Tambahan ke bawah", &mut self.par.z.tambah[0], 1.0, 0.0..=5000.0, " m");
+                    ubah |= isian(ui, "Tambahan ke atas", &mut self.par.z.tambah[1], 1.0, 0.0..=5000.0, " m");
+                    match (self.par.rl_poligon(), self.par.z.poligon) {
+                        (Some(z), _) => [a[4], a[5]] = z,
+                        (None, Some(z)) => awas(ui, format!("Semua titik poligon di RL {} m, jadi tebalnya nol. RL semula dipertahankan; isi tambahan ke bawah atau ke atas untuk memakai poligon.", ribuan(z[0], 1))),
+                        _ => awas(ui, "Belum ada poligon berelevasi: yang digambar di peta atau yang semua elevasinya 0 tidak punya RL. RL semula dipertahankan."),
+                    }
+                }
+                baris(ui, "RL minimum", format!("{} m", ribuan(a[4], 1)));
+                baris(ui, "RL maksimum", format!("{} m", ribuan(a[5], 1)));
+            }
+            if pilih != sumber || geser {
+                // sumber Z yang sedang dipakai ditetapkan, supaya kotak samping yang diketik tidak ikut mengunci RL
+                self.par.z.sumber = Some(pilih);
+                if geser && pilih != SumberZ::Set {
+                    // RL dari poligon atau bor tidak ikut tersimpan di kotak
+                    if let Some(l) = self.par.aoi.or_else(|| self.aoi_bawaan()) {
+                        [a[4], a[5]] = [l[4], l[5]];
+                    }
+                }
+                if geser || pilih == SumberZ::Set {
+                    self.par.aoi = Some(a);
+                }
                 ubah = true;
             }
-            if self.par.aoi.is_some() {
+            if self.par.lingkup == Lingkup::Boundary && self.par.poligon.iter().flatten().any(|p| p[0] < a[0] || p[0] > a[1] || p[1] < a[2] || p[1] > a[3]) {
+                awas(ui, "Boundary keluar dari kotak AOI. Bagian yang di luar kotak tidak diestimasi; luaskan Timur dan Utara bila perlu.");
+            }
+            if self.par.aoi.is_some() || self.par.z.sumber.is_some() {
                 if ui.button("Kembali ke bawaan").clicked() {
-                    self.par.aoi = None;
+                    (self.par.aoi, self.par.z.sumber) = (None, None);
                     ubah = true;
                 }
             } else {

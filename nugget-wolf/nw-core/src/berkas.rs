@@ -232,21 +232,23 @@ pub fn dxf_entitas(t: &str, mut f: impl FnMut(&str, &[(i64, &str)])) {
 pub fn dxf_angka(g: &[(i64, &str)], c: i64) -> f64 {
     g.iter().find(|x| x.0 == c).map_or(0.0, |x| js::number(x.1))
 }
-/// Poligon tertutup (x, y) dari `.str` atau `.dxf`, untuk batas AOI. String terbuka ditutup dengan garis lurus; string yang kurang dari
-/// tiga titik atau tanpa luas (mis. string axis Surpac) diabaikan.
-pub fn poligon(nama: &str, u: &[u8]) -> Result<Vec<Vec<[f64; 2]>>, String> {
-    let mut l: Vec<Vec<[f64; 2]>> = vec![];
+/// Poligon tertutup (x, y) dan rentang elevasinya.
+pub type Batas = (Vec<Vec<[f64; 2]>>, Option<[f64; 2]>);
+/// Poligon tertutup dari `.str` atau `.dxf`, untuk batas AOI. String terbuka ditutup dengan garis lurus; string yang kurang dari
+/// tiga titik atau tanpa luas (mis. string axis Surpac) diabaikan. Elevasi yang semuanya nol dianggap tidak ada.
+pub fn poligon(nama: &str, u: &[u8]) -> Result<Batas, String> {
+    let mut l: Vec<Vec<[f64; 3]>> = vec![];
     if ekstensi(nama) == "str" {
-        l.extend(baca_str(u, true)?.into_iter().map(|r| r.p.iter().map(|p| [p[0], p[1]]).collect()));
+        l.extend(baca_str(u, true)?.into_iter().map(|r| r.p));
     } else {
-        let mut poli: Option<Vec<[f64; 2]>> = None;
+        let mut poli: Option<Vec<[f64; 3]>> = None;
         dxf_entitas(&teks_utf8(u), |e, g| match e {
             "LWPOLYLINE" => {
-                let (mut p, mut x) = (vec![], None);
+                let (mut p, mut x, z) = (vec![], None, dxf_angka(g, 38));
                 for (c, v) in g {
                     match c {
                         10 => x = Some(js::number(v)),
-                        20 => p.extend(x.take().map(|x| [x, js::number(v)])),
+                        20 => p.extend(x.take().map(|x| [x, js::number(v), z])),
                         _ => {}
                     }
                 }
@@ -255,21 +257,26 @@ pub fn poligon(nama: &str, u: &[u8]) -> Result<Vec<Vec<[f64; 2]>>, String> {
             "POLYLINE" => poli = Some(vec![]),
             "VERTEX" => {
                 if let Some(p) = &mut poli {
-                    p.push([dxf_angka(g, 10), dxf_angka(g, 20)]);
+                    p.push([dxf_angka(g, 10), dxf_angka(g, 20), dxf_angka(g, 30)]);
                 }
             }
             "SEQEND" => l.extend(poli.take()),
             _ => {}
         });
     }
-    for p in &mut l {
+    let (mut o, mut z) = (vec![], [f64::INFINITY, f64::NEG_INFINITY]);
+    for r in l {
+        let mut p: Vec<[f64; 2]> = r.iter().map(|p| [p[0], p[1]]).collect();
         p.dedup();
         if p.len() > 1 && p.first() == p.last() {
             p.pop();
         }
+        if p.len() > 2 && (0..p.len()).map(|i| (p[i], p[(i + 1) % p.len()])).map(|(a, b)| (a[0] - p[0][0]) * (b[1] - p[0][1]) - (b[0] - p[0][0]) * (a[1] - p[0][1])).sum::<f64>().abs() > 1e-3 {
+            o.push(p);
+            z = r.iter().map(|p| p[2]).filter(|z| z.is_finite()).fold(z, |z, v| [z[0].min(v), z[1].max(v)]);
+        }
     }
-    l.retain(|p| p.len() > 2 && (0..p.len()).map(|i| (p[i], p[(i + 1) % p.len()])).map(|(a, b)| (a[0] - p[0][0]) * (b[1] - p[0][1]) - (b[0] - p[0][0]) * (a[1] - p[0][1])).sum::<f64>().abs() > 1e-3);
-    if l.is_empty() { Err(format!("{nama}: tidak ada poligon tertutup")) } else { Ok(l) }
+    if o.is_empty() { Err(format!("{nama}: tidak ada poligon tertutup")) } else { Ok((o, Some(z).filter(|z| z[0].is_finite() && *z != [0.0; 2]))) }
 }
 /// `parseDelim`: pemisah dari baris pertama, tanda petik, sel kosong menjadi "".
 pub fn tabel(t: &str) -> Vec<Vec<String>> {
@@ -325,11 +332,15 @@ mod uji_poligon {
     fn dari_str_dan_dxf() {
         let kotak = vec![[100.0, 200.0], [150.0, 200.0], [150.0, 260.0], [100.0, 260.0]];
         let s = "aoi,30-Dec-26,,\n0, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000\n1, 200.0, 100.0, 5.0,\n1, 200.0, 150.0, 5.0,\n1, 260.0, 150.0, 5.0,\n1, 260.0, 100.0, 5.0,\n1, 200.0, 100.0, 5.0,\n0, 0.0, 0.0, 0.0,\n2, 1.0, 1.0, 0.0,\n2, 9.0, 9.0, 0.0,\n0, 0.0, 0.0, 0.0,\n0, 0.0, 0.0, 0.0, END\n";
-        assert_eq!(poligon("aoi.str", s.as_bytes()).unwrap(), [kotak.clone()]);
+        assert_eq!(poligon("aoi.str", s.as_bytes()).unwrap(), (vec![kotak.clone()], Some([5.0, 5.0])));
+        // elevasi string yang diabaikan (axis) tidak ikut; elevasi yang semuanya nol = tidak ada
+        assert_eq!(poligon("aoi.str", s.replacen("150.0, 5.0", "150.0, 42.5", 1).as_bytes()).unwrap().1, Some([5.0, 42.5]));
+        assert_eq!(poligon("aoi.str", s.replace(", 5.0,", ", 0.0,").as_bytes()).unwrap().1, None);
         let lw = "0\nSECTION\n2\nENTITIES\n0\nLWPOLYLINE\n70\n1\n10\n100\n20\n200\n10\n150\n20\n200\n10\n150\n20\n260\n10\n100\n20\n260\n0\nENDSEC\n0\nEOF\n";
-        assert_eq!(poligon("a.dxf", lw.as_bytes()).unwrap(), [kotak.clone()]);
-        let v = kotak.iter().map(|p| format!("0\nVERTEX\n10\n{}\n20\n{}\n30\n0\n", p[0], p[1])).collect::<String>();
-        assert_eq!(poligon("a.dxf", format!("0\nSECTION\n2\nENTITIES\n0\nPOLYLINE\n70\n1\n{v}0\nSEQEND\n0\nENDSEC\n0\nEOF\n").as_bytes()).unwrap(), [kotak]);
+        assert_eq!(poligon("a.dxf", lw.as_bytes()).unwrap(), (vec![kotak.clone()], None));
+        assert_eq!(poligon("a.dxf", lw.replace("LWPOLYLINE\n", "LWPOLYLINE\n38\n310\n").as_bytes()).unwrap().1, Some([310.0; 2]));
+        let v = kotak.iter().map(|p| format!("0\nVERTEX\n10\n{}\n20\n{}\n30\n{}\n", p[0], p[1], p[0] + 200.0)).collect::<String>();
+        assert_eq!(poligon("a.dxf", format!("0\nSECTION\n2\nENTITIES\n0\nPOLYLINE\n70\n1\n{v}0\nSEQEND\n0\nENDSEC\n0\nEOF\n").as_bytes()).unwrap(), (vec![kotak], Some([300.0, 350.0])));
         assert!(poligon("a.dxf", b"0\nEOF\n").is_err());
     }
 }
