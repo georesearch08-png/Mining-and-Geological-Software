@@ -8,7 +8,7 @@ use eframe::egui::{self, Align, Align2, Color32, FontId, Frame, Key, Layout, Pan
 use eframe::egui_wgpu;
 use nw_core::bor::JenisBor;
 use nw_core::hitung::{Kurva, MIN_BLOK, MIN_KOMPOSIT, Par, Putusan};
-use nw_core::kriging::{MAKS, Pas};
+use nw_core::kriging::{MAKS, Pas, Tipe};
 use nw_core::lapor;
 use nw_core::simulasi::{MAKS_REALISASI, MIN_REALISASI};
 use nw_core::vario::{Jenis, Struktur};
@@ -645,6 +645,15 @@ impl App {
         catatan(ui, "Ordinary kriging per domain. Blok yang belum terisi diteruskan ke pass berikutnya.");
         self.pilih_domain(ui);
         let Some(n) = self.tanda.nama.get(self.domain).cloned() else { return catatan(ui, "Belum ada domain. Buka komposit dan wireframe.") };
+        ui.horizontal(|ui| {
+            ui.label("Tipe deposit");
+            if ui.button("Vein").on_hover_text("Mengisi nilai awal semua domain: pass 0,5 / 1 / 3 × range, paling banyak 4 komposit per lubang, blok 5 m. Semua tetap bisa diubah.").clicked() {
+                self.terapkan_tipe(Tipe::Vein);
+            }
+            if ui.button("Laterit").on_hover_text("Mengisi nilai awal semua domain: pass 1 / 2 / 3 × range, paling banyak 2 komposit per lubang, blok setengah spasi bor dan setinggi komposit. Semua tetap bisa diubah.").clicked() {
+                self.terapkan_tipe(Tipe::Laterit);
+            }
+        });
         let d = self.par.domain.entry(n.clone()).or_default();
         let range = d.vario.struktur.iter().rev().find(|s| s.sill > 0.0).map(|s| s.range);
         let banyak = d.pas.len() > 1;

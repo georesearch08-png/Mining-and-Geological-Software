@@ -125,6 +125,15 @@ pub struct DataBor {
     pub tanpa_kadar: usize,
 }
 impl DataBor {
+    /// Spasi bor: median jarak mendatar tiap collar ke collar terdekatnya.
+    pub fn spasi(&self) -> Option<f64> {
+        let c = &self.collar;
+        let mut d: Vec<f64> = (0..c.len())
+            .filter_map(|i| (0..c.len()).filter(|&j| j != i).map(|j| libm::hypot(c[i].p[0] - c[j].p[0], c[i].p[1] - c[j].p[1])).filter(|d| *d > 0.0).min_by(f64::total_cmp))
+            .collect();
+        d.sort_by(f64::total_cmp);
+        d.get(d.len() / 2).copied()
+    }
     pub fn siap(&self) -> bool {
         !self.collar.is_empty() && !self.assay.is_empty()
     }
@@ -396,6 +405,15 @@ mod uji {
     use super::*;
     fn tabel(s: &str) -> Tabel {
         Tabel::baca(s.as_bytes()).unwrap()
+    }
+    #[test]
+    fn spasi_bor_dari_collar() {
+        let mut b = DataBor::default();
+        assert_eq!(b.spasi(), None);
+        // kisi 25 m, satu lubang kembar di titik yang sama tidak dihitung sebagai jarak nol
+        b.collar = (0..12).map(|i| Collar { id: i.to_string(), p: [(i % 4) as f64 * 25.0, (i / 4) as f64 * 25.0, 0.0] }).collect();
+        b.collar.push(Collar { id: "kembar".into(), p: [0.0, 0.0, 5.0] });
+        assert_eq!(b.spasi(), Some(25.0));
     }
     #[test]
     fn jenis_tabel_ditebak() {

@@ -8,7 +8,7 @@ use nw_core::bor::{CatatanBor, DataBor, JenisBor, OpsiKomposit, PetaBor, SumberD
 use nw_core::data::{self, Blok, Catatan, Komposit, Peta, Tabel};
 use nw_core::eksperimen::Lag;
 use nw_core::hitung::{self, Hasil, Par, Tanda};
-use nw_core::kriging::{Kriging, blok_dari_wireframe};
+use nw_core::kriging::{Kriging, Tipe, blok_dari_wireframe, pas_tipe};
 use nw_core::mesh::{self, Mesh};
 use nw_core::padat::Padat;
 use nw_core::simulasi::{HasilSim, Simulasi};
@@ -457,6 +457,23 @@ impl App {
         let inti = |p: &Par| p.domain.iter().map(|(n, d)| (n.clone(), d.vario.clone(), d.top_cut, d.pas.clone())).collect::<Vec<_>>();
         self.krig.as_ref().is_some_and(|p| self.krig_basi || inti(p) != inti(&self.par) || (self.b_buatan && p.smu != self.par.smu))
     }
+    /// Nilai awal pencarian semua domain menurut tipe deposit; bila blok dibuat aplikasi, juga ukuran bloknya.
+    /// Laterit: blok setengah spasi bor (kelipatan 5 m) dan setinggi komposit.
+    pub fn terapkan_tipe(&mut self, t: Tipe) {
+        for n in self.tanda.nama.clone() {
+            self.par.domain.entry(n).or_default().pas = pas_tipe(t);
+        }
+        if self.b.isi.is_empty() || self.b_buatan {
+            self.par.smu = match t {
+                Tipe::Vein => [5.0; 3],
+                Tipe::Laterit => {
+                    let xy = self.bor.spasi().map_or(self.par.smu[0], |s| ((s / 10.0).round() * 5.0).max(5.0));
+                    [xy, xy, if self.cat_bor.is_some() { self.opsi_kom.panjang } else { 1.0 }]
+                }
+            };
+        }
+        self.par_ubah(true);
+    }
     /// Block model yang dibuka dipakai apa adanya; tanpa block model, blok seukuran SMU dibuat dari wireframe.
     pub fn mulai_kriging(&mut self, setel: bool) {
         if self.b.isi.is_empty() || self.b_buatan {
@@ -733,6 +750,28 @@ mod uji {
             a.lanjut_kerja(0.01);
         }
         assert!(a.pesan.as_ref().is_some_and(|p| p.0), "{:?}", a.pesan);
+    }
+    /// Tombol tipe deposit mengisi pencarian semua domain, dan ukuran blok bila blok dibuat aplikasi.
+    #[test]
+    fn tipe_deposit_mengisi_pencarian() {
+        let mut a = App::baru(false);
+        a.buka_contoh();
+        let smu = a.par.smu;
+        // block model dari CSV: ukuran blok tidak disentuh
+        a.terapkan_tipe(Tipe::Laterit);
+        assert!(a.basi && a.par.smu == smu && a.tanda.nama.len() > 1);
+        assert!(a.tanda.nama.iter().all(|n| a.par.domain[n].pas == pas_tipe(Tipe::Laterit)));
+        assert!(pas_tipe(Tipe::Laterit).iter().all(|p| p.per_lubang == 2) && pas_tipe(Tipe::Laterit)[0].radius == 1.0);
+        a.b = Sumber::default();
+        a.data_berubah();
+        // tanpa data bor: lebar blok tetap, tinggi 1 m
+        a.terapkan_tipe(Tipe::Laterit);
+        assert_eq!(a.par.smu, [smu[0], smu[0], 1.0]);
+        a.bor.collar = (0..9).map(|i| nw_core::bor::Collar { id: i.to_string(), p: [(i % 3) as f64 * 50.0, (i / 3) as f64 * 50.0, 0.0] }).collect();
+        a.terapkan_tipe(Tipe::Laterit);
+        assert_eq!(a.par.smu, [25.0, 25.0, 1.0]);
+        a.terapkan_tipe(Tipe::Vein);
+        assert!(a.par.smu == [5.0; 3] && a.tanda.nama.iter().all(|n| a.par.domain[n].pas == nw_core::kriging::pas_bawaan()));
     }
     /// Hanya komposit, wireframe, dan parameter: blok, kriging, kalibrasi, dan simulasi dibuat aplikasi.
     #[test]

@@ -50,7 +50,7 @@ const contoh = ['komposit.csv', 'block_model.csv', 'VN_01.obj', 'VN_02.obj', 'pa
   await cocok(p, 'data contoh');
   // kriging dengan setel otomatis, lalu simulasi; bilah kemajuan bergerak terus, jadi layar diam = selesai
   await klik(p, 43, 364);
-  await klik(p, 1175, 745, 120);
+  await klik(p, 1175, 775, 120);
   await foto(p, 'kriging');
   await klik(p, 45, 492);
   await klik(p, 1185, 217, 600);

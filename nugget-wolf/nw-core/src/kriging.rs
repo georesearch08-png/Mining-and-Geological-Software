@@ -21,6 +21,20 @@ pub struct Pas {
 pub fn pas_bawaan() -> Vec<Pas> {
     [0.5, 1.0, 3.0].map(|radius| Pas { radius, min: 3, maks: 16, per_lubang: 4 }).into()
 }
+/// Bentuk deposit, untuk nilai awal pencarian.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Tipe {
+    Vein,
+    Laterit,
+}
+/// Pass awal menurut tipe deposit. Laterit: lapisan tipis dengan bor tegak, jadi radius pass pertama satu range penuh dan
+/// paling banyak dua komposit per lubang, supaya setiap blok ditaksir dari lebih dari satu lubang.
+pub fn pas_tipe(t: Tipe) -> Vec<Pas> {
+    match t {
+        Tipe::Vein => pas_bawaan(),
+        Tipe::Laterit => [1.0, 2.0, 3.0].map(|radius| Pas { radius, min: 3, maks: 16, per_lubang: 2 }).into(),
+    }
+}
 /// Batas `maks`, juga jumlah terbanyak yang dicoba saat menyetel.
 pub const MAKS: usize = 40;
 /// komposit terdekat yang diperiksa sebelum batas per lubang
