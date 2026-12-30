@@ -152,6 +152,7 @@ fn kepala_asli(m: &Model) -> Option<(Kepala, Vec<String>)> {
 }
 /// `tanggal` = YYYYMMDD untuk nama berkas; `n_dasar` = jumlah blok sebelum blok tambahan estimasi.
 pub fn tulis(m: &Model, n_dasar: usize, tanggal: &str) -> Result<Mdl, String> {
+    crate::estimasi::tolak_rotasi(m)?;
     let (k, tambahan, asli) = match kepala_asli(m) {
         Some((k, t)) => (k, t, true),
         None => (kepala_baru(m)?, vec![], false),

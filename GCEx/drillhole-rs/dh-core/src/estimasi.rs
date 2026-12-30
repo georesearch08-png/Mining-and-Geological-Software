@@ -346,6 +346,9 @@ pub struct Terpasang {
 /// `meApply`
 pub fn pasang(dasar: &Model, t: &Toko, gm: &Gm) -> Terpasang {
     let asal = atribut_asal(dasar, Some(t));
+    if dasar.rot.is_some() {
+        return Terpasang { m: Arc::new(dasar.clone()), n_dasar: dasar.n, asal, letak: vec![None; t.b.len()] };
+    }
     let mut m = dasar.clone();
     let tambah: Vec<&Baris> = t.b.iter().filter(|b| b.jenis == 2).collect();
     let (n0, n) = (dasar.n, dasar.n + tambah.len());
@@ -795,10 +798,18 @@ pub fn keadaan(a: &Bahan, d: &Domain, t: Option<&Toko>, o: &Opsi) -> Result<Kead
     Ok(Keadaan { pertama: lama.is_none(), lubang: berubah(lama, &jejak(a.b, &c)).0, parameter: t.and_then(|t| t.par.get(&d.id)).is_some_and(|x| *x != ph) })
 }
 
+/// Menulis atau menyusun blok di sumbu lapangan salah untuk model berotasi, jadi ditolak (`bxTolakRot`)
+pub fn tolak_rotasi(m: &Model) -> Result<(), String> {
+    if m.rot.is_none() {
+        return Ok(());
+    }
+    Err("Block model ini berotasi. Estimasi ke dalam blok, kerangka blok (AOI), dan ekspor .mdl belum mendukung model berotasi, jadi dihentikan. Tampilan 3D, sayatan, saringan, dan laporan grade × tonase tetap bisa dipakai.".into())
+}
 /// `meRun` sampai `meCommit`: estimasi ulang blok yang terpengaruh di semua domain `ikut`. Hasilnya simpanan baru; yang lama tidak diubah.
 /// Kesalahan per domain tidak menghentikan domain lain. `Ok(None)` = dibatalkan.
 #[allow(clippy::type_complexity)]
 pub fn jalankan(a: &Bahan, dasar: &Model, toko: Option<&Toko>, ikut: &[String], o: &Opsi, maju: &Maju) -> Result<Option<(Toko, Vec<(String, String)>)>, String> {
+    tolak_rotasi(dasar)?;
     let kosong = Toko::default();
     let t = pasang(dasar, toko.unwrap_or(&kosong), a.gm);
     let (jam, off, m) = (waktu::sekarang(), a.b.offset, &t.m);
@@ -1166,6 +1177,7 @@ impl Aoi {
         let topo = topo.filter(|_| self.topo);
         let mut isi: HashSet<Kunci> = HashSet::new();
         if let Some(m) = dasar.filter(|_| self.isi) {
+            tolak_rotasi(m)?;
             let k = |i: usize, v: f64| ((v - self.batas[2 * i]) / self.blok[i]).floor() as i64;
             for q in (0..m.n).filter(|q| m.sx[*q] > 0.0) {
                 let (p, s) = ([m.x[q], m.y[q], m.z[q]], ukuran(m, q));
@@ -1317,6 +1329,7 @@ pub struct HasilUji {
 }
 /// `SK.uji`: validasi silang dan grade terhadap tonase. Block model tidak berubah. `None` = dibatalkan.
 pub fn uji_skenario(a: &Bahan, d: &Domain, s: &Skenario, cutoff: Option<&[f64]>, m: &Model, sg: f64, maju: &Maju) -> Result<Option<HasilUji>, String> {
+    tolak_rotasi(m)?;
     let p = Par::dari(&s.est).ok_or("Parameter skenario tidak lengkap.")?;
     let sasaran = komposit(a.b, a.gm, d, &p, false, &[])?;
     let c = if p.hard { sasaran.clone() } else { komposit(a.b, a.gm, d, &p, true, &[])? };

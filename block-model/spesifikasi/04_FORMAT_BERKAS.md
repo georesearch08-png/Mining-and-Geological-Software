@@ -25,7 +25,15 @@ Biner, **big-endian**, octree. Contoh penulis yang ringkas: `uji_emas/permukaan/
 - Atribut kalkulasi menyimpan rumus (mis. `IIF(...)`), tidak punya nilai per blok; dihitung saat dibaca. Teks boleh berpetik tunggal atau ganda.
 - Atribut bisa punya deskripsi (teks + 0). Lebar nilai bawaan bervariasi, jadi pembaca harus mencoba beberapa lebar lalu memeriksa
   bahwa atribut berikutnya terbaca sah (`web-src/mdlattr.js`).
-- **Rotasi belum didukung.** `uji_b.mdl` yang disimpan Surpac dibutuhkan untuk mempelajarinya. Sampai itu ada, tolak dengan pesan jelas. Berkas berotasi dikenali dari baris `Rotated` sesudah `Version 4.0`.
+- **Berkas berotasi** (Block Model HTML 0.24.131, native 0.14.0; Drill Hole HTML 0.25.6) dikenali dari baris `Rotated` sesudah `Version 4.0`.
+  Susunannya dipelajari dari dua ekspor Leapfrog Geo dan cocok dengan CSV-nya pada 1.242.423 blok; berkas berotasi yang disimpan **Surpac sendiri**
+  (`uji_b.mdl`) belum pernah diperiksa. Bedanya dari tabel di atas:
+  - urutan 3 menjadi lima int32: 2, tingkat blok induk, tingkat minimum sumbu X, Y, Z. Angka pertama selain 2 ditolak dengan pesan jelas;
+  - sesudah urutan 4 ada enam belas float64: matriks 4 × 4 per baris. Lapangan = sudut asal + matriks × koordinat lokal (kolom = arah sumbu X, Y, Z model);
+  - kunci 64 bit = kata kedua × 2³² + kata pertama; empat bit terendah = tingkat, lalu mulai bit 4 per tingkat: bit Z, Y, X. Sumbu yang sudah mencapai
+    tingkat minimumnya tidak punya bit. Ukuran per sumbu = akar ÷ 2^min(tingkat, minimum sumbu itu);
+  - penutup `FF FF FF F0 FF FF FF FF`; angka kosong −1e30 (dibaca sebagai kosong, juga pada berkas biasa).
+  - Menulis berkas berotasi belum didukung dan ditolak. Kunci jawaban: `uji_emas/rotasi/`, dibuat `tools/uji/mdl_rotasi.py` tanpa kode GC-Ex.
 - Atribut asli dan yang tidak dikenal harus bertahan saat ekspor kembali.
 
 ## 2. `.str` dan `.dtm` Surpac
@@ -41,7 +49,7 @@ Kolom dikenali dari nama, bisa dipetakan ulang, dan pilihannya diingat. Cara mem
 
 ## 4. CSV block model
 Pusat blok + atribut. Bila kolom ukuran tidak ada, ukuran dihitung dari **semua** baris, bukan cuplikan (bug volume 4 kali; diperbaiki di 0.24.126).
-Sudut rotasi (Bearing) diisi saat impor; `.mdl` belum menyimpan atau membaca rotasi.
+Sudut rotasi (Bearing) diisi saat impor CSV; pada `.mdl` rotasinya dibaca dari berkas (bagian 1).
 
 ## 5. Keluaran dig block dan as-mined
 - `.str` teks dan biner: nomor string = nomor kelas; deskripsi D1, D2, … memuat nama, tonase, kadar.

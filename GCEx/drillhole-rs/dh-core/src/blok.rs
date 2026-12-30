@@ -65,9 +65,8 @@ pub fn dari_kerja(work: &Value) -> Result<Option<Model>, String> {
 
 /// Setengah sisi blok sebagai vektor: sepanjang x, y, dan z model.
 fn setengah(m: &Model, i: usize) -> [P3; 3] {
-    let (ex, ey) = m.rot.as_ref().map_or(([1.0, 0.0], [0.0, 1.0]), |r| (r.ex, r.ey));
-    let [a, b, c] = [m.sx[i], m.sy[i], m.sz[i]].map(|s| s as f64 / 2.0);
-    [[ex[0] * a, ex[1] * a, 0.0], [ey[0] * b, ey[1] * b, 0.0], [0.0, 0.0, c]]
+    let (e, s) = (m.sumbu(), [m.sx[i], m.sy[i], m.sz[i]]);
+    std::array::from_fn(|k| e[k].map(|v| v * s[k] as f64 / 2.0))
 }
 fn lokal(m: &Model, i: usize, off: [f64; 2]) -> P3 {
     [m.x[i] - off[0], m.y[i] - off[1], m.z[i]]
@@ -138,7 +137,7 @@ mod uji {
     fn model(rot: Option<f64>) -> Model {
         // 3 × 2 × 1 blok 10 × 5 × 2 m
         let mut m = Model { n: 6, rot: rot.map(crate::model::Rotasi::baru), ..Default::default() };
-        let (ex, ey) = m.rot.as_ref().map_or(([1.0, 0.0], [0.0, 1.0]), |r| (r.ex, r.ey));
+        let [ex, ey, _] = m.sumbu();
         for i in 0..6 {
             let (a, b) = ((i % 3) as f64 * 10.0, (i / 3) as f64 * 5.0);
             m.x.push(100.0 + a * ex[0] + b * ey[0]);

@@ -292,3 +292,81 @@ fn kepala_berdeskripsi() {
     let u = [&b[..r], b"Rotated\n", &b[r..]].concat();
     assert!(baca_kepala(&mut std::io::Cursor::new(&u), "uji.mdl").unwrap_err().contains("berotasi"));
 }
+
+/// Berkas .mdl berotasi dan miring lawan `uji_emas/rotasi/jawaban_rotasi.json` (`tools/uji/mdl_rotasi.py`, tanpa kode GC-Ex).
+#[test]
+fn berkas_berotasi() {
+    let u = siapkan(&json_("drillhole-rs/data/lapor.json"));
+    let j = json_("uji_emas/rotasi/jawaban_rotasi.json");
+    for w in j.as_array().unwrap() {
+        let nama = w["model"].as_str().unwrap();
+        let mut f = std::io::Cursor::new(berkas(&format!("uji_emas/rotasi/{nama}.mdl")));
+        let k = baca_kepala(&mut f, nama).unwrap();
+        let m = baca_mdl(&mut f, &k, &OpsiMdl::default(), &mut |_, _, _| true).unwrap();
+        let b = w["blok"].as_array().unwrap();
+        assert_eq!((m.n, k.rot, m.rot.as_ref().unwrap().miring()), (b.len(), 0, nama == "rotasi_miring"));
+        for (i, b) in b.iter().enumerate() {
+            let h = |k: usize| b[k].as_f64().unwrap_or(f64::NAN);
+            (0..3).for_each(|k| assert!(([m.x[i], m.y[i], m.z[i]][k] - h(k)).abs() < 1e-6, "{nama} blok {i}"));
+            assert_eq!([m.sx[i], m.sy[i], m.sz[i]].map(f64::from), [h(3), h(4), h(5)]);
+            assert!(if h(6).is_nan() { m.num["au"][i].is_nan() } else { (m.num["au"][i] as f64 - h(6)).abs() < 1e-6 });
+            assert_eq!(m.kat["batuan"].teks(i), b[7].as_str());
+        }
+        // rentang RL di kepala = tinggi semua sudut blok
+        let z = (0..m.n).flat_map(|i| blok::sudut(&m, i, [0.0; 2])).fold([f64::MAX, f64::MIN], |a, p| [a[0].min(p[2]), a[1].max(p[2])]);
+        assert!((0..2).all(|q| (z[q] - k.rl()[q]).abs() < 1e-3), "{z:?} {:?}", k.rl());
+        assert_eq!(Model::dari_json(&m.ke_json()).unwrap().rot, m.rot);
+        // luas penampang tiap 1 m × 1 m = volume; sisi yang menempel tidak digambar
+        let vol: f64 = (0..m.n).map(|i| m.volume(i)).sum();
+        for (dip, dip_az) in [(0.0, 0.0), (90.0, 90.0), (60.0, 35.0)] {
+            let r = dh_core::sayatan::Bidang { dip, dip_az, pusat: [0.0; 3] }.rangka();
+            let mut v = 0.0;
+            for i in 0..m.n {
+                let s = blok::sudut(&m, i, [5185.0, 8066.0]);
+                let t = s.map(|p| r.sepanjang(r.n, p)).into_iter().fold([f64::MAX, f64::MIN], |a, t| [a[0].min(t), a[1].max(t)]);
+                for p in t[0].floor() as i64..=t[1].ceil() as i64 {
+                    let p = p as f64 + 0.5;
+                    let g = if blok::di_slab(&m, i, [5185.0, 8066.0], &r, p, 0.0) { blok::irisan(&r, p, &s) } else { vec![] };
+                    for q in 1..g.len().saturating_sub(1) {
+                        let (a, b) = ([0, 1, 2].map(|k| g[q][k] - g[0][k]), [0, 1, 2].map(|k| g[q + 1][k] - g[0][k]));
+                        let n = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+                        v += dh_core::sayatan::kali(n, n).sqrt() / 2.0;
+                    }
+                }
+            }
+            dekat(v, vol, 2e-3, nama);
+        }
+        let semua: Vec<usize> = (0..m.n).collect();
+        assert!(blok::sisi_luar(&m, &semua).len() < 6 * m.n * 3 / 4);
+        for l in w["lapor"].as_array().unwrap() {
+            let (b, h, apa) = (&l["batas"], &l["harap"], format!("{nama} {}", l["nama"]));
+            let mut kerja = u.work.clone();
+            kerja["map"]["F"] = json!([{"id": "uji", "name": "uji", "closed": true, "pts": b["poly"]}]);
+            let src = Sumber::baru(Arc::new(u.d.clone()), &kerja, &u.b, &u.g, &u.solid);
+            let off = u.b.offset;
+            let topo = b["topo"].as_array().map(|t| {
+                let t: Vec<f64> = t.iter().map(|v| v.as_f64().unwrap()).collect();
+                Arc::new(move |x: f64, y: f64| Some(t[0] + t[1] * (x + off[0] - 5000.0) + t[2] * (y + off[1] - 8000.0))) as Fz
+            });
+            let mut o = Atur { kadar: "au".into(), batas: Batas::Tidak, cutoff: "0".into(), grup: Kelompok::Bench, tinggi: 5.0, ..Atur::bawaan(&m, &u.unsur, ["", ""], None, false) };
+            o.z1 = b["z1"].as_f64().map_or(String::new(), |v| v.to_string());
+            o.poligon = if b["poly"].is_array() { "uji".into() } else { String::new() };
+            let ganti = (topo, None);
+            let r = lapor::hitung(&m, [None; 3], &o, &src, Some(&ganti)).unwrap();
+            let t = lapor::total(&r.baris[0]);
+            dekat(t.vol, h["volume"].as_f64().unwrap(), 1e-9, &apa);
+            dekat(t.kadar(0), h["au"].as_f64().unwrap(), 1e-6, &apa);
+            let q = h["bench"].as_object().unwrap();
+            assert_eq!(q.len(), r.baris[0].len(), "{apa}");
+            q.iter().for_each(|(b, v)| dekat(r.baris[0][&Grup::Bench(b.parse().unwrap())].vol, v.as_f64().unwrap(), 1e-9, &apa));
+            if ganti.0.is_some() {
+                o.proporsi = true;
+                assert!(lapor::hitung(&m, [None; 3], &o, &src, Some(&ganti)).err().unwrap().contains("berotasi"));
+            }
+        }
+        // yang belum didukung ditolak, bukan memberi angka yang salah
+        assert!(dh_core::mdl_tulis::tulis(&m, m.n, "20261230").err().unwrap().contains("berotasi"));
+        let e = dh_core::estimasi::jalankan(&dh_core::estimasi::Bahan { b: &u.b, gm: &u.g, solid: &u.solid }, &m, None, &[], &Default::default(), &Default::default());
+        assert!(e.err().unwrap().contains("berotasi"));
+    }
+}

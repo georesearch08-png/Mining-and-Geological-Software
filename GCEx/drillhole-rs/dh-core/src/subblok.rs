@@ -80,16 +80,18 @@ impl SubMin {
         let tk = |k: &str| d[k].as_u64().map(|v| v as usize);
         let akar = d["root"].as_array().filter(|a| a.len() == 3).map(|a| [0, 1, 2].map(|k| a[k].as_f64().unwrap_or(f64::NAN)));
         let kepala = || Some(tingkat_kepala(&baca_ta(&d["hraw"]).ok()?.iter().map(|&b| b as u8).collect::<Vec<_>>(), tk("nmB")?));
-        let (lf, lh) = (tk("maxF"), kepala().unwrap_or(0));
-        let dari_akar = akar.and_then(|r| SubMin::dari_akar(r, lh, lf, lf.or(tk("maxL")).unwrap_or(0)));
+        // berkas berotasi: tingkat minimum disebut per sumbu
+        let ax = d["ax"].as_array().filter(|a| a.len() == 3).map(|a| [0, 1, 2].map(|k| a[k].as_u64().unwrap_or(0) as usize));
+        let (lf, lh) = (tk("maxF"), ax.map_or_else(|| kepala().unwrap_or(0), |a| a.into_iter().max().unwrap()));
+        let dari_akar = akar.and_then(|r| SubMin::dari_akar(r, ax, lh, lf, lf.or(tk("maxL")).unwrap_or(0)));
         dari_akar.unwrap_or_else(|| {
             let u = [&m.sx, &m.sy, &m.sz].map(|s| s.iter().map(|&v| v as f64).filter(|v| *v > 0.0).fold(f64::INFINITY, f64::min));
             SubMin { u, asal: if d.is_object() { AsalSub::Muat } else { AsalSub::Berkas }, oto: u, berkas: None }
         })
     }
-    /// `lh` = tingkat menurut header, `lf` = tingkat terdalam di seluruh berkas, `ada` = tingkat terdalam yang diketahui
-    pub fn dari_akar(akar: [f64; 3], lh: usize, lf: Option<usize>, ada: usize) -> Option<SubMin> {
-        let uk = |l: usize| akar.map(|r| r * 2f64.powi(-(l as i32)));
+    /// `ax` = tingkat minimum per sumbu (berkas berotasi), `lh` = tingkat menurut header, `lf` = tingkat terdalam di seluruh berkas, `ada` = tingkat terdalam yang diketahui
+    pub fn dari_akar(akar: [f64; 3], ax: Option<[usize; 3]>, lh: usize, lf: Option<usize>, ada: usize) -> Option<SubMin> {
+        let uk = |l: usize| [0, 1, 2].map(|k| akar[k] * 2f64.powi(-(ax.map_or(l, |a| l.min(a[k])) as i32)));
         if lh > 0 && lh >= ada {
             return Some(SubMin { u: uk(lh), asal: AsalSub::Header, oto: uk(lh), berkas: lf.filter(|&l| lh > l).map(uk) });
         }
