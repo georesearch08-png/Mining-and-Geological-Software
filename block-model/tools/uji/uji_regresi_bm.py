@@ -261,6 +261,9 @@ def kasus_rotasi(pg, halaman, P):
     pr = f.with_suffix('.dh3d'); dl.value.save_as(str(pr))
     ctx2, pg2, err2 = halaman()
     pg2.goto(P); pg2.wait_for_function('window.SA && SA.openProjFile && window.Plotly', timeout=120000); pg2.wait_for_timeout(800)
+    r = pg2.evaluate("async (b)=>{try{var f=new File([new Uint8Array(b)],'rotasi_uji.mdl'),H=await SA.mdlHead(f),m=await SA.readMDL(f,function(){},{});return [m.n,m.x[0],H.rl];}catch(e){return [e.message];}}", b)
+    rl = [min(B[i][0][2] - sum(abs(mt[2][k]) * B[i][1][k] for k in range(3)) / 2 for i in range(len(B))), max(B[i][0][2] + sum(abs(mt[2][k]) * B[i][1][k] for k in range(3)) / 2 for i in range(len(B)))]
+    cek('13g .mdl berotasi sebagai berkas pertama (viewer belum dimuat), rentang RL %s' % r[-1], r[0] == len(B) and abs(r[1] - B[0][0][0]) < 1e-6 and max(abs(r[2][k] - rl[k]) for k in (0, 1)) < 1e-3, r)
     pg2.evaluate("(function(){var i=document.createElement('input');i.type='file';i.id='ujiBuka';i.onchange=function(){SA.openProjFile(i.files[0]);};document.body.appendChild(i);})()")
     pg2.set_input_files('#ujiBuka', str(pr))
     pg2.wait_for_function('window.BX && BX.m && BX.m.n > 0', timeout=600000); pg2.wait_for_timeout(2500)

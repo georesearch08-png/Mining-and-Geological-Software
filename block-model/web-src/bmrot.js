@@ -48,12 +48,6 @@
       return m;
     },
 
-    /* matriks 4 x 4 per baris dari kepala .mdl: lapangan = titik asal + matriks x lokal. null = tidak diputar */
-    dariMatriks: function (M) {
-      var ex = [M[0], M[4], M[8]], ey = [M[1], M[5], M[9]], ez = [M[2], M[6], M[10]];
-      if (Math.abs(ex[0] - 1) < 1e-9 && Math.abs(ey[1] - 1) < 1e-9 && Math.abs(ez[2] - 1) < 1e-9) return null;
-      return { b: normB(Math.atan2(ex[0], ex[1]) / RAD), ex: ex, ey: ey, ez: ez, miring: ez[2] < 1 - 1e-9, mode: 'mdl', px: null, py: null };
-    },
     /* setengah panjang bayangan blok i pada arah n */
     jari: function (m, i, n) { var S = sum3(m.rot), a = function (e) { return Math.abs(n[0] * e[0] + n[1] * e[1] + n[2] * k3(e)); }; return (m.sx[i] * a(S[0]) + m.sy[i] * a(S[1]) + m.sz[i] * a(S[2])) / 2; },
     /* pusat tiap sub-blok (koordinat lapangan); blok dibagi N = [nx, ny, nz] di sumbunya sendiri */

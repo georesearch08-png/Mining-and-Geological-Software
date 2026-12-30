@@ -278,7 +278,7 @@ impl App {
 }
 
 fn ui_mdl(ui: &mut egui::Ui, k: &KepalaMdl, lo: &mut String, hi: &mut String, saring: [(&mut bool, bool); 2], pakai: &mut [bool]) {
-    let z = [k.origin[2], k.origin[2] + k.extent[2]];
+    let z = k.rl();
     egui::Grid::new("mdl_info").num_columns(2).show(ui, |ui| {
         let mut b = |a: &str, v: String| {
             ui.colored_label(tema::redup(), a);

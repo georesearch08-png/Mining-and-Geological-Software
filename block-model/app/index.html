@@ -12949,12 +12949,6 @@ async function Module(moduleArg={}){var moduleRtn;var Module=moduleArg;var ENVIR
       return m;
     },
 
-    /* matriks 4 x 4 per baris dari kepala .mdl: lapangan = titik asal + matriks x lokal. null = tidak diputar */
-    dariMatriks: function (M) {
-      var ex = [M[0], M[4], M[8]], ey = [M[1], M[5], M[9]], ez = [M[2], M[6], M[10]];
-      if (Math.abs(ex[0] - 1) < 1e-9 && Math.abs(ey[1] - 1) < 1e-9 && Math.abs(ez[2] - 1) < 1e-9) return null;
-      return { b: normB(Math.atan2(ex[0], ex[1]) / RAD), ex: ex, ey: ey, ez: ez, miring: ez[2] < 1 - 1e-9, mode: 'mdl', px: null, py: null };
-    },
     /* setengah panjang bayangan blok i pada arah n */
     jari: function (m, i, n) { var S = sum3(m.rot), a = function (e) { return Math.abs(n[0] * e[0] + n[1] * e[1] + n[2] * k3(e)); }; return (m.sx[i] * a(S[0]) + m.sy[i] * a(S[1]) + m.sz[i] * a(S[2])) / 2; },
     /* pusat tiap sub-blok (koordinat lapangan); blok dibagi N = [nx, ny, nz] di sumbunya sendiri */
@@ -14232,7 +14226,14 @@ SA.mdlParseHead=function(u,N,fname){var dv=new DataView(u.buffer,u.byteOffset,u.
   if(!(RT[0]>0&&RT[1]>0&&RT[2]>0&&EX[0]>0))throw new Error('Header .mdl tidak dikenali (ukuran model).');
   /* daftar atribut: web-src/mdlattr.js (dipakai juga GC-Ex Drillhole) */var R=mdlAttrs(u,p,na,putar?15:31),A=R.A;p=R.p;
   p+=4;need(p,0);var ST=A.filter(function(a){return !a.calc;}),recMin=8;ST.forEach(function(a){recMin+=a.type===3||a.type===1?4:8;});
-  return{name:nm.s.replace(/\.mdl$/i,''),fname:fname,N:N,origin:O,root:RT,extent:EX,rot:rot,attrs:A,stored:ST,data:p,recMin:recMin,estN:Math.round((N-p)/recMin),hraw:u.slice(0,p),nmA:nm0,nmB:nm.p-1,ax:ax,putar:MR?BMR.dariMatriks(MR):null};};
+  var Q=MR?SA.mdlPutar(MR):null;
+  return{name:nm.s.replace(/\.mdl$/i,''),fname:fname,N:N,origin:O,root:RT,extent:EX,rot:rot,attrs:A,stored:ST,data:p,recMin:recMin,estN:Math.round((N-p)/recMin),hraw:u.slice(0,p),nmA:nm0,nmB:nm.p-1,ax:ax,putar:Q,rl:SA.mdlRL(O,EX,Q)};};
+/* m.rot dari matriks 4 x 4 per baris di kepala .mdl: lapangan = titik asal + matriks x lokal; null = tidak diputar. Di sini, bukan di bmrot.js:
+   berkas pertama dibuka sebelum viewer (dan BMR) dimuat */
+SA.mdlPutar=function(M){var ex=[M[0],M[4],M[8]],ey=[M[1],M[5],M[9]],ez=[M[2],M[6],M[10]],d1=function(v){return Math.abs(v-1)<1e-9;};if(d1(ex[0])&&d1(ey[1])&&d1(ez[2]))return null;
+  return{b:(Math.atan2(ex[0],ex[1])*180/Math.PI+360)%360,ex:ex,ey:ey,ez:ez,miring:ez[2]<1-1e-9,mode:'mdl',px:null,py:null};};
+/* rentang RL model dari kepala; model miring: dari kedelapan sudut kotaknya */
+SA.mdlRL=function(O,EX,Q){var a=O[2],b=O[2];(Q?[Q.ex[2],Q.ey[2],Q.ez[2]]:[0,0,1]).forEach(function(c,k){if(c<0)a+=c*EX[k];else b+=c*EX[k];});var r=function(v){return Math.round(v*1000)/1000;};return Q&&Q.miring?[r(a),r(b)]:[a,b];};
 /* ukuran blok tingkat l; ax = tingkat minimum per sumbu (berkas berotasi), null = sama untuk semua sumbu */
 function mdlSisi(RT,ax,l){return[0,1,2].map(function(k){return RT[k]*Math.pow(2,-(ax?Math.min(l,ax[k]):l));});}
 /* L = banyaknya tingkat octree menurut header (int32 ketiga sesudah nama dan deskripsi model; yang kedua = tingkat blok induk); sub-blok minimum = akar / 2^L. 0 = tidak terbaca */
@@ -14262,7 +14263,7 @@ SA.readMDL=async function(f,prog,opt){opt=opt||{};var H=opt.head||await SA.mdlHe
   /* 0.24.84: opt.scan(cx,cy,cz,level,VAL) = pindai saja; blok TIDAK disimpan (nilai atribut blok itu di VAL[k][0]). Dipakai
      Ringkasan seluruh model per RL dengan batas pit / topografi atas seluruh file (mdlsum.js bsStream). */
   var SC=typeof opt.scan==='function'?opt.scan:null;
-  var maxN=opt.maxN>0?opt.maxN:Infinity,nOver=0,HB=isFinite(maxN)?new Float64Array(Math.ceil(H.extent[2]/0.25)+2):null;
+  var maxN=opt.maxN>0?opt.maxN:Infinity,nOver=0,HB=isFinite(maxN)?new Float64Array(Math.ceil((H.rl[1]-H.rl[0])/0.25)+2):null;
   var cnt=ST.length,isC=ST.map(function(a){return a.type===3;}),isI=ST.map(function(a){return a.type===1;});
   while(off<N&&!done){if(opt.cancel&&opt.cancel())throw new Error('Pembacaan dibatalkan.');
     var end=Math.min(N,off+CH),u=new Uint8Array(await f.slice(off,end).arrayBuffer());
@@ -14278,7 +14279,7 @@ SA.readMDL=async function(f,prog,opt){opt=opt||{};var H=opt.head||await SA.mdlHe
       if(cz+hz<=zLo||cz-hz>=zHi){keep=false;nZ++;}
       else if(PG){var zp=SA.surfAt(PG,cx,cy);if(!(zp<cz+hz)&&!(Lv<lvMin&&SA.surfKotak(PG,cx,cy,hx,hy,-Infinity,cz+hz))){keep=false;nPit++;}}
       if(keep&&TG){var zt=SA.surfAt(TG,cx,cy);if(zt===zt){if(!(cz-hz<zt)&&!(Lv<lvMin&&SA.surfKotak(TG,cx,cy,hx,hy,cz-hz,Infinity))){keep=false;nTopo++;}}else nTopoOut++;}
-      if(keep&&HB){var hb=Math.ceil((cz+hz-O[2])/0.25-1e-9)-1;/* pias menurut PUNCAK blok: sama dengan syarat RL bawah (puncak > RL) */if(hb<0)hb=0;if(hb<HB.length)HB[hb]++;if(n>=maxN){keep=false;nOver++;}}
+      if(keep&&HB){var hb=Math.ceil((cz+hz-H.rl[0])/0.25-1e-9)-1;/* pias menurut PUNCAK blok: sama dengan syarat RL bawah (puncak > RL) */if(hb<0)hb=0;if(hb<HB.length)HB[hb]++;if(n>=maxN){keep=false;nOver++;}}
       if(keep&&n>=cap)alloc(Math.min(Math.ceil(cap*1.6),isFinite(maxN)?Math.max(maxN,65536):Infinity));
       for(var k=0;k<cnt;k++){if(isC[k]){if(q+4>L){p=st;break rec;}var c=dv.getInt32(q);q+=4;if(c<0){var e=q;while(e<L&&u[e]!==0)e++;if(e>=L){p=st;break rec;}dict[-c]=td.decode(u.subarray(q,e));q=e+1;c=-c;}if(keep&&VAL[k])VAL[k][n]=c;}
         else if(isI[k]){if(q+4>L){p=st;break rec;}if(keep&&VAL[k])VAL[k][n]=dv.getInt32(q);q+=4;}
@@ -14303,11 +14304,11 @@ SA.readMDL=async function(f,prog,opt){opt=opt||{};var H=opt.head||await SA.mdlHe
   /* buang atribut bantu yang tidak dipilih */
   if(opt.keep){var ks={};opt.keep.forEach(function(k2){ks[k2]=1;});Object.keys(m.num).forEach(function(k2){if(!ks[k2])delete m.num[k2];});Object.keys(m.cat).forEach(function(k2){if(!ks[k2])delete m.cat[k2];});}
   var s0=Infinity,x0=1e18,x1=-1e18,y0=1e18,y1=-1e18,z0=1e18,z1=-1e18,szs={};for(var i=0;i<n;i++){var a1=m.x[i],b1=m.y[i],c1=m.z[i];if(SX[i]<s0)s0=SX[i];if(SY[i]<s0)s0=SY[i];if(a1<x0)x0=a1;if(a1>x1)x1=a1;if(b1<y0)y0=b1;if(b1>y1)y1=b1;if(c1<z0)z0=c1;if(c1>z1)z1=c1;var kk=LV[i];szs[kk]=(szs[kk]||0)+1;}
-  m.s0=n?s0:1;m.ext=n?[x0,x1,y0,y1,z0,z1]:[O[0],O[0]+H.extent[0],O[1],O[1]+H.extent[1],O[2],O[2]+H.extent[2]];
+  m.s0=n?s0:1;m.ext=n?[x0,x1,y0,y1,z0,z1]:[O[0],O[0]+H.extent[0],O[1],O[1]+H.extent[1],H.rl[0],H.rl[1]];
   var ks2=Object.keys(szs).sort(function(a,b){return szs[b]-szs[a];});m.sizes=ks2.slice(0,3).map(function(v){return LX[v]+'×'+LY[v]+'×'+LZ[v];}).join(', ')+' m (sub-blok, '+ks2.length+' ukuran)';
   var fd=[];if(isFinite(zLo)||isFinite(zHi))fd.push('RL '+(isFinite(zLo)?zLo:'min')+'–'+(isFinite(zHi)?zHi:'max'));if(PG)fd.push('di dalam desain pit');if(TG)fd.push('di bawah topografi');
   if(Q)m.rot=Q;
-  m.mdl={ax:ax,expr:(function(){var o={};A.forEach(function(a){if(a.calc&&a.expr)o[a.name]=String(a.expr);});return o;})(),origin:O,root:RT,extent:H.extent,levels:maxL,rot:rot,attrs:A.map(function(a){return a.name+(a.calc?' (kalkulasi)':'');}),notes:notes,ms:Date.now()-t0,
+  m.mdl={ax:ax,rl:H.rl,expr:(function(){var o={};A.forEach(function(a){if(a.calc&&a.expr)o[a.name]=String(a.expr);});return o;})(),origin:O,root:RT,extent:H.extent,levels:maxL,rot:rot,attrs:A.map(function(a){return a.name+(a.calc?' (kalkulasi)':'');}),notes:notes,ms:Date.now()-t0,
     nRead:nRead,flt:fd.join(' · '),hraw:H.hraw,nmA:H.nmA,nmB:H.nmB,st:ST.map(function(a){return{name:a.name,type:a.type,def:a.def};}),maxL:maxL,maxF:maxF,drop:{rl:nZ,pit:nPit,topo:nTopo},topoOut:nTopoOut,file:H.fname,size:N,over:nOver,hist:nOver?HB:null};
   if(TG&&nTopoOut)notes.push(nTopoOut.toLocaleString()+' blok di luar cakupan topografi tetap dimuat');
   if(rot&&!Q)m.warn='Model .mdl ini memakai rotasi; rotasi dari file .mdl belum dibaca (posisi blok belum diputar). Sementara: ekspor model dari Surpac ke CSV lalu import CSV dengan isian Rotasi model.';
@@ -14385,8 +14386,8 @@ SA.mdlBig=async function(f,path,prog,opt,orig){var D=window.gcexDesktop,t0=Date.
       /* 0.24.83 (pemilik 14 Nov 2026: 39.479.029 blok lolos filter pit -> aplikasi error kehabisan memori). Blok yang lolos
          filter dibatasi mx; bila lebih, jumlah per RL dari bacaan pertama dipakai memilih bagian TERATAS yang muat, lalu
          file dibaca sekali lagi hanya untuk rentang itu. */
-      if(m0.mdl.over){var HB=m0.mdl.hist,zB=m0.mdl.origin[2],tot=m0.n+m0.mdl.over,ak=0,b=HB.length-1;for(;b>=0;b--){if(ak+HB[b]>mx&&ak>0)break;ak+=HB[b];if(ak>mx)break;}
-        var zCut=zB+Math.max(0,b+(ak>mx?0:1))*0.25,zTop=isFinite(opt.zMax)?opt.zMax:zB+m0.mdl.extent[2];m0=null;
+      if(m0.mdl.over){var HB=m0.mdl.hist,zB=m0.mdl.rl[0],tot=m0.n+m0.mdl.over,ak=0,b=HB.length-1;for(;b>=0;b--){if(ak+HB[b]>mx&&ak>0)break;ak+=HB[b];if(ak>mx)break;}
+        var zCut=zB+Math.max(0,b+(ak>mx?0:1))*0.25,zTop=isFinite(opt.zMax)?opt.zMax:m0.mdl.rl[1];m0=null;
         m0=await _r.call(this,f,prog,Object.assign({},opt,{zMin:zCut,maxN:Math.min(Math.max(ak,mx),mx*3)}));
         lebih='Model sangat besar: '+tot.toLocaleString()+' blok lolos filter, melebihi batas memori komputer ini ('+mx.toLocaleString()+' blok). Yang dimuat hanya bagian teratas, RL '+zCut+' \u2013 '+zTop+' ('+m0.n.toLocaleString()+' blok). Rentang berikutnya: isi RL atas '+zCut+' (RL bawah lebih rendah). '+(opt.topo?'':' Nyalakan juga "Hanya di bawah topografi asbuilt" supaya blok udara di atas topografi tidak ikut dihitung.')+' Angka SELURUH pit tanpa memuat semua blok: Ringkasan seluruh model per RL, centang batas desain pit / topografi.';}
       try{var M0=m0.mdl;if(lebih)m0.warn=(m0.warn?m0.warn+' ':'')+lebih;M0.flt=(M0.flt?M0.flt+' · ':'')+'dibaca langsung (filter pit / topografi sambil membaca)';
@@ -14581,10 +14582,10 @@ SA.rasterPoly=function(P,M,x0,y0,c,nx,ny){var n=P.length;if(n<3)return;for(var j
 
 /* ================= panel pilihan import .mdl (dipakai popup awal & dialog Block Model) ================= */
 SA.mdlOptHTML=function(H,pre,av,st){st=st||{};var e=function(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});};
-  var z0=H.origin[2],z1=H.origin[2]+H.extent[2],gb=H.N/1073741824,big=H.N>1.5*1073741824;
+  var z0=H.rl[0],z1=H.rl[1],gb=H.N/1073741824,big=H.N>1.5*1073741824;
   var at=H.attrs.map(function(a){var on=st.keep?st.keep.indexOf(a.name)>=0:true;return '<label><input type=checkbox class="'+pre+'_at" value="'+e(a.name)+'"'+(on?' checked':'')+'>'+e(a.name)+' <small style="color:var(--mu)">'+(a.calc?'kalkulasi':a.type===3?'teks':'angka')+'</small></label>';}).join('');
   return '<div class="mdlo"><div class="cmh">Block model Surpac (.mdl) &middot; '+(gb>=1?gb.toFixed(2)+' GB':(H.N/1048576).toFixed(0)+' MB')+' &middot; &plusmn;'+(H.estN/1e6).toFixed(1)+' juta blok</div>'+
-    '<div class="hint" style="font-size:12px">Origin E '+H.origin[0]+' &middot; N '+H.origin[1]+' &middot; Z '+z0+' &middot; ukuran model '+H.extent.join(' &times; ')+' m &middot; RL model '+z0+' &ndash; '+z1+'</div>'+
+    '<div class="hint" style="font-size:12px">Origin E '+H.origin[0]+' &middot; N '+H.origin[1]+' &middot; Z '+H.origin[2]+' &middot; ukuran model '+H.extent.join(' &times; ')+' m &middot; RL model '+z0+' &ndash; '+z1+'</div>'+
     '<div class="mdlg"><div><label>RL bawah</label><input type="number" step="any" id="'+pre+'_lo" placeholder="'+z0+'" value="'+(st.lo!=null?st.lo:'')+'"></div><div><label>RL atas</label><input type="number" step="any" id="'+pre+'_hi" placeholder="'+z1+'" value="'+(st.hi!=null?st.hi:'')+'"></div>'+
     '<label class="sw'+(av.pit?'':' dis')+'"><input type="checkbox" id="'+pre+'_pit"'+(av.pit?'':' disabled')+((st.pit!=null?st.pit:av.pit&&big)?' checked':'')+'>Hanya di dalam desain pit'+(av.pit?'':' <small>(import desain pit dulu)</small>')+'</label>'+
     '<label class="sw'+(av.topo?'':' dis')+'"><input type="checkbox" id="'+pre+'_topo"'+(av.topo?'':' disabled')+((st.topo!=null?st.topo:av.topo&&big)?' checked':'')+'>Hanya di bawah topografi asbuilt'+(av.topo?'':' <small>(import topografi dulu)</small>')+'</label></div>'+

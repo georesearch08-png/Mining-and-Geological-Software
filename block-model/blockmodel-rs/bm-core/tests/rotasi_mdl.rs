@@ -43,6 +43,9 @@ fn sama_dengan_jawaban_emas() {
             assert_eq!(m.kat["batuan"].teks(i), b[7].as_str());
         }
         assert_eq!(m.miring(), nama == "rotasi_miring");
+        // rentang RL di kepala memuat semua blok, dan tidak lebih lebar dari kotak model
+        let z = (0..m.n).fold([f64::MAX, f64::MIN], |a, i| [a[0].min(m.z[i] - m.jari(i, 2)), a[1].max(m.z[i] + m.jari(i, 2))]);
+        assert!((0..2).all(|q| (z[q] - k.rl()[q]).abs() < 1e-3), "{z:?} {:?}", k.rl());
         // simpan proyek lalu buka lagi: rotasinya persis sama
         assert_eq!(Model::dari_json(&m.ke_json()).unwrap().rot, m.rot);
 

@@ -34,7 +34,8 @@ struct K { @invariant @builtin(position) p: vec4<f32>, @location(0) c: vec4<f32>
   let w = u.sx.xyz * d.x + u.sy.xyz * d.y + u.sz.xyz * d.z;
   let nw = u.sx.xyz * n.x + u.sy.xyz * n.y + u.sz.xyz * n.z;
   var o: K;
-  o.j = u.potong.w - dot(u.potong.xyz, pos + w);
+  // sisi yang menghadap pemirsa di belakang bidang iris berimpit dengan sisi blok sebelahnya: cukup satu yang digambar
+  o.j = select(u.potong.w - dot(u.potong.xyz, pos + w), -1.0, dot(u.potong.xyz, nw) * t > 0.0);
   o.p = u.mvp * vec4<f32>(pos + w, 1.0);
   // cahaya.w = 0: warna rata (penampang 2D, supaya warnanya sama dengan legenda)
   let l = mix(1.0, 0.62 + 0.38 * abs(dot(nw, normalize(u.cahaya.xyz))), u.cahaya.w);

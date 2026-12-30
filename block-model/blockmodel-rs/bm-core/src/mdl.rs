@@ -751,6 +751,15 @@ impl KepalaMdl {
     pub fn tingkat(&self) -> usize {
         self.ax.map_or_else(|| crate::subblok::tingkat_kepala(&self.mentah, self.nm.1), |a| a.into_iter().max().unwrap())
     }
+    /// `SA.mdlRL`: rentang RL model; model miring dari kedelapan sudut kotaknya
+    pub fn rl(&self) -> [f64; 2] {
+        let z = self.putar.as_ref().map_or([0.0, 0.0, 1.0], |r| r.sumbu().map(|e| e[2]));
+        let mut o = [self.origin[2]; 2];
+        for (c, e) in z.iter().zip(self.extent) {
+            o[(*c >= 0.0) as usize] += c * e;
+        }
+        if self.putar.as_ref().is_some_and(Rotasi::miring) { o.map(|v| js::r_fixed(v, 3)) } else { o }
+    }
     /// ukuran sisi blok per level: x, y, z
     pub fn sisi(&self) -> [[f64; 32]; 3] {
         std::array::from_fn(|k| std::array::from_fn(|l| self.root[k] * 2f64.powi(-(self.ax.map_or(l, |a| l.min(a[k])) as i32))))
@@ -952,6 +961,7 @@ pub fn baca_mdl(f: &mut (impl Read + std::io::Seek), k: &KepalaMdl, opsi: &OpsiM
     // batas memori: di atasnya tidak ada yang disimpan, hanya dihitung per 0,25 m supaya pengguna diberi rentang RL yang muat
     let muat = opsi.maks_blok.unwrap_or(batas_memori() / (37 + 4 * isi.iter().filter(|i| **i).count()));
     let mut hist: Vec<usize> = vec![];
+    let dasar = k.rl()[0];
     let mut n_lolos = 0usize;
     let disimpan = std::cell::Cell::new(0);
     // blok INDUK (tingkat di atas sub-blok minimum) dipertahankan bila KOTAKNYA menyentuh area pit / topografi, bukan hanya pusatnya;
@@ -986,7 +996,7 @@ pub fn baca_mdl(f: &mut (impl Read + std::io::Seek), k: &KepalaMdl, opsi: &OpsiM
         }
         n_lolos += 1;
         // blok ikut bila sisi atasnya di atas RL bawah, jadi dihitung menurut sisi atas
-        let h = (((cz + hz - o[2]) / 0.25).ceil() - 1.0).max(0.0) as usize;
+        let h = (((cz + hz - dasar) / 0.25).ceil() - 1.0).max(0.0) as usize;
         if h < 1 << 20 {
             if hist.len() <= h {
                 hist.resize(h + 1, 0);
@@ -1021,7 +1031,7 @@ pub fn baca_mdl(f: &mut (impl Read + std::io::Seek), k: &KepalaMdl, opsi: &OpsiM
         }
         return Err(format!(
             "Model terlalu besar untuk dimuat sekaligus: {} blok lolos filter, batasnya {}. Bagian teratas yang muat: isi RL bawah {}. Bisa juga dibatasi dengan desain pit / topografi, atau kurangi atribut yang dibaca.",
-            js::ribuan(n_lolos), js::ribuan(muat), js::angka(o[2] + b as f64 * 0.25)
+            js::ribuan(n_lolos), js::ribuan(muat), js::angka(dasar + b as f64 * 0.25)
         ));
     }
     let n = x.len();
@@ -1110,7 +1120,7 @@ pub fn baca_mdl(f: &mut (impl Read + std::io::Seek), k: &KepalaMdl, opsi: &OpsiM
         NilaiBawaan::Teks(s) => json!(s),
     };
     m.mdl = json!({
-        "expr": ekspresi, "origin": js::larik(&o), "root": js::larik(&rt), "extent": js::larik(&k.extent), "levels": maks_l, "rot": k.rot, "ax": k.ax,
+        "expr": ekspresi, "origin": js::larik(&o), "root": js::larik(&rt), "extent": js::larik(&k.extent), "levels": maks_l, "rot": k.rot, "ax": k.ax, "rl": k.rl(),
         "attrs": k.atribut.iter().map(|a| format!("{}{}", a.nama, if a.kalkulasi { " (kalkulasi)" } else { "" })).collect::<Vec<_>>(),
         "notes": catatan, "ms": waktu::sekarang() - t0, "nRead": n_baca, "flt": saring.join(" · "),
         "hraw": crate::model::ta("Uint8Array", &k.mentah), "nmA": k.nm.0, "nmB": k.nm.1,
