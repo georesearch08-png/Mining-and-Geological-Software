@@ -114,8 +114,29 @@ fn acuan_simulasi() {
         std::fs::write(jalur, &isi).unwrap();
     }
     assert_eq!(isi, std::fs::read_to_string(jalur).unwrap().replace("\r\n", "\n"));
-    let l = nw_core::lapor::blok(&b, &t, &h, Some(&s));
-    assert!(l.lines().all(|l| l.split(',').count() == 14) && l.lines().count() == b.len() + 1);
+    let kelas: Vec<_> = b.iter().zip(&x.mutu).map(|(b, m)| m.as_ref().map(|m| x.par().ambang.nilai(b.pas.parse().unwrap(), m))).collect();
+    let density = vec![2.5; b.len()];
+    let u = [nw_core::lapor::Lembar { unsur: "Au", persen: false, kadar: b.iter().map(|b| b.kadar).collect(), pas: b.iter().map(|b| b.pas.as_str()).collect(), nn: &h.nn, mutu: &x.mutu, sim: Some(&s) }];
+    let a = nw_core::lapor::atribut(&b, &t, &u, &density, &kelas);
+    let l = nw_core::lapor::blok(&b, &a);
+    assert!(l.lines().all(|l| l.split(',').count() == 6 + 12 + 5) && l.lines().count() == b.len() + 1);
+    // CSV-nya bisa dibuka lagi: kadar, pass, dan domain sama
+    let c = Tabel::baca(l.as_bytes()).unwrap();
+    let p = Peta::blok(&c);
+    assert!(p.lain.is_empty(), "{:?}", p.lain.iter().map(|i| &c.kolom[*i]).collect::<Vec<_>>());
+    let lagi = data::blok(&c, &p, None).unwrap().0;
+    assert!(lagi.iter().zip(&b).all(|(a, b)| a.kadar == b.kadar && a.pas == b.pas && a.domain == b.domain && a.uk == b.uk && a.density == Some(2.5)));
+    nw_core::mdl::tulis("a.mdl", &b, &a).unwrap();
+    // tonase per kelas pada cut-off 0 dan 1 berjumlah sama dengan grade-tonase
+    let r = nw_core::lapor::tonase(&b, &t, &u, &density, &kelas, 0, 0.0);
+    assert!(r.len() >= 4 && r.iter().all(|r| r.kelas.is_some()));
+    for (c, no) in [(0.0, 0), (1.0, 4)] {
+        let r = nw_core::lapor::tonase(&b, &t, &u, &density, &kelas, 0, c);
+        let (ton, metal) = (r.iter().map(|r| r.ton).sum::<f64>(), r.iter().map(|r| r.unsur[0].metal).sum::<f64>());
+        assert_eq!(h.cutoff[no], c);
+        assert!((ton / h.total.kriging[no].ton - 1.0).abs() < 1e-9 && (metal / h.total.kriging[no].metal - 1.0).abs() < 1e-9);
+    }
+    assert!(nw_core::lapor::sumber_daya(&b, &t, &u, &density, &kelas, 0, &[0.0, 1.0], &x.par().ambang).contains("Indicated,2,7,0.45,2,50"));
 }
 
 /// Sesudah Setel otomatis, pass yang masih terlalu beragam tidak lagi disuruh menambah maksimum komposit: itu sudah dicoba semua.
