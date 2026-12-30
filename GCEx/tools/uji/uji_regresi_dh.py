@@ -327,7 +327,7 @@ HITUNG_ROT = r"""async (a)=>{var J=a.J,O=J.asal,W=window,simpan={},ganti=functio
 
 
 def kasus_hitung_berotasi(pg):
-    """14. Menghitung ke dalam model berotasi (0.25.8). Jawaban dari tools/uji/rotasi_estimasi.py: rumus baku, tanpa kode GC-Ex."""
+    """14. Menghitung ke dalam model berotasi (0.25.9). Jawaban dari tools/uji/rotasi_estimasi.py: rumus baku, tanpa kode GC-Ex."""
     d = ROOT / 'uji_emas' / 'rotasi'
     J = json.loads((d / 'jawaban_estimasi.json').read_text(encoding='utf-8'))
     r = pg.evaluate(HITUNG_ROT, {'J': J, 'b': list((d / 'rotasi_estimasi.mdl').read_bytes())})
