@@ -82,7 +82,6 @@
       if (!(q && q.x && q.x.length) || !api('surf')) return null;
       return { n: 'file ' + q.name, tin: false, f: api('surf')(q) };
     }
-    /* 0.24.75: survei yang diimport dari panel ini disimpan sebagai node Data Referensi BESERTA titik aslinya; hitungan
     var a = k.split(':'), v = null;
     try { spL(a[1]).forEach(function (x) { if (x.id === a[2]) v = x; }); } catch (e) {}
     if (!v) return null;

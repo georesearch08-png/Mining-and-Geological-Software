@@ -12,6 +12,7 @@ Kasus:
      (bug 11-12-2026: header < 10 tingkat -> Surpac hanya membaca 1 blok dari 706.954; lihat Handoff_GCEx_MDL_Writer.md).
   8. Batas permukaan P08 (ukuran sub-blok minimum, sub-blok 0,25 m, blok induk di tepi area, blok lebih dari 65.536 sub-blok).
   9. Batas permukaan S1-S5 lewat berkas .mdl + .str/.dtm (uji_emas/permukaan/uji_permukaan_app.py --ketat), proses tersendiri.
+  10. Reporting > Pit & progres: progres dua topografi dan per desain pit pada permukaan datar (bug 0.25.2).
 Pakai : python tools/uji/uji_regresi_dh.py [--html path/ke/index.html]   (keluar 0 bila semua LULUS, 1 bila ada GAGAL)
 Tambahkan kasus setiap perbaikan bug / fitur baru Drillhole.
 """
@@ -195,6 +196,20 @@ def kasus_ukuran_csv(pg):
         benar(r['B']) and 'dikoreksi' in r['B']['warn'] and 'dikoreksi' not in r['C']['warn'], '' if benar(r['B']) else r['B'])
 
 
+def kasus_pit_progres(pg):
+    """Bug 0.25.2 (30 Des 2026): komentar yang tidak ditutup di rppit.js mematikan pembacaan versi Data Spasial, sehingga Reporting > Pit &
+    progres selalu gagal ("v is not defined"). Memakai kisi 100 x 100 blok 10 m dari kasus 7 dan permukaan datar RL 380, 350, dan 320."""
+    r = pg.evaluate("""async ()=>{var x0=Math.round(offX),y0=Math.round(offY),titik=function(z){var L=['X,Y,Z'];for(var i=-1;i<12;i++)for(var j=-1;j<12;j++)L.push((x0+100*i)+','+(y0+100*j)+','+z);return L.join('\\n');};
+      for(var q of [['topo','awal',380],['topo','akhir',350],['pit','dangkal',350],['pit','dalam',320]])await spAdd(q[0],{files:[new File([titik(q[2])],q[1]+'.csv')]});
+      var id=function(r,n){return 'sp:'+r+':'+spL(r).filter(function(v){return v.name.indexOf(n)>=0;})[0].id;};RP.o=null;var o=rpO();o.sg=2;o.cuts='0';
+      var jalan=function(){RPX.run();if(!RPX.res)return RPX.msg;return RPX.res.rows.map(function(w){var n=0,v=0,t=0,G=w.res.rows[0].G;Object.keys(G).forEach(function(k){n+=G[k].n;v+=G[k].v;t+=G[k].t;});return [n,v,t];});};
+      RPX.mode='tt';RPX.ta=id('topo','awal');RPX.tb=id('topo','akhir');var a=jalan();
+      RPX.mode='pit';RPX.topo=id('topo','awal');RPX.pits=[id('pit','dangkal'),id('pit','dalam')];return {tt:a,pit:jalan()};}""")
+    satu = [30000, 3e7, 6e7]
+    cek('10a progres topografi RL 380 ke 350: %s (harus %s: blok, m3, t)' % (r['tt'], [satu]), r['tt'] == [satu])
+    cek('10b per desain pit RL 350 dan 320: %s (harus %s)' % (r['pit'], [satu, [60000, 6e7, 12e7]]), r['pit'] == [satu, [60000, 6e7, 12e7]])
+
+
 with sync_playwright() as pw:
     ctx, pg, err = konteks(pw); ctx2 = None
     try:
@@ -257,6 +272,8 @@ with sync_playwright() as pw:
         kasus_blok_induk(pg)
         # 7. ukuran blok CSV tanpa kolom ukuran (bug 24 Des 2026)
         kasus_ukuran_csv(pg)
+        # 10. Reporting > Pit & progres (bug 0.25.2); memakai block model kasus 7
+        kasus_pit_progres(pg)
         # 8. batas permukaan P08
         kasus_p08(pg)
         kasus_pecah_di_aplikasi(pg)
