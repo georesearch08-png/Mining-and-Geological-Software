@@ -8,6 +8,7 @@ use crate::mesh::Mesh;
 use crate::sayatan::kali;
 use serde_json::{Map, Value};
 use std::collections::HashMap;
+use std::sync::Arc;
 
 /// Elevasi topografi aktif: interpolasi linear di segitiganya (`TINZ`); di luar itu rata-rata titik sekitar (`topoZ` lama). Koordinat lokal.
 pub struct Topo {
@@ -50,15 +51,17 @@ impl Topo {
         (!p.is_empty()).then_some(Topo { p, sel, v, t, cs, sel_t })
     }
     pub fn z(&self, x: f64, y: f64) -> Option<f64> {
-        let di = self.sel_t.get(&kisi(x, y, self.cs)).into_iter().flatten().find_map(|&k| {
+        self.di_segitiga(x, y).or_else(|| self.sekitar(x, y))
+    }
+    /// Hanya di dalam cakupan segitiganya.
+    pub fn di_segitiga(&self, x: f64, y: f64) -> Option<f64> { self.sel_t.get(&kisi(x, y, self.cs)).into_iter().flatten().find_map(|&k| {
             let [a, b, c] = self.t[k as usize].map(|i| self.v[i as usize]);
             let den = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]);
             let wa = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (y - c[1])) / den;
             let wb = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (y - c[1])) / den;
             let wc = 1.0 - wa - wb;
             (den.abs() >= 1e-12 && [wa, wb, wc].iter().all(|w| *w >= -1e-9)).then(|| wa * a[2] + wb * b[2] + wc * c[2])
-        });
-        di.or_else(|| self.sekitar(x, y))
+        })
     }
     /// Rata-rata berbobot 1/jarak² dari titik dalam 10, 20, lalu 30 m.
     fn sekitar(&self, x: f64, y: f64) -> Option<f64> {
@@ -236,13 +239,15 @@ impl Par {
     }
     /// `imAniso`
     fn putar(&self, s: f64, d: f64) -> [f64; 2] {
-        let [a, b] = self.a;
-        if (a - b).abs() < 1e-9 {
-            return [s, d];
-        }
-        let (g, c, n) = ((a * b).sqrt(), self.pitch.cos(), self.pitch.sin());
-        [(c * s + n * d) * g / a, (-n * s + c * d) * g / b]
+        putar(self.a, self.pitch, s, d)
     }
+}
+fn putar([a, b]: [f64; 2], pitch: f64, s: f64, d: f64) -> [f64; 2] {
+    if (a - b).abs() < 1e-9 {
+        return [s, d];
+    }
+    let (g, c, n) = ((a * b).sqrt(), pitch.cos(), pitch.sin());
+    [(c * s + n * d) * g / a, (-n * s + c * d) * g / b]
 }
 
 /// Titik masukan: 0 = string, 1 = kontak bor, 2 = titik sambung ke induk.
@@ -419,6 +424,7 @@ fn inti(r2: f64) -> f64 {
     if r2 > 0.0 { 0.5 * r2 * r2.ln() } else { 0.0 }
 }
 /// `imTpsR`: thin-plate spline teregularisasi di koordinat ternormalisasi; kontak bor 100 kali lebih ketat dari string.
+#[derive(Debug)]
 struct Tps {
     x: Vec<[f64; 2]>,
     w: Vec<f64>,
@@ -604,6 +610,35 @@ pub struct Solid {
     /// akhir segitiga permukaan HW dan FW; sisanya dinding ujung
     pub bagian: [usize; 2],
     pub r: Ringkasan,
+    /// permukaan HW dan FW; tidak ada bila batasnya wireframe impor
+    pub muka: Option<Arc<Muka>>,
+}
+/// Permukaan HW dan FW yang bisa dihitung di mana saja pada bidang vein.
+#[derive(Debug)]
+pub struct Muka {
+    pub fr: Kerangka,
+    h: Tps,
+    w: Tps,
+    a: [f64; 2],
+    pitch: f64,
+    pub res: f64,
+}
+impl Muka {
+    /// Jarak bidang tengah vein dari bidang kerangka.
+    pub fn tengah(&self, s: f64, d: f64) -> f64 {
+        let [x, y] = putar(self.a, self.pitch, s, d);
+        (self.h.di(x, y) + self.w.di(x, y)) / 2.0
+    }
+}
+/// `frameMesh`: pusat dan sumbu utama titik-titik mesh, untuk solid dari wireframe impor.
+pub fn kerangka_mesh(m: &Mesh, off: [f64; 2]) -> Kerangka {
+    let (c, s) = sebaran(m.v.iter().map(|p| ([p[0] - off[0], p[1] - off[1], p[2]], 1.0)));
+    let norm = |v: P3| { let l = kali(v, v).sqrt(); v.map(|x| x / if l == 0.0 { 1.0 } else { l }) };
+    let daya = |v: P3| (0..40).fold(v, |v, _| norm(s.map(|b| kali(b, v))));
+    let tegak = |v: P3, u: P3| { let k = kali(v, u); norm([0, 1, 2].map(|i| v[i] - u[i] * k)) };
+    let u = daya([1.0, 0.3, 0.1]);
+    let v = tegak(daya(tegak([0.2, 1.0, 0.4], u)), u);
+    Kerangka { c, u, v, n: norm([u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]) }
 }
 
 /// `imEmpty`: lubang tanpa vein yang menembus bidang tengah vein: letak dan radius penipisannya.
@@ -859,7 +894,8 @@ pub fn bangun(b: &Bor, gm: &Gm, d: &Domain, topo: Option<&Topo>) -> Result<Solid
             }
         }
     }
-    Ok(Solid { m, bagian, r })
+    let muka = Some(Arc::new(Muka { fr, h: gh, w: gw, a: p.a, pitch: p.pitch, res: r.res }));
+    Ok(Solid { m, bagian, r, muka })
 }
 impl Ringkasan {
     /// Interval flag yang titik tengahnya di dalam solid atau di atas topografi.

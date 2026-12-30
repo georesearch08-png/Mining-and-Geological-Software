@@ -283,7 +283,7 @@ fn satu(b: &Bor, gm: &Gm, d: &Domain, wf: Option<&Mesh>, topo: Option<&Topo>) ->
             let w = Dalam::baru(m, b.offset);
             let mut r = Ringkasan { volume: solid::volume(m).abs(), terbuka: w.terbuka, ..Default::default() };
             r.periksa(b, gm, d, &w, topo);
-            Ok(Solid { m: m.clone(), bagian: [m.t.len(); 2], r })
+            Ok(Solid { m: m.clone(), bagian: [m.t.len(); 2], r, muka: None })
         }
         (Some(n), None) => Err(format!("Wireframe {n} tidak ada lagi di proyek.")),
         _ => solid::bangun(b, gm, d, topo),

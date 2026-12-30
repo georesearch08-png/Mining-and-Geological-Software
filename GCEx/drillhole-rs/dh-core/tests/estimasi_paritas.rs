@@ -1,13 +1,16 @@
 //! Geostatistik dan Model Estimation native = versi HTML. Kunci jawaban: `alat/rekam_estimasi.py`, data latihan kecil rekaan.
 use dh_core::bor::{Bor, Masukan, data};
 use dh_core::domain::{self, Gm, Kolom};
+use dh_core::estimasi::{self, Aoi, Bahan, Baris, Opsi, Salin, Toko};
 use dh_core::geostat::{self, Analisis, Atur, Lag, Saring, Stat, Trans};
 use dh_core::krige::{self, AturKna, AturUji, Maju, Pass};
 use dh_core::sayatan::{Bidang, Slab};
-use dh_core::solid::Topo;
+use dh_core::solid::{self, Solid, Topo};
 use dh_core::spasial::{self, Peran};
 use dh_core::tabel::Tabel;
 use serde_json::{Value as J, json};
+use std::collections::HashMap;
+use std::sync::Arc;
 
 fn f(v: &J) -> f64 {
     v.as_f64().unwrap_or(f64::NAN)
@@ -214,4 +217,189 @@ fn uji_estimasi_dan_kna() {
     k.ukuran.iter().zip(j["bres"].as_array().unwrap()).for_each(|(r, q)| sama(&r.2, q));
     let r = k.hasil[k.usul.unwrap()];
     assert_eq!(json!([r.radius, r.maks]), json!([f(&j["rec"][0]), j["rec"][1]]));
+}
+
+fn jam() -> i64 {
+    dh_core::waktu::sekarang()
+}
+fn solid_semua(u: &Uji) -> HashMap<String, Arc<Solid>> {
+    u.g.dom.iter().map(|d| (d.id.clone(), Arc::new(solid::bangun(&u.b, &u.g, d, Some(&u.t)).unwrap()))).collect()
+}
+fn sama_nilai(a: &J, b: &J, tol: f64, apa: &str) {
+    match (a, b) {
+        (J::Number(_), J::Number(_)) => dekat(f(a), f(b), tol, apa),
+        (J::Array(x), J::Array(y)) => {
+            assert_eq!(x.len(), y.len(), "{apa}: {a} {b}");
+            x.iter().zip(y).enumerate().for_each(|(i, (a, b))| sama_nilai(a, b, tol, &format!("{apa}[{i}]")));
+        }
+        (J::Object(x), J::Object(y)) => {
+            assert_eq!(x.keys().collect::<Vec<_>>(), y.keys().collect::<Vec<_>>(), "{apa}");
+            x.iter().for_each(|(k, a)| sama_nilai(a, &y[k], tol, &format!("{apa}.{k}")));
+        }
+        _ => assert_eq!(a, b, "{apa}"),
+    }
+}
+/// Baris hasil dalam urutan kolom `MEF` HTML tanpa tanggal.
+fn kolom(b: &Baris) -> Vec<f64> {
+    vec![b.p[0], b.p[1], b.p[2], b.s[0], b.s[1], b.s[2], b.est, b.pass as f64, b.sor, b.ke, b.kv, b.ns as f64, b.nh as f64, b.dmin, b.spasi, b.jenis as f64, b.run as f64, b.idw]
+}
+fn sama_run(u: &Uji, t: &Toko, j: &J) {
+    let ket = j["ket"].as_str().unwrap();
+    assert_eq!(t.b.len() as f64, f(&j["n"]), "{ket}");
+    let k = ["x", "y", "z", "sx", "sy", "sz", "est", "pass", "sor", "ke", "kv", "ns", "nh", "dmin", "spasi", "type", "run", "idw"];
+    for (i, k) in k.iter().enumerate() {
+        dekat(t.b.iter().map(|b| kolom(b)[i]).sum(), f(&j["jum"][k]), 1e-7, &format!("{ket}: jumlah {k}"));
+    }
+    for (i, e) in j["ex"].as_array().unwrap().iter().enumerate() {
+        assert_eq!(t.ex_b[i], e[0].as_str().unwrap());
+        dekat(t.b.iter().map(|b| b.ex[i]).sum(), f(&e[1]), 1e-7, &format!("{ket}: {}", e[0]));
+    }
+    for r in j["b"].as_array().unwrap() {
+        let b = t.b.iter().find(|b| (0..3).all(|i| b.p[i] == f(&r[i + 1]))).unwrap();
+        assert_eq!(u.g.cari(&b.dom).unwrap().nama, r[7].as_str().unwrap());
+        let r: Vec<f64> = r.as_array().unwrap()[1..].iter().filter(|v| v.is_number()).map(f).collect();
+        kolom(b).iter().zip(&r).enumerate().for_each(|(i, (a, h))| dekat(*a, *h, 1e-7, &format!("{ket}: blok {:?} {}", b.p, k[i])));
+    }
+    let id = t.run.last().unwrap()["id"].clone();
+    let l: Vec<J> = t.run.iter().filter(|r| r["id"] == id).map(|r| { let mut r = r.clone(); ["date", "ms", "user", "domId"].iter().for_each(|k| drop(r.as_object_mut().unwrap().shift_remove(*k))); r }).collect();
+    sama_nilai(&json!(l), &j["run"], 1e-6, &format!("{ket}: catatan run"));
+}
+#[test]
+fn estimasi_blok_validasi_dan_skenario() {
+    let mut u = siapkan();
+    let j = u.j.clone();
+    let [l1, _, l2] = u.dom.clone();
+    let mut solid = solid_semua(&u);
+    // kerangka blok
+    let d = Aoi::bawaan(&u.b, None, true);
+    let batas = |j: &J| ["x0", "x1", "y0", "y1", "zb", "zt"].map(|k| f(&j[k]));
+    assert_eq!(d.batas, batas(&j["aoiDef"]));
+    let o = Aoi { batas: batas(&j["aoi"]), blok: [10.0, 10.0, 5.0], nama: "Kerangka uji".into(), ..d };
+    let (dasar, h) = o.bangun(&u.b, None, Some(&u.t)).unwrap();
+    assert_eq!(json!([dasar.n, h.topo, dasar.ukuran]), json!([j["bm"]["n"], j["bm"]["out"]["topo"], j["bm"]["sizes"]]));
+    assert_eq!(dasar.ext.to_vec(), j["bm"]["ext"].as_array().unwrap().iter().map(f).collect::<Vec<_>>());
+    for q in j["bm"]["xyz"].as_array().unwrap() {
+        let i = f(&q[0]) as usize;
+        assert_eq!([dasar.x[i], dasar.y[i], dasar.z[i]], [f(&q[1]), f(&q[2]), f(&q[3])]);
+    }
+    // parameter domain dari Geostatistik
+    let a = lensa1(&u);
+    let ps = pass([(1.0, 4, 12, 4), (1.5, 3, 12, 4), (2.5, 2, 8, 0)]);
+    let mut est = estimasi::dari_analisis(&a, &ps, [3, 3, 2], &J::Null, jam()).unwrap();
+    let tanpa_tanggal = |v: &J| { let mut v = v.clone(); v["date"] = "".into(); v };
+    sama_nilai(&tanpa_tanggal(&est), &tanpa_tanggal(&j["est"]), 1e-9, "parameter");
+    est["date"] = j["est"]["date"].clone();
+    for d in [&l1, &l2] {
+        u.g.cari_mut(d).unwrap().atur_lain("est", est.clone());
+    }
+    let setel = |g: &mut Gm, d: &str, l: &[(&str, J)]| { let mut e = g.cari(d).unwrap().lain("est").clone(); l.iter().for_each(|(k, v)| e[*k] = v.clone()); g.cari_mut(d).unwrap().atur_lain("est", e) };
+    // lima run berurutan
+    let mut toko: Option<Toko> = None;
+    let mut ops = Opsi::default();
+    let ikut = [l1.clone(), l2.clone()];
+    for (i, r) in j["run"].as_array().unwrap().iter().enumerate() {
+        match i {
+            2 => {
+                setel(&mut u.g, &l2, &[("hard", true.into()), ("va", "vein".into()), ("sr", json!([60, 45, 20])), ("lim", json!({"d": 35, "pre": "SIM"})), ("tc", 3.into())]);
+                ops.ex.insert("Ag".into(), 40.0);
+            }
+            3 => setel(&mut u.g, &l1, &[("hard", true.into())]),
+            4 => {
+                let q = &j["lepas"];
+                u.g.setel(q[0].as_str().unwrap(), f(&q[1]), f(&q[2]), None);
+                solid = solid_semua(&u);
+            }
+            _ => {}
+        }
+        let a = Bahan { b: &u.b, gm: &u.g, solid: &solid };
+        let (t, galat) = estimasi::jalankan(&a, &dasar, toko.as_ref(), &ikut, &ops, &Maju::default()).unwrap().unwrap();
+        assert!(galat.is_empty(), "{galat:?}");
+        sama_run(&u, &t, r);
+        // simpan dan buka lagi; HTML menyimpan sebagian kolom sebagai f32
+        let lagi = Toko::baca(&t.tulis()).unwrap().unwrap();
+        assert_eq!((lagi.b.len(), &lagi.sig, &lagi.par, lagi.tulis()["B"].to_string()), (t.b.len(), &t.sig, &t.par, t.tulis()["B"].to_string()));
+        toko = Some(t);
+    }
+    let toko = toko.unwrap();
+    let a = Bahan { b: &u.b, gm: &u.g, solid: &solid };
+    let t = estimasi::pasang(&dasar, &toko, &u.g);
+    let p = &j["pasang"];
+    assert_eq!(json!([t.m.n, t.m.num.keys().collect::<Vec<_>>(), t.m.kat.keys().collect::<Vec<_>>(), [json!(t.m.kat["domain_est"].kamus), json!(t.m.kat["domain_est"].jumlah)]]), json!([p["n"], p["num"], p["cat"], p["dom"]]));
+    for (k, h) in ["au_est", "au_final", "est_pass", "est_type", "est_run"].iter().zip(p["jum"].as_array().unwrap()) {
+        dekat(t.m.num[*k].iter().map(|v| *v as f64).sum(), f(h), 1e-6, k);
+    }
+    let mut lepas = t.m.clone();
+    estimasi::lepas(&mut lepas, &toko);
+    assert_eq!((lepas.n, lepas.num.len(), lepas.kat.len()), (dasar.n, dasar.num.len(), dasar.kat.len()));
+    for (d, v) in [&l1, &l2].into_iter().zip(j["valid"].as_array().unwrap()) {
+        sama_nilai(&estimasi::validasi(&a, u.g.cari(d).unwrap(), &t, &toko).unwrap().json(), v, 1e-6, "validasi");
+    }
+    // tanggal run ikut tertulis di CSV
+    let potong = |s: &str| { let k: Vec<&str> = s.split(',').collect(); k.iter().enumerate().filter(|(i, _)| *i != 16).map(|x| *x.1).collect::<Vec<_>>().join(",") };
+    let csv: Vec<String> = estimasi::csv_blok(&t, &toko).split("\r\n").take(4).map(potong).collect();
+    assert_eq!(csv, j["csvBlok"].as_array().unwrap().iter().map(|s| potong(s.as_str().unwrap())).collect::<Vec<_>>());
+    let r = estimasi::csv_run(&toko);
+    assert_eq!(r.split("\r\n").next(), j["csvRun"][0].as_str());
+    assert_eq!(r.trim_end().split("\r\n").count(), 11);
+    // salin parameter dan skenario
+    estimasi::salin(&mut u.g, &l2, &l1, Salin { variogram: true, pencarian: true, ..Default::default() }, jam()).unwrap();
+    sama_nilai(&tanpa_tanggal(u.g.cari(&l2).unwrap().lain("est")), &tanpa_tanggal(&j["salin"]), 1e-9, "salinan");
+    let d = u.g.cari_mut(&l1).unwrap();
+    estimasi::simpan_skenario(d, "A", jam());
+    let mut e = d.lain("est").clone();
+    (e["P"][0]["max"], e["tc"]) = (6.into(), 0.into());
+    e.as_object_mut().unwrap().shift_remove("hard");
+    d.atur_lain("est", e);
+    estimasi::simpan_skenario(d, "B", jam());
+    for q in j["sk"].as_array().unwrap() {
+        let d = u.g.cari(&l1).unwrap();
+        let s = estimasi::skenario(d).into_iter().find(|s| q["n"] == s.nama.as_str()).unwrap();
+        let co: Option<Vec<f64>> = d.lain("skCo").as_array().map(|c| c.iter().map(f).collect());
+        let h = estimasi::uji_skenario(&Bahan { b: &u.b, gm: &u.g, solid: &solid }, d, &s, co.as_deref(), &t.m, 2.6, &Maju::default()).unwrap().unwrap();
+        let d = u.g.cari_mut(&l1).unwrap();
+        estimasi::terima_uji(d, h);
+        let s = d.lain("sk").as_array().unwrap().iter().find(|s| s["n"] == q["n"]).unwrap();
+        for k in ["cv", "gt", "nIn"] {
+            sama_nilai(&s[k], &q[k], 1e-7, &format!("skenario {} {k}", q["n"]));
+        }
+    }
+    let d = u.g.cari_mut(&l1).unwrap();
+    assert_eq!(*d.lain("skCo"), j["skCo"]);
+    let (nama, alasan) = estimasi::opini(d).unwrap();
+    assert_eq!(json!({"nama": nama, "alasan": alasan}), j["opini"]);
+    estimasi::pakai_skenario(d, "A", jam());
+    assert_eq!((d.lain("est")["src"].as_str(), d.lain("est")["hard"].as_bool()), (Some("Horizontal Z 243.5 m (Skenario: A)"), Some(true)));
+    estimasi::hapus_skenario(d, "A");
+    estimasi::hapus_skenario(d, "B");
+    assert!(d.lain("sk").is_null() && d.lain("skA").is_null() && d.lain("skCo").is_null());
+}
+/// Solid yang lebih luas dari block model diisi blok tambahan, dan kembali hilang saat hasilnya dihapus.
+#[test]
+fn blok_tambahan_dan_isi_kekosongan() {
+    let mut u = siapkan();
+    let solid = solid_semua(&u);
+    let l2 = u.dom[2].clone();
+    let est = u.j["est"].clone();
+    u.g.cari_mut(&l2).unwrap().atur_lain("est", est);
+    let o = Aoi { batas: ["x0", "x1", "y0", "y1", "zb", "zt"].map(|k| f(&u.j["aoi"][k])), blok: [10.0, 10.0, 5.0], topo: false, nama: "Penuh".into(), ..Aoi::bawaan(&u.b, None, false) };
+    let penuh = o.bangun(&u.b, None, None).unwrap().0;
+    let k = &penuh.ext;
+    let separuh = Aoi { batas: [k[0] - 5.0, k[1] + 5.0, k[2] - 5.0, k[3] + 5.0, k[4] - 2.5, (k[4] + k[5]) / 2.0], ..o.clone() }.bangun(&u.b, None, None).unwrap().0;
+    let a = Bahan { b: &u.b, gm: &u.g, solid: &solid };
+    let run = |m: &dh_core::model::Model| estimasi::jalankan(&a, m, None, std::slice::from_ref(&l2), &Opsi::default(), &Maju::default()).unwrap().unwrap().0;
+    let (p, s) = (run(&penuh), run(&separuh));
+    let tambahan = s.b.iter().filter(|b| b.jenis == 2).count();
+    assert!(tambahan > 0 && tambahan < s.b.len());
+    assert_eq!((p.b.len(), p.b.iter().map(|b| b.est).sum::<f64>() as f32), (s.b.len(), s.b.iter().map(|b| b.est).sum::<f64>() as f32));
+    let t = estimasi::pasang(&separuh, &s, &u.g);
+    assert_eq!((t.m.n, t.n_dasar), (separuh.n + tambahan, separuh.n));
+    let mut m = t.m.clone();
+    estimasi::lepas(&mut m, &s);
+    assert_eq!((m.n, m.ext, &m.ukuran), (separuh.n, separuh.ext, &separuh.ukuran));
+    // run kedua tanpa perubahan tidak menghitung apa pun
+    let lagi = estimasi::jalankan(&a, &separuh, Some(&s), std::slice::from_ref(&l2), &Opsi::default(), &Maju::default()).unwrap().unwrap().0;
+    assert_eq!((lagi.b.len(), &lagi.run[1]["nAff"], &lagi.run[1]["nRev"]), (s.b.len(), &json!(0), &json!(0)));
+    // kerangka "isi kekosongan" melengkapi model yang separuh
+    let (isi, h) = Aoi { isi: true, ..o }.bangun(&u.b, Some(&separuh), None).unwrap();
+    assert_eq!((isi.n, h.tercakup, isi.kat["AOI_ASAL"].jumlah.clone()), (penuh.n, separuh.n, vec![separuh.n, penuh.n - separuh.n]));
 }
