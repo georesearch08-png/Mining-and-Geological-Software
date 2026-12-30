@@ -6,6 +6,7 @@ use crate::tema::{self, seksi, tebal};
 use crate::tiga::Gambar;
 use eframe::egui::{self, Align, Align2, Color32, FontId, Frame, Key, Layout, Panel, PointerButton, Pos2, Rect, RichText, Sense, Stroke, Ui, pos2, vec2};
 use eframe::egui_wgpu;
+use nw_core::bor::JenisBor;
 use nw_core::hitung::{Kurva, MIN_BLOK, MIN_KOMPOSIT, Par, Putusan};
 use nw_core::kriging::{MAKS, Pas};
 use nw_core::lapor;
@@ -13,26 +14,27 @@ use nw_core::simulasi::{MAKS_REALISASI, MIN_REALISASI};
 use nw_core::vario::{Jenis, Struktur};
 
 /// gram per seribu troy ounce
+const JENIS_BOR: [JenisBor; 3] = [JenisBor::Collar, JenisBor::Survey, JenisBor::Assay];
 const NN: Color32 = Color32::from_rgb(0xA9, 0xAE, 0xB6);
 
 fn bingkai(c: Color32) -> Frame {
     Frame::new().fill(c).inner_margin(egui::Margin::symmetric(12, 7))
 }
-fn utama(t: &str) -> egui::Button<'_> {
+pub(crate) fn utama(t: &str) -> egui::Button<'_> {
     egui::Button::new(RichText::new(t).color(Color32::WHITE)).fill(tema::PRI_ISI)
 }
 /// Baris "nama ........ nilai".
-fn baris(ui: &mut Ui, n: &str, v: impl Into<String>) {
+pub(crate) fn baris(ui: &mut Ui, n: &str, v: impl Into<String>) {
     ui.horizontal(|ui| {
         ui.label(RichText::new(n).color(tema::REDUP));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| ui.add(egui::Label::new(RichText::new(v).monospace()).truncate()));
     });
     ui.separator();
 }
-fn catatan(ui: &mut Ui, t: impl Into<String>) {
+pub(crate) fn catatan(ui: &mut Ui, t: impl Into<String>) {
     ui.label(RichText::new(t).size(12.0).color(tema::REDUP));
 }
-fn awas(ui: &mut Ui, t: impl Into<String>) {
+pub(crate) fn awas(ui: &mut Ui, t: impl Into<String>) {
     ui.label(RichText::new(t).size(12.5).color(tema::AWAS));
 }
 /// Selisih dengan tanda: "+2,8 %"; nol tanpa tanda.
@@ -50,7 +52,7 @@ fn warna_putusan(p: Putusan) -> Color32 {
     }
 }
 /// Isian angka dengan nama di kiri; benar bila berubah.
-fn isian<N: egui::emath::Numeric>(ui: &mut Ui, n: &str, v: &mut N, cepat: f64, r: std::ops::RangeInclusive<N>, satuan: &str) -> bool {
+pub(crate) fn isian<N: egui::emath::Numeric>(ui: &mut Ui, n: &str, v: &mut N, cepat: f64, r: std::ops::RangeInclusive<N>, satuan: &str) -> bool {
     ui.horizontal(|ui| {
         ui.label(RichText::new(n).color(tema::REDUP));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| ui.add(egui::DragValue::new(v).speed(cepat).range(r).suffix(satuan)).changed()).inner
@@ -312,6 +314,7 @@ impl App {
             let isi = self.par.domain.iter().filter(|(n, p)| self.tanda.nama.contains(n) && p.vario.periksa().is_ok()).count();
             let jumlah = |n: usize| if n == 0 { "belum ada".to_string() } else { nw_core::js::ribuan(n) };
             ui.label(seksi("Data"));
+            self.simpul_ui(ui, Simpul::Bor, "Data bor", jumlah(self.bor.collar.len()));
             self.simpul_ui(ui, Simpul::Komposit, "Komposit", jumlah(self.k.isi.len()));
             self.simpul_ui(ui, Simpul::Blok, "Block model", jumlah(self.b.isi.len()));
             self.simpul_ui(ui, Simpul::Wireframe, "Wireframe", jumlah(self.mesh.len()));
@@ -357,6 +360,7 @@ impl App {
         ui.label(seksi("Properties"));
         ui.add_space(4.0);
         match self.simpul {
+            Simpul::Bor => self.prop_bor(ui),
             Simpul::Komposit => {
                 ui.heading("Komposit");
                 if self.k.isi.is_empty() {
@@ -442,6 +446,10 @@ impl App {
                     self.par.dari_wireframe &= !self.mesh.is_empty();
                     self.data_berubah();
                 }
+                if !self.k.isi.is_empty() {
+                    let luar = self.k.isi.iter().filter(|k| !self.padat.iter().any(|p| p.memuat(k.p))).count();
+                    baris(ui, "Komposit di luar semua wireframe", format!("{} dari {}", nw_core::js::ribuan(luar), nw_core::js::ribuan(self.k.isi.len())));
+                }
                 catatan(ui, "Nama berkas dipakai sebagai nama domain.");
             }
             Simpul::Domain => self.prop_domain(ui),
@@ -504,13 +512,13 @@ impl App {
         catatan(ui, "Isi top-cut yang sama dengan saat kriging supaya perbandingannya adil.");
         self.par_ubah(ubah);
     }
-    fn par_ubah(&mut self, ubah: bool) {
+    pub(crate) fn par_ubah(&mut self, ubah: bool) {
         if ubah {
             self.basi = true;
             self.pesan = None;
         }
     }
-    fn pilih_domain(&mut self, ui: &mut Ui) {
+    pub(crate) fn pilih_domain(&mut self, ui: &mut Ui) {
         ui.horizontal(|ui| {
             ui.label(RichText::new("Domain").color(tema::REDUP));
             egui::ComboBox::from_id_salt("dom").selected_text(self.tanda.nama.get(self.domain).map_or("-", |n| n)).show_ui(ui, |ui| {
@@ -760,7 +768,7 @@ impl App {
     fn tengah(&mut self, ui: &mut Ui) {
         Panel::top("tab").frame(bingkai(tema::BILAH)).show(ui, |ui| {
             ui.horizontal(|ui| {
-                for (t, n, s) in [(Tab::Tiga, "3D", None), (Tab::Kalibrasi, "Kalibrasi", Some(Simpul::Kalibrasi)), (Tab::GradeTonase, "Grade-tonase", Some(Simpul::GradeTonase)), (Tab::Simulasi, "Simulasi", Some(Simpul::Simulasi))] {
+                for (t, n, s) in [(Tab::Tiga, "3D", None), (Tab::TopCut, "Top-cut", None), (Tab::Vario, "Variogram", None), (Tab::Kalibrasi, "Kalibrasi", Some(Simpul::Kalibrasi)), (Tab::GradeTonase, "Grade-tonase", Some(Simpul::GradeTonase)), (Tab::Simulasi, "Simulasi", Some(Simpul::Simulasi))] {
                     if ui.add(egui::Button::selectable(self.tab == t, n)).clicked() {
                         self.tab = t;
                         if let Some(s) = s {
@@ -775,6 +783,11 @@ impl App {
         }
         egui::ScrollArea::both().auto_shrink(false).show(ui, |ui| {
             Frame::new().inner_margin(16).show(ui, |ui| {
+                match self.tab {
+                    Tab::TopCut => return self.isi_topcut(ui),
+                    Tab::Vario => return self.isi_vario(ui),
+                    _ => {}
+                }
                 if self.hasil.is_none() {
                     ui.label(tebal("Belum ada hasil").size(17.0));
                     catatan(ui, if !self.siap() { "Buka komposit dan block model, isi variogram tiap domain, lalu tekan Hitung." } else { "Isi variogram tiap domain, lalu tekan Hitung." });
@@ -1098,13 +1111,18 @@ impl App {
         egui::Window::new("Impor CSV").collapsible(false).resizable(false).anchor(Align2::CENTER_CENTER, vec2(0.0, 0.0)).default_width(lebar).max_width(lebar).show(ui.ctx(), |ui| {
             ui.label(tebal(&i.nama));
             catatan(ui, format!("{} baris{}", nw_core::js::ribuan(i.tabel.baris.len()), if sisa > 1 { format!(" · {} berkas lagi sesudah ini", sisa - 1) } else { String::new() }));
-            let lama = i.blok;
-            ui.horizontal(|ui| {
+            // 0 = komposit, 1 = block model, 2–4 = collar, survey, assay
+            let lama = i.bor.as_ref().map_or(i.blok as usize, |b| 2 + JENIS_BOR.iter().position(|j| *j == b.0).unwrap_or(0));
+            let mut isi = lama;
+            ui.horizontal_wrapped(|ui| {
                 ui.label("Isi berkas:");
-                ui.radio_value(&mut i.blok, false, "Komposit");
-                ui.radio_value(&mut i.blok, true, "Block model");
+                for (k, n) in ["Komposit", "Block model", "Collar", "Survey", "Assay"].into_iter().enumerate() {
+                    ui.radio_value(&mut isi, k, n);
+                }
             });
-            if lama != i.blok {
+            if lama != isi {
+                i.blok = isi == 1;
+                i.bor = (isi >= 2).then(|| (JENIS_BOR[isi - 2], nw_core::bor::PetaBor::tebak(&i.tabel)));
                 i.tebak();
             }
             ui.separator();
@@ -1124,6 +1142,28 @@ impl App {
                     ui.label(RichText::new(v.and_then(|k| contoh.get(k)).map_or("", |s| s)).monospace().color(tema::REDUP));
                     ui.end_row();
                 };
+                if let Some((j, p)) = &mut i.bor {
+                    pilih(ui, "Hole ID", &mut p.id, true);
+                    match j {
+                        JenisBor::Collar => {
+                            pilih(ui, "X (timur)", &mut p.x, true);
+                            pilih(ui, "Y (utara)", &mut p.y, true);
+                            pilih(ui, "Z (elevasi)", &mut p.z, true);
+                        }
+                        JenisBor::Survey => {
+                            pilih(ui, "Kedalaman", &mut p.dalam, true);
+                            pilih(ui, "Dip", &mut p.dip, true);
+                            pilih(ui, "Azimuth", &mut p.az, true);
+                        }
+                        JenisBor::Assay => {
+                            pilih(ui, "Dari", &mut p.dari, true);
+                            pilih(ui, "Sampai", &mut p.sampai, true);
+                            pilih(ui, "Kadar", &mut p.kadar, true);
+                            pilih(ui, "Litologi / domain", &mut p.domain, false);
+                        }
+                    }
+                    return;
+                }
                 let p = &mut i.peta;
                 pilih(ui, "X (timur)", &mut p.x, true);
                 pilih(ui, "Y (utara)", &mut p.y, true);
@@ -1138,13 +1178,13 @@ impl App {
                     pilih(ui, "Density", &mut p.density, false);
                 }
             });
-            catatan(ui, if i.blok { "Tanpa kolom ukuran, ukuran blok ditebak dari jarak antar pusat blok. Nilai -99 dianggap kosong." } else { "Nilai <x dan negatif kecil dianggap di bawah batas deteksi dan dipakai separuhnya. Nilai -1 ke bawah dianggap kosong." });
+            catatan(ui, if i.bor.is_some() { "Dip negatif = ke bawah; bila semua dip positif, positif dianggap ke bawah. Kadar: nilai <x dan negatif kecil dipakai separuhnya, -1 ke bawah dianggap tanpa assay." } else if i.blok { "Tanpa kolom ukuran, ukuran blok ditebak dari jarak antar pusat blok. Nilai -99 dianggap kosong." } else { "Nilai <x dan negatif kecil dianggap di bawah batas deteksi dan dipakai separuhnya. Nilai -1 ke bawah dianggap kosong." });
             if let Some((false, t)) = &self.pesan {
                 awas(ui, t);
             }
             ui.separator();
             ui.horizontal(|ui| {
-                pakai = ui.add_enabled(i.peta.lengkap(), utama("Impor").min_size(vec2(90.0, 28.0))).clicked();
+                pakai = ui.add_enabled(i.bor.as_ref().map_or(i.peta.lengkap(), |b| b.1.lengkap(b.0)), utama("Impor").min_size(vec2(90.0, 28.0))).clicked();
                 batal = ui.add(egui::Button::new("Lewati").min_size(vec2(80.0, 28.0))).clicked();
             });
         });

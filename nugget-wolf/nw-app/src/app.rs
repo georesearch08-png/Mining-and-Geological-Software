@@ -4,7 +4,9 @@ use crate::kamera::Kamera;
 use crate::tema;
 use crate::tiga::{Adegan, Kotak, Ruas, Titik};
 use eframe::egui::{self, Color32};
+use nw_core::bor::{CatatanBor, DataBor, JenisBor, OpsiKomposit, PetaBor, SumberDomain};
 use nw_core::data::{self, Blok, Catatan, Komposit, Peta, Tabel};
+use nw_core::eksperimen::Lag;
 use nw_core::hitung::{self, Hasil, Par, Tanda};
 use nw_core::kriging::{Kriging, blok_dari_wireframe};
 use nw_core::mesh::{self, Mesh};
@@ -16,6 +18,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Simpul {
+    Bor,
     Komposit,
     Blok,
     Wireframe,
@@ -30,6 +33,8 @@ pub enum Simpul {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Tab {
     Tiga,
+    TopCut,
+    Vario,
     Kalibrasi,
     GradeTonase,
     Simulasi,
@@ -109,13 +114,34 @@ pub struct Impor {
     pub tabel: Tabel,
     pub blok: bool,
     pub peta: Peta,
+    /// tabel data bor mentah (collar, survey atau assay), bukan komposit atau block model
+    pub bor: Option<(JenisBor, PetaBor)>,
+}
+/// Variogram eksperimental di layar.
+pub struct VarioEks {
+    /// 0 = segala arah, 1 = sepanjang lubang, 2–4 = sumbu major, semi-major, minor model
+    pub arah: usize,
+    pub lag: f64,
+    pub n_lag: usize,
+    /// toleransi sudut, derajat
+    pub tol: f64,
+    /// hasil terakhir dan judulnya
+    pub hasil: Option<(String, Vec<Lag>, f64)>,
+}
+/// Histogram dan log-probability plot di tab Top-cut.
+pub struct TopCutUi {
+    pub log: bool,
+    pub kelas: usize,
+    pub batas: f64,
 }
 impl Impor {
     fn baru(nama: String, tabel: Tabel) -> Impor {
         let b = Peta::blok(&tabel);
         // Hole ID = komposit; kolom ukuran atau pass = block model
         let blok = Peta::komposit(&tabel).label.is_none() && (b.ukuran.iter().any(|u| u.is_some()) || b.label.is_some() || tabel.baris.len() > 20_000);
-        let mut i = Impor { nama, tabel, blok, peta: b };
+        let pb = PetaBor::tebak(&tabel);
+        let bor = pb.jenis().map(|j| (j, pb));
+        let mut i = Impor { nama, tabel, blok, peta: b, bor };
         i.tebak();
         i
     }
@@ -161,6 +187,12 @@ pub struct App {
     pub b_buatan: bool,
     /// parameter kriging terakhir; None = kadar dari CSV
     pub krig: Option<Par>,
+    /// data bor mentah dan cara membuat kompositnya
+    pub bor: DataBor,
+    pub opsi_kom: OpsiKomposit,
+    pub cat_bor: Option<CatatanBor>,
+    pub ve: VarioEks,
+    pub tc: TopCutUi,
     /// batas empat kelas warna kadar teratas
     pub kelas: [f64; 4],
     /// data berubah sejak kriging terakhir
@@ -209,6 +241,11 @@ impl App {
             langkah: 16,
             b_buatan: false,
             krig: None,
+            bor: DataBor::default(),
+            opsi_kom: OpsiKomposit::default(),
+            cat_bor: None,
+            ve: VarioEks { arah: 0, lag: 10.0, n_lag: 15, tol: 22.5, hasil: None },
+            tc: TopCutUi { log: true, kelas: 30, batas: 0.0 },
             kelas: [KELAS[1].0, KELAS[2].0, KELAS[3].0, KELAS[4].0],
             krig_basi: false,
             simpul: Simpul::Komposit,
@@ -293,6 +330,20 @@ impl App {
     /// Memakai pilihan kolom di jendela impor terdepan.
     pub fn pakai_impor(&mut self) {
         let Some(i) = self.impor.first() else { return };
+        if let Some((j, m)) = &i.bor {
+            let j = *j;
+            match self.bor.muat(&i.tabel, m, j) {
+                Ok(_) => {
+                    self.impor.remove(0);
+                    (self.pesan, self.cat_bor, self.simpul, self.tab) = (None, None, Simpul::Bor, Tab::Tiga);
+                    if self.bor.ada_domain && self.opsi_kom.domain == SumberDomain::Tanpa && j == JenisBor::Assay {
+                        self.opsi_kom.domain = SumberDomain::Kolom;
+                    }
+                }
+                Err(e) => self.gagal(e),
+            }
+            return;
+        }
         // unsur dan satuan mengikuti judul kolom kadar; komposit menang atas block model
         if let Some((u, p)) = i.peta.kadar.and_then(|k| data::unsur_satuan(&i.tabel.kolom[k])).filter(|_| !i.blok || self.k.isi.is_empty()) {
             (self.par.unsur, self.par.persen) = (u, p);
@@ -321,6 +372,24 @@ impl App {
             }
             Err(e) => self.gagal(e),
         }
+    }
+    /// Komposit dari data bor mentah menggantikan komposit yang ada.
+    pub fn buat_komposit(&mut self) {
+        match nw_core::bor::komposit(&self.bor, &self.padat, &self.opsi_kom) {
+            Ok((isi, catatan, c)) => {
+                if let Some((u, p)) = data::unsur_satuan(&self.bor.kolom_kadar) {
+                    (self.par.unsur, self.par.persen) = (u, p);
+                }
+                self.k = Sumber { nama: format!("dari data bor, {} m", self.opsi_kom.panjang), isi, catatan };
+                (self.cat_bor, self.pesan, self.ve.hasil) = (Some(c), None, None);
+                self.data_berubah();
+            }
+            Err(e) => self.gagal(e),
+        }
+    }
+    /// Komposit satu domain; `None` = semua.
+    pub fn komposit_domain(&self, d: Option<usize>) -> Vec<&Komposit> {
+        self.k.isi.iter().zip(&self.tanda.komposit).filter(|(_, t)| d.is_none() || t.map(|t| t as usize) == d).map(|x| x.0).collect()
     }
     pub fn buka_contoh(&mut self) {
         let mut baru = App::baru(self.gpu);
@@ -572,6 +641,35 @@ impl eframe::App for App {
 #[cfg(test)]
 mod uji {
     use super::*;
+    #[test]
+    fn data_bor_menjadi_komposit() {
+        let mut a = App::baru(false);
+        let f = |n: &str, t: &str| (n.to_string(), t.as_bytes().to_vec());
+        a.terima(vec![
+            f("collar.csv", "Hole_ID,Easting,Northing,RL,Depth\nL1,100,200,50,6\nL2,125,200,52,4"),
+            f("survey.csv", "Hole_ID,Depth,Dip,Azimuth\nL1,0,-90,0\nL2,0,-90,0"),
+            f("assay.csv", "Hole_ID,From,To,Ni,Lith\nL1,0,1,0.8,LIM\nL1,1,2,1.0,LIM\nL1,2,3,1.9,SAP\nL1,3,4,2.1,SAP\nL1,4,6,0.3,BRK\nL2,0,2,1.2,LIM\nL2,2,4,1.6,SAP"),
+        ]);
+        // ketiganya dikenali sebagai tabel bor, bukan komposit atau block model
+        assert_eq!(a.impor.iter().map(|i| i.bor.as_ref().map(|b| b.0)).collect::<Vec<_>>(), [Some(JenisBor::Collar), Some(JenisBor::Survey), Some(JenisBor::Assay)]);
+        (0..3).for_each(|_| a.pakai_impor());
+        assert!(a.impor.is_empty() && a.bor.siap() && a.simpul == Simpul::Bor && a.k.isi.is_empty(), "{:?}", a.pesan);
+        assert_eq!(a.opsi_kom.domain, SumberDomain::Kolom);
+        a.opsi_kom.panjang = 2.0;
+        a.buat_komposit();
+        assert_eq!(a.cat_bor, Some(CatatanBor { lubang: 2, tanpa_collar: 0, tanpa_survey: 0, di_luar: 0, tumpang: 0, sampel: 7 }), "{:?}", a.pesan);
+        let k: Vec<(&str, &str, f64, f64)> = a.k.isi.iter().map(|k| (k.lubang.as_str(), k.domain.as_str(), k.p[2], (k.kadar * 1e9).round() / 1e9)).collect();
+        assert_eq!(k, [("L1", "LIM", 49.0, 0.9), ("L1", "SAP", 47.0, 2.0), ("L1", "BRK", 45.0, 0.3), ("L2", "LIM", 51.0, 1.2), ("L2", "SAP", 49.0, 1.6)]);
+        assert_eq!((a.par.unsur.as_str(), a.par.satuan(), a.tanda.nama.as_slice()), ("Ni", "%", &["BRK".to_string(), "LIM".into(), "SAP".into()][..]));
+        // komposit yang disimpan bisa dibuka lagi sebagai CSV komposit dengan isi yang sama
+        let csv = nw_core::lapor::komposit(&a.k.isi, &a.par.unsur);
+        let lama = a.k.isi.clone();
+        a.terima(vec![("komposit.csv".into(), csv.into_bytes())]);
+        assert!(a.impor[0].bor.is_none() && !a.impor[0].blok);
+        a.pakai_impor();
+        assert_eq!(a.k.isi, lama);
+        assert_eq!(a.komposit_domain(Some(1)).len(), 2);
+    }
     #[test]
     fn unsur_dan_satuan_mengikuti_data() {
         let mut a = App::baru(false);

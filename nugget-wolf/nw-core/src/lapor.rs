@@ -75,6 +75,15 @@ pub fn simulasi(s: &HasilSim, h: &Hasil, par: &Par) -> String {
     o
 }
 
+/// Komposit dengan koordinat, bisa dibuka lagi sebagai CSV komposit.
+pub fn komposit(k: &[crate::data::Komposit], unsur: &str) -> String {
+    let mut o = format!("HOLE_ID,X,Y,Z,{},DOMAIN\n", petik(unsur));
+    for k in k {
+        let _ = writeln!(o, "{},{},{},{},{},{}", petik(&k.lubang), k.p[0], k.p[1], k.p[2], k.kadar, petik(&k.domain));
+    }
+    o
+}
+
 /// Block model dengan domain dan kadar nearest neighbour, ditambah kolom simulasi bila ada.
 pub fn blok(b: &[Blok], t: &Tanda, h: &Hasil, s: Option<&HasilSim>) -> String {
     let mut o = String::from("X,Y,Z,DX,DY,DZ,DOMAIN,PASS,EST,NN");
