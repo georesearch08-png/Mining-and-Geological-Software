@@ -48,6 +48,14 @@ const contoh = ['komposit.csv', 'block_model.csv', 'VN_01.obj', 'VN_02.obj', 'pa
   let p = await buka();
   await klik(p, 488, 496);
   await cocok(p, 'data contoh');
+  // tab Section, lalu laporan PDF-nya
+  await klik(p, 910, 99);
+  await foto(p, 'section');
+  const [pdf] = await Promise.all([p.waitForEvent('download', { timeout: 60000 }), klik(p, 517, 170)]);
+  const isiPdf = fs.readFileSync(await pdf.path(), 'latin1');
+  const halaman = +(isiPdf.match(/\/Count (\d+)/) || [])[1];
+  if (!isiPdf.startsWith('%PDF-') || !(halaman >= 7)) throw new Error('laporan PDF tidak sah');
+  console.log(`LULUS laporan PDF: ${halaman} halaman`);
   // kriging dengan setel otomatis, lalu simulasi; bilah kemajuan bergerak terus, jadi layar diam = selesai
   await klik(p, 43, 401);
   // tombolnya di bawah isian tiga pass: panel digulir sampai habis

@@ -37,6 +37,16 @@ instalasi, tanpa internet, dan data tidak dikirim ke mana pun.
    kalibrasi pass. **Klasifikasi**: usulan Measured, Indicated, Inferred dengan ambang yang bisa diubah.
 7. **Simulasi** untuk rentang P10 / P50 / P90. Semua laporan bisa disimpan sebagai CSV.
 
+## Section, gambar, dan laporan PDF
+- *Mode terang* di menu atas memberi latar putih di semua tab dan di 3D. Warna kadar otomatis: jingga untuk g/t, biru untuk kadar persen;
+  palet dan batas kelas bisa diganti di panel **Section & PDF**.
+- Tab **Section**: cross section, long section, horizontal section, dan peta tebal. Azimut bawaan cross section searah dip wireframe terbesar
+  (dibulatkan ke timur atau utara bila selisihnya paling banyak 3°); azimut, koridor bor, dan vertical exaggeration bisa diubah.
+- Long section dan peta menampilkan kadar rata-rata berbobot tebal dan tebal tegak lurus bidang gambar (horizontal di long section, tegak di
+  peta), bukan true thickness.
+- *Simpan gambar* (PNG) dan *Simpan PDF* untuk satu section; *Laporan PDF* untuk semuanya: ringkasan, denah letak section, semua section, peta
+  tebal, swath plot, dan grade-tonase. Kertas A4 mendatar, skala bulat, selalu berlatar putih.
+
 ## Pembaruan bulanan
 1. **Buka data**: `.mdl` bulan lalu, berkas parameter bulan lalu (`.nwolf.json`), data bor dan wireframe terbaru, dan boundary bila perlu.
    Di jendela impor `.mdl`, pilih atribut kadar, domain, pass, dan density.
@@ -76,6 +86,8 @@ instalasi, tanpa internet, dan data tidak dikirim ke mana pun.
 - Information effect belum dihitung.
 - Setel otomatis mengurangi jumlah komposit, sehingga blok bisa turun menjadi Inferred. Untuk klasifikasi, jalankan kriging dengan
   komposit yang cukup (paling sedikit 7 untuk Indicated, 12 untuk Measured).
+- Radius bawaan **Vein** (2 / 3 / 4 × range) baru diuji di satu data gold: varians 104 % dari target f, bias sekitar +5 %. Pass 1 menjadi lebih
+  longgar, jadi periksa lagi syarat pass sebelum memakai usulan klasifikasi.
 - Pencarian belum mengikuti lengkungan vein (dynamic anisotropy).
 - Pas otomatis variogram memakai satu struktur dan tidak mengubah arah sumbu; sill total dikunci ke varians komposit. Hasilnya titik awal,
   bukan pengganti pemeriksaan kurva di tiap arah. Model dua struktur tetap diisi dengan tangan.

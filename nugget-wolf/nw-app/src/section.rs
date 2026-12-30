@@ -501,9 +501,9 @@ impl App {
             p.text(r.center(), Align2::CENTER_CENTER, "Belum ada block model atau wireframe untuk dipotong", FontId::proportional(14.0), tema::redup());
             return;
         }
-        let bagi = r.width() > 1.1 * r.height();
-        let kotak: Vec<Rect> = (0..l.len()).map(|i| bagian(r, if bagi { [l.len(), 1] } else { [1, l.len()] }, i)).collect();
         const LEGENDA: f32 = 58.0;
+        let susun = susunan(&l, r.size(), LEGENDA).0;
+        let kotak: Vec<Rect> = (0..l.len()).map(|i| bagian(r, susun, i)).collect();
         let daerah = |k: &Rect| Rect::from_min_max(k.min, k.max - vec2(0.0, LEGENDA));
         let ukuran = bingkai(daerah(&kotak[0])).size();
         let (mut tengah, mut mpp) = self.sect.pandang.unwrap_or_else(|| ([0, 1].map(|k| (l[0].batas[k][0] + l[0].batas[k][1]) / 2.0), muat(&l[0], ukuran)));
@@ -680,7 +680,7 @@ impl App {
         // legenda sendiri-sendiri bila panel kedua adalah peta tebal
         let beda = l.iter().any(|l| matches!(l.legenda, Legenda::Tebal(_)));
         let isi = Rect::from_min_max(r.min, r.max - vec2(0.0, 46.0));
-        let (susun, mpp) = susunan(l, isi.size(), beda);
+        let (susun, mpp) = susunan(l, isi.size(), if beda { 48.0 } else { 0.0 });
         let skala = skala_bulat(mpp);
         let mpp = skala * METER_PER_POIN;
         let ve = l[0].ve;
@@ -880,11 +880,11 @@ fn per_halaman(l: &[Panel]) -> usize {
         _ => 3,
     }
 }
-/// Susunan [kolom, baris] yang memberi skala terbesar, dan meter per poinnya.
-fn susunan(l: &[Panel], u: Vec2, beda: bool) -> ([usize; 2], f64) {
+/// Susunan [kolom, baris] yang memberi skala terbesar, dan meter per poinnya. `legenda` = tinggi legenda di bawah tiap panel.
+fn susunan(l: &[Panel], u: Vec2, legenda: f32) -> ([usize; 2], f64) {
     let n = l.len();
     let coba = |s: [usize; 2]| {
-        let k = bingkai(Rect::from_min_size(Pos2::ZERO, vec2(u.x / s[0] as f32, u.y / s[1] as f32 - if beda { 48.0 } else { 0.0 }))).size();
+        let k = bingkai(Rect::from_min_size(Pos2::ZERO, vec2(u.x / s[0] as f32, u.y / s[1] as f32 - legenda))).size();
         (s, l.iter().map(|l| muat(l, k)).fold(0.0, f64::max))
     };
     let (a, b) = (coba([n, 1]), coba([1, n]));
