@@ -1,9 +1,12 @@
 //! Halaman awal: Dua Jalan Masuk dan pemilihan berkas data bor. Pembacaan berjalan di latar.
+use crate::bahasa::tr;
 use crate::simpanan::{Lalu, PROYEK, Tampilan, semua_muka};
 use crate::{App, Jalur, tema};
 use dh_core::bor::{self, Bor, Buangan, Masukan};
+use dh_core::estimasi::Aoi;
 use dh_core::periksa::{Temuan, periksa};
 use dh_core::proyek::Proyek;
+use dh_core::solid::Topo;
 use dh_core::tabel::{PERAN, Tabel};
 use dh_core::model::Model;
 use dh_core::{blok, simpan, waktu, xlsx};
@@ -30,7 +33,13 @@ impl Hasil {
         let (muka, galat) = semua_muka(&proyek);
         let mut galat: Vec<String> = galat.into_iter().map(|g| format!("Wireframe tidak terbaca, tetap disimpan di proyek: {g}")).collect();
         let bm = blok::dari_kerja(&proyek.work).unwrap_or_else(|e| {
-            galat.push(e);
+            // kerangka blok besar disusun lagi dari ukurannya, seperti di HTML
+            let ulang = blok::sumber_besar(&proyek.work).and_then(Aoi::dari_src).map(|o| o.bangun(&bor, None, Topo::dari(&proyek.data, bor.offset).as_ref()));
+            match ulang {
+                Some(Ok((m, _))) => return Some(m),
+                Some(Err(t)) => galat.push(format!("{e} {t}")),
+                None => galat.push(e),
+            }
             None
         });
         Ok(Hasil { temuan: periksa(&bor), bor, muka, bm, galat, proyek, latihan: false })
@@ -181,7 +190,7 @@ impl App {
             a.baca(jatuh, None, &ctx);
         }
         let kartu = |ui: &mut egui::Ui, isi: &mut dyn FnMut(&mut egui::Ui)| {
-            egui::Frame::new().fill(tema::PANEL).stroke(Stroke::new(1.0, tema::GARIS)).corner_radius(8).inner_margin(16).show(ui, |ui| {
+            egui::Frame::new().fill(tema::panel()).stroke(Stroke::new(1.0, tema::garis())).corner_radius(8).inner_margin(16).show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 isi(ui);
             });
@@ -203,7 +212,7 @@ impl App {
                             (Jalur::Lanjut, "Lanjutkan dari Surpac / Leapfrog", "Memakai wireframe atau block model yang sudah ada sebagai acuan."),
                         ]) {
                             let on = a.jalur == j;
-                            let r = egui::Frame::new().fill(if on { tema::PILIH } else { tema::PANEL2 }).stroke(Stroke::new(1.0, if on { tema::AKSEN_TX } else { tema::GARIS })).corner_radius(8).inner_margin(14).show(ui, |ui| {
+                            let r = egui::Frame::new().fill(if on { tema::pilih() } else { tema::panel2() }).stroke(Stroke::new(1.0, if on { tema::aksen_tx() } else { tema::garis() })).corner_radius(8).inner_margin(14).show(ui, |ui| {
                                 ui.set_width(ui.available_width());
                                 ui.add(egui::Label::new(tema::tebal(t).size(14.0)).selectable(false));
                                 ui.add(egui::Label::new(tema::redup(k)).selectable(false));
@@ -223,7 +232,7 @@ impl App {
                             ui.label(tema::tebal(PERAN[k].nama()));
                             let b = ui.add_enabled(a.tunggu.is_none(), tema::utama(&format!("Pilih {}…", PERAN[k].nama())).min_size([ui.available_width(), 32.0].into()));
                             if b.clicked()
-                                && let Some(p) = rfd::FileDialog::new().add_filter("Excel, CSV, atau TXT", &["xlsx", "xlsm", "csv", "txt"]).add_filter("Semua berkas", &["*"]).pick_file()
+                                && let Some(p) = rfd::FileDialog::new().add_filter(tr("Excel, CSV, atau TXT"), &["xlsx", "xlsm", "csv", "txt"]).add_filter(tr("Semua berkas"), &["*"]).pick_file()
                             {
                                 a.baca(vec![p], Some(k), &ctx);
                             }
@@ -231,11 +240,11 @@ impl App {
                             match &a.masukan.tabel[k] {
                                 Some(t) => {
                                     ui.horizontal(|ui| {
-                                        buang = ui.small_button("×").on_hover_text("Batalkan berkas ini").clicked();
-                                        ui.add(egui::Label::new(format!("{}, {} baris", t.sumber, tema::angka(t.r.len() as f64, 0))).truncate());
+                                        buang = ui.small_button("×").on_hover_text(tr("Batalkan berkas ini")).clicked();
+                                        ui.add(egui::Label::new(tr(format!("{}, {} baris", t.sumber, tema::angka(t.r.len() as f64, 0)))).truncate());
                                     });
                                     if t.bukan_utf8 {
-                                        ui.colored_label(tema::KUNING, "Bukan UTF-8, dibaca sebagai Windows-1252");
+                                        ui.colored_label(tema::kuning(), tr("Bukan UTF-8, dibaca sebagai Windows-1252"));
                                     }
                                 }
                                 None => drop(ui.label(tema::redup(["wajib", "tanpa ini lubang dianggap tegak", "tanpa ini hanya garis jejak", "opsional"][k]))),
@@ -246,21 +255,21 @@ impl App {
                         }
                     });
                     for g in &a.galat {
-                        ui.colored_label(tema::MERAH, g);
+                        ui.colored_label(tema::merah(), tr(g));
                     }
                     ui.add_space(6.0);
                     ui.horizontal(|ui| {
-                        ui.label("Nama proyek");
-                        ui.add(egui::TextEdit::singleline(&mut a.nama).desired_width(280.0).hint_text("mis. Vein A"));
+                        ui.label(tr("Nama proyek"));
+                        ui.add(egui::TextEdit::singleline(&mut a.nama).desired_width(280.0).hint_text(tr("mis. Vein A")));
                         let siap = a.masukan.tabel[0].is_some() && a.tunggu.is_none();
-                        if ui.add_enabled(siap, tema::utama("Tampilkan")).on_disabled_hover_text("Pilih berkas collar dulu").clicked() {
+                        if ui.add_enabled(siap, tema::utama("Tampilkan")).on_disabled_hover_text(tr("Pilih berkas collar dulu")).clicked() {
                             let (n, m, j) = (if a.nama.trim().is_empty() { "Tanpa nama".to_string() } else { a.nama.trim().to_string() }, a.masukan.clone(), a.jalur);
                             a.galat.clear();
                             a.latar("Menyusun data…", &ctx, move || Pesan::Bor(Box::new(susun(&n, &m, j))));
                         }
                         if let Some((k, _)) = &a.tunggu {
                             ui.spinner();
-                            ui.label(*k);
+                            ui.label(tr(*k));
                         }
                     });
                 });
@@ -271,9 +280,9 @@ impl App {
                             ui.label(tema::redup("Berkas .prj atau .dh3d, juga yang dibuat di GC-Ex Drill Hole yang biasa."));
                         });
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            buka = ui.add_enabled(sibuk.is_none(), egui::Button::new("Buka proyek…")).clicked();
+                            buka = ui.add_enabled(sibuk.is_none(), egui::Button::new(tr("Buka proyek…"))).clicked();
                             if let Some(k) = sibuk {
-                                ui.label(k);
+                                ui.label(tr(k));
                                 ui.spinner();
                             }
                         });
@@ -286,7 +295,7 @@ impl App {
                             ui.label(tema::redup("610 lubang rekaan untuk mencoba tampilan, tanpa berkas apa pun."));
                         });
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui.add_enabled(a.tunggu.is_none(), egui::Button::new(RichText::new("Buka data latihan"))).clicked() {
+                            if ui.add_enabled(a.tunggu.is_none(), egui::Button::new(RichText::new(tr("Buka data latihan")))).clicked() {
                                 a.latihan(a.jalur, &ctx);
                             }
                         });

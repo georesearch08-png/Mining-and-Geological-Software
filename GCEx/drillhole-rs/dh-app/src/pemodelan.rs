@@ -1,4 +1,5 @@
 //! Keadaan Domain Estimasi dan Ore Geometry: perubahan yang bisa diurungkan, hitungan di latar, dan yang digambar.
+use crate::bahasa::tr;
 use crate::kamera::{P3, Pandang2};
 use crate::pandang::f3;
 use crate::render3d::{Ruas, Titik};
@@ -10,6 +11,7 @@ use dh_core::mesh::Mesh;
 use dh_core::oregeo::{self, Aturan, AturanLs, AturanShell, Hasil, Long, Shell, Sumbu};
 use dh_core::rujukan::{Muka, rgb};
 use dh_core::sayatan::Slab;
+use dh_core::spasial::Peran;
 use dh_core::solid::{self, Dalam, Ringkasan, Solid, Topo};
 use dh_core::{ekspor, js, waktu};
 use eframe::egui;
@@ -89,7 +91,7 @@ pub struct Pemodelan {
     pub shell: Vec<(Shell, Muka)>,
     pub res_shell: f64,
     pub galat_shell: Option<String>,
-    topo: Arc<OnceLock<Option<Topo>>>,
+    pub topo: Arc<OnceLock<Option<Topo>>>,
     versi_topo: u64,
     tx: Sender<Kabar>,
     rx: Receiver<Kabar>,
@@ -283,7 +285,7 @@ fn satu(b: &Bor, gm: &Gm, d: &Domain, wf: Option<&Mesh>, topo: Option<&Topo>) ->
             let w = Dalam::baru(m, b.offset);
             let mut r = Ringkasan { volume: solid::volume(m).abs(), terbuka: w.terbuka, ..Default::default() };
             r.periksa(b, gm, d, &w, topo);
-            Ok(Solid { m: m.clone(), bagian: [m.t.len(); 2], r })
+            Ok(Solid { m: m.clone(), bagian: [m.t.len(); 2], r, muka: None })
         }
         (Some(n), None) => Err(format!("Wireframe {n} tidak ada lagi di proyek.")),
         _ => solid::bangun(b, gm, d, topo),
@@ -426,9 +428,8 @@ impl Kerja {
         }
         catat
     }
-    #[cfg(any(test, feature = "potret"))]
     pub fn model_sibuk(&self) -> bool {
-        self.model.sibuk.contains(&true) || self.model.jadwal.iter().any(Option::is_some)
+        self.model.sibuk.contains(&true) || self.model.jadwal.iter().any(Option::is_some) || self.taksir.sibuk() || self.lapor.sibuk()
     }
     fn mulai_solid(&mut self, ctx: &egui::Context) {
         let m = &mut self.model;
@@ -560,7 +561,7 @@ impl Kerja {
         t
     }
 
-    fn slug(&self) -> String {
+    pub fn slug(&self) -> String {
         ekspor::slug(&self.proyek.nama)
     }
     /// Berkas solid yang tampil: nama dan isinya. `jenis`: obj, dxf, atau str.
@@ -614,28 +615,60 @@ pub enum MintaModel {
     Shell(&'static str),
     CsvIntercept,
     CsvSumbu,
+    GsTeks,
+    GsKomposit,
+    GsVariogram,
+    GsSayatan,
+    UjiBlok,
+    MeBlok,
+    MeRun,
+    Mdl,
+    /// 0 = grade × tonase, 1 = metode tonase, 2 = per pit / progres
+    Lapor(u8),
+    ImporLapangan(Peran),
+    ImporTali,
 }
 impl App {
-    pub fn layani(&mut self, m: MintaModel) {
+    pub fn layani(&mut self, m: MintaModel, ctx: &egui::Context) {
         let Some(k) = &self.kerja else { return };
         let nama = k.slug();
-        let berkas = match m {
+        let teks = match m {
+            MintaModel::Mdl => vec![],
             MintaModel::ImporFlag => {
-                if let Some(p) = rfd::FileDialog::new().add_filter("CSV", &["csv", "txt"]).pick_file() {
+                if let Some(p) = rfd::FileDialog::new().add_filter(tr("CSV"), &["csv", "txt"]).pick_file() {
                     self.impor_flag(&p);
                 }
                 return;
             }
+            MintaModel::ImporLapangan(p) => return self.pilih_lapangan(p, ctx),
+            MintaModel::ImporTali => return self.pilih_tali(ctx),
+            MintaModel::Lapor(j) => k.berkas_lapor(j),
             MintaModel::EksporFlag => vec![(format!("DomainFlag_{nama}.csv"), k.model.gm.csv())],
             MintaModel::Solid(j) => k.berkas_solid(j),
             MintaModel::Shell(j) => k.berkas_shell(j),
             MintaModel::CsvIntercept => k.model.ore.iter().map(|(h, _)| (format!("OreGeometry_Intercept_{}.csv", ekspor::slug(&k.bor.unsur[h.a.unsur])), oregeo::csv(&k.bor, h))).collect(),
             MintaModel::CsvSumbu => vec![(format!("OreGeometry_SumbuShoot_{nama}.csv"), oregeo::csv_sumbu(&k.bor, &k.model.shoot().into_iter().map(|s| (s.nama, s.vein, s.s)).collect::<Vec<_>>()))],
+            _ => k.berkas_taksir(m),
         };
+        let mut berkas: Vec<(String, Vec<u8>)> = teks.into_iter().map(|(n, t)| (n, t.into_bytes())).collect();
+        if let MintaModel::Mdl = m {
+            match k.berkas_mdl() {
+                Ok(t) => {
+                    if t.janggal > 0 {
+                        self.catat(false, format!("{} blok berukuran tidak standar di berkas .mdl", t.janggal));
+                    }
+                    if !t.tambahan.is_empty() {
+                        self.catat(false, format!("Atribut baru di .mdl: {}", t.tambahan.join(", ")));
+                    }
+                    berkas.push((t.nama, t.isi));
+                }
+                Err(e) => return self.gagal(e),
+            }
+        }
         let r = match &berkas[..] {
             [] => return self.catat(false, "Belum ada yang bisa diekspor."),
             [(n, isi)] => rfd::FileDialog::new().set_file_name(n).save_file().map(|p| std::fs::write(&p, isi).map(|_| p)),
-            l => rfd::FileDialog::new().set_title("Pilih folder tujuan").pick_folder().map(|p| l.iter().try_for_each(|(n, isi)| std::fs::write(p.join(n), isi)).map(|_| p)),
+            l => rfd::FileDialog::new().set_title(tr("Pilih folder tujuan")).pick_folder().map(|p| l.iter().try_for_each(|(n, isi)| std::fs::write(p.join(n), isi)).map(|_| p)),
         };
         match r {
             Some(Ok(p)) => self.catat(false, format!("{} berkas ditulis: {}", berkas.len(), p.display())),

@@ -44,6 +44,11 @@ pub fn pasang(work: &mut Value, m: Option<&Model>) {
         None => {}
     }
 }
+/// Asal block model yang terlalu besar untuk ikut di dalam proyek.
+pub fn sumber_besar(work: &Value) -> Option<&Value> {
+    let v = [&work["bx"], &work["bxBig"]].into_iter().find(|v| v.is_object())?;
+    (work["bxBig"].is_object() || !work["bx"]["big"].is_null()).then_some(&v["src"])
+}
 /// Block model di proyek. `Err` bila tidak bisa dimuat; isinya tetap tersimpan.
 pub fn dari_kerja(work: &Value) -> Result<Option<Model>, String> {
     let n = |v: &Value| js::ribuan(v["n"].as_u64().unwrap_or(0) as usize);

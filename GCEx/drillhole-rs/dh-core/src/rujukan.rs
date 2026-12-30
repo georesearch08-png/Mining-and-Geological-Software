@@ -1,6 +1,6 @@
 //! Permukaan dan wireframe di proyek (`work.md.models`, seperti `MD.models` HTML). Bagian `md` lain tidak disentuh.
 //! Diringkas dari `block-model/blockmodel-rs/bm-core/src/rujukan.rs`.
-use crate::berkas::P3;
+use crate::berkas::{P3, Ruas};
 use crate::js;
 use crate::mesh::Mesh;
 use base64::{Engine, engine::general_purpose::STANDARD as B64};
@@ -91,7 +91,8 @@ pub fn baca(work: &Value) -> (Vec<(usize, Muka)>, Vec<String>) {
     }
     (o, galat)
 }
-fn model(work: &mut Value) -> &mut Vec<Value> {
+/// Bagian `md` proyek yang lengkap; HTML gagal membuka proyek bila salah satu daftarnya tidak ada.
+pub fn md(work: &mut Value) -> &mut Value {
     if !work["md"].is_object() {
         work["md"] = json!({});
     }
@@ -100,13 +101,31 @@ fn model(work: &mut Value) -> &mut Vec<Value> {
             work["md"][k] = json!([]);
         }
     }
-    work["md"]["models"].as_array_mut().unwrap()
+    &mut work["md"]
+}
+fn model(work: &mut Value) -> &mut Vec<Value> {
+    md(work)["models"].as_array_mut().unwrap()
 }
 /// Tambah satu butir; hasilnya letaknya di `models`.
 pub fn tambah(work: &mut Value, m: &Muka) -> usize {
     let l = model(work);
     l.push(m.ke_json());
     l.len() - 1
+}
+/// Tambah satu berkas string (`mdStr`); hasilnya letaknya di `str`. Segmen dipisah NaN.
+pub fn tambah_tali(work: &mut Value, nama: &str, g: &[Ruas]) -> usize {
+    const WARNA: [&str; 8] = ["#1c7ed6", "#e8590c", "#2b8a3e", "#ae3ec9", "#f59f00", "#0b7285", "#c92a2a", "#5c7cfa"];
+    let sumbu = |k: usize| g.iter().flat_map(move |r| r.p.iter().map(move |p| p[k]).chain([f64::NAN]));
+    let sn: Vec<Value> = g.iter().map(|r| crate::js::nilai(r.sn.unwrap_or(0.0))).collect();
+    let l = md(work)["str"].as_array_mut().unwrap();
+    l.push(json!({"name": nama, "sn": sn, "x": ta("Float64Array", sumbu(0).flat_map(f64::to_le_bytes)), "y": ta("Float64Array", sumbu(1).flat_map(f64::to_le_bytes)), "z": ta("Float32Array", sumbu(2).flat_map(|v| (v as f32).to_le_bytes())), "ns": g.len(), "np": g.iter().map(|r| r.p.len()).sum::<usize>(), "col": WARNA[l.len() % 8], "vis": true, "lw": 3}));
+    l.len() - 1
+}
+pub fn hapus_tali(work: &mut Value, i: usize) {
+    let l = md(work)["str"].as_array_mut().unwrap();
+    if i < l.len() {
+        l.remove(i);
+    }
 }
 pub fn setel_tampak(work: &mut Value, i: usize, on: bool) {
     if let Some(v) = model(work).get_mut(i) {

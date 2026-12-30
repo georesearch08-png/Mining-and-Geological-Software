@@ -1,4 +1,5 @@
 //! Tab Long section: GT terinterpolasi, titik tembus lubang, dan sumbu ore shoot.
+use crate::bahasa::tr;
 use crate::pandang::{bayang, gulir, kepala, kotak, langkah, tanda, tunjam};
 use crate::pemodelan::{Pemodelan, WARNA_SHOOT};
 use crate::{App, Kerja, tema};
@@ -51,7 +52,7 @@ impl App {
         let l = ui.available_rect_before_wrap();
         let r = ui.interact(l, ui.scope_id().with("long"), Sense::click_and_drag());
         let p = ui.painter_at(l);
-        p.rect_filled(l, 0.0, tema::DASAR);
+        p.rect_filled(l, 0.0, tema::dasar());
         let Some(k) = &mut self.kerja else { return };
         let Some((h, Some(ls))) = k.model.ore.clone() else {
             let t = if k.model.sibuk[1] {
@@ -63,7 +64,7 @@ impl App {
             } else {
                 "Belum ada long section. Hitung intercept dulu."
             };
-            p.text(l.center(), Align2::CENTER_CENTER, t, FontId::proportional(13.0), tema::REDUP);
+            p.text(l.center(), Align2::CENTER_CENTER, tr(t), FontId::proportional(13.0), tema::abu());
             if k.model.ore.is_none() && !k.model.sibuk[1] && !k.bor.unsur.is_empty() {
                 let q = Rect::from_center_size(l.center() + vec2(0.0, 34.0), vec2(180.0, 30.0));
                 if ui.put(q, tema::utama("Hitung intercept")).clicked() {
@@ -94,9 +95,9 @@ impl App {
         }
         // kisi
         let [a, c] = [v.dari_layar(l.left_bottom(), l, 1.0), v.dari_layar(l.right_top(), l, 1.0)];
-        let kisi = Stroke::new(1.0, Color32::from_rgb(0x2A, 0x2C, 0x33));
+        let kisi = Stroke::new(1.0, tema::kisi());
         let tulis = |q: Pos2, al: Align2, t: String| {
-            p.text(q, al, t, FontId::proportional(11.0), tema::REDUP);
+            p.text(q, al, tr(t), FontId::proportional(11.0), tema::abu());
         };
         for t in tanda(a[0], c[0], langkah(v.mpp * 90.0)) {
             let x = di([t, 0.0]).x;
@@ -115,7 +116,7 @@ impl App {
             p.image(t.id(), q, Rect::from_min_max(Pos2::ZERO, pos2(1.0, 1.0)), Color32::WHITE);
         }
         for (x, al, d) in [(l.left() + 10.0, Align2::LEFT_CENTER, ls.b.az + 180.0), (l.right() - 10.0, Align2::RIGHT_CENTER, ls.b.az)] {
-            p.text(pos2(x, l.center().y), al, crate::pandang::mata_angin(d), tema::huruf_tebal(15.0), tema::KUNING);
+            p.text(pos2(x, l.center().y), al, tr(crate::pandang::mata_angin(d)), tema::huruf_tebal(15.0), tema::kuning());
         }
         let kursor = r.hover_pos();
         let mut dekat: Option<(f32, usize)> = None;
@@ -123,9 +124,9 @@ impl App {
             let q = di(*q);
             let t = &h.h[i];
             if t.ic.is_empty() {
-                p.circle_stroke(q, 3.0, Stroke::new(1.0, tema::TX));
+                p.circle_stroke(q, 3.0, Stroke::new(1.0, tema::tx()));
             } else {
-                p.circle(q, 5.0, warna_kelas_gt(indeks_gt(t.gt, &batas) as usize, batas.len()), Stroke::new(1.5, tema::DASAR));
+                p.circle(q, 5.0, warna_kelas_gt(indeks_gt(t.gt, &batas) as usize, batas.len()), Stroke::new(1.5, tema::dasar()));
             }
             if k.lubang == Some(t.lubang) {
                 p.circle_stroke(q, 8.0, Stroke::new(2.0, Color32::WHITE));
@@ -137,18 +138,18 @@ impl App {
         for x in k.model.shoot() {
             let q = x.s.p.map(|p| di(ls.b.ke(p)));
             let w = Color32::from_rgb(WARNA_SHOOT[0], WARNA_SHOOT[1], WARNA_SHOOT[2]);
-            p.line_segment(q, Stroke::new(5.0, tema::DASAR));
+            p.line_segment(q, Stroke::new(5.0, tema::dasar()));
             p.line_segment(q, Stroke::new(2.5, w));
             p.circle_filled(q[1], 4.5, w);
-            bayang(&p, q[1] + vec2(8.0, 2.0), p.layout_no_wrap(format!("{}: pitch {}°, {}", x.nama, tema::angka(x.s.pitch, 0), tunjam(&x.s)), FontId::proportional(11.5), tema::TX));
+            bayang(&p, q[1] + vec2(8.0, 2.0), p.layout_no_wrap(tr(format!("{}: pitch {}°, {}", x.nama, tema::angka(x.s.pitch, 0), tunjam(&x.s))), FontId::proportional(11.5), tema::tx()));
         }
         let mut catat = None;
         if let Some(awal) = k.model.gambar {
             if let (Some(a), Some(c)) = (awal, kursor) {
-                p.line_segment([di(a), c], Stroke::new(2.0, tema::KUNING));
+                p.line_segment([di(a), c], Stroke::new(2.0, tema::kuning()));
             }
             let t = if awal.is_none() { "Klik titik atas sumbu shoot. Esc untuk batal." } else { "Klik titik kedua, ke arah shoot menunjam. Esc untuk batal." };
-            bayang(&p, l.center_top() + vec2(-150.0, 28.0), p.layout_no_wrap(t.into(), tema::huruf_tebal(13.0), tema::TX));
+            bayang(&p, l.center_top() + vec2(-150.0, 28.0), p.layout_no_wrap(tr(t), tema::huruf_tebal(13.0), tema::tx()));
             if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                 k.model.gambar = None;
             } else if let Some(c) = r.interact_pointer_pos().filter(|_| r.clicked()) {
@@ -169,7 +170,7 @@ impl App {
             }
             r.clone().on_hover_ui_at_pointer(|ui| {
                 ui.label(tema::tebal(&b.lubang[t.lubang].id));
-                ui.label(format!("GT {} m (semu {})", tema::angka(t.gt, 2), tema::angka(t.gt_semu, 2)));
+                ui.label(tr(format!("GT {} m (semu {})", tema::angka(t.gt, 2), tema::angka(t.gt_semu, 2))));
                 if t.ic.is_empty() {
                     ui.label(tema::redup("Tidak ada intercept"));
                 } else {
@@ -192,7 +193,7 @@ impl App {
                 ui.horizontal(|ui| {
                     let (r, _) = ui.allocate_exact_size(vec2(14.0, 12.0), Sense::hover());
                     ui.painter().rect_filled(r, 2.0, warna_kelas_gt(i, batas.len()));
-                    ui.label(t);
+                    ui.label(tr(t));
                 });
             }
             ui.label(tema::redup("Bulatan kosong: lubang tanpa intercept").size(11.0));
@@ -203,12 +204,16 @@ impl App {
     }
 }
 impl Kerja {
-    pub fn legenda_model(&self, ui: &mut egui::Ui) {
+    /// Domain dan grade shell yang sedang tampak: warna dan namanya.
+    pub fn isi_legenda(&self) -> [(&'static str, Vec<([u8; 3], String)>); 2] {
         let m = &self.model;
         let ada = |id: &str| m.gm.flag.values().flatten().any(|f| f.2 == id);
         let dom: Vec<([u8; 3], String)> = m.gm.dom.iter().filter(|d| d.tampak && ((m.tampil_solid && d.solid()) || (self.tampil_bor && ada(&d.id)))).map(|d| (dh_core::rujukan::rgb(&d.warna), d.nama.clone())).collect();
         let shell = m.shell.iter().filter(|s| s.1.tampak && m.og_tampil && m.og["gs"]["show"] != false).map(|s| (s.1.warna, format!("≥ {}", dh_core::js::angka(s.0.cut).replace('.', ",")))).collect();
-        for (judul, baris) in [("Domain", dom), ("Grade shell", shell)] {
+        [("Domain", dom), ("Grade shell", shell)]
+    }
+    pub fn legenda_model(&self, ui: &mut egui::Ui) {
+        for (judul, baris) in self.isi_legenda() {
             if baris.is_empty() {
                 continue;
             }
@@ -217,7 +222,7 @@ impl Kerja {
                 ui.horizontal(|ui| {
                     let (k, _) = ui.allocate_exact_size(vec2(14.0, 12.0), Sense::hover());
                     ui.painter().rect_filled(Rect::from_center_size(k.center(), vec2(10.0, 10.0)), 2.0, Color32::from_rgb(*r, *g, *b));
-                    ui.add(egui::Label::new(t).extend());
+                    ui.add(egui::Label::new(tr(t)).extend());
                 });
             }
             if baris.len() > 10 {

@@ -6,7 +6,7 @@ use crate::js;
 use crate::mesh::{self, Mesh};
 use crate::proyek::koord_ok;
 use crate::sayatan::Slab;
-use crate::tin::delaunay;
+use crate::tin::{delaunay, js_hypot};
 use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
 
@@ -145,6 +145,27 @@ pub(crate) fn segitiga_asli(segs: &[Vec<P3>]) -> Option<Segitiga> {
     }
     (t.len() >= 60).then_some((x, y, z, t))
 }
+/// `TIN.rapat`: string desain dirapatkan tiap `jarak` m supaya jenjangnya tidak bergerigi. Segitiga DTM asli tidak diubah.
+pub fn rapat(g: &[Vec<P3>], jarak: f64) -> Garis {
+    if segitiga_asli(g).is_some() {
+        return g.to_vec();
+    }
+    g.iter()
+        .map(|p| {
+            let mut o: Vec<P3> = vec![];
+            let mut akhir: Option<P3> = None;
+            for q in p.iter().filter(|q| q.iter().all(|v| v.is_finite())) {
+                if let Some(a) = akhir {
+                    let m = (js_hypot(q[0] - a[0], q[1] - a[1]) / jarak).ceil() as usize;
+                    o.extend((1..m).map(|k| std::array::from_fn(|c| a[c] + (q[c] - a[c]) * (k as f64 / m as f64))));
+                }
+                o.push(*q);
+                akhir = Some(*q);
+            }
+            o
+        })
+        .collect()
+}
 
 /// `TIN.build`: semua titik (dibatasi 400.000) ditriangulasi; segitiga panjang dikupas dari tepi luar saja.
 pub fn tin_tampil(g: &[Vec<P3>]) -> Option<Mesh> {
@@ -203,7 +224,7 @@ pub fn tin_tampil(g: &[Vec<P3>]) -> Option<Mesh> {
 }
 
 /// Permukaan lapangan yang disimpan berversi di data proyek (`D.spv`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Peran {
     Topo,
     Pit,
@@ -213,7 +234,7 @@ impl Peran {
         if self == Peran::Topo { "Topografi" } else { "Desain pit" }
     }
     /// kunci versi dan kunci isi aktif
-    fn kunci(self) -> [&'static str; 2] {
+    pub(crate) fn kunci(self) -> [&'static str; 2] {
         if self == Peran::Topo { ["topo", "topoData"] } else { ["pit", "pitData"] }
     }
 }
