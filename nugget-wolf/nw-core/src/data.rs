@@ -19,7 +19,7 @@ impl Tabel {
         Ok(Tabel { kolom, baris })
     }
     /// Kolom pertama yang namanya cocok, menurut urutan `nama`.
-    fn cari(&self, nama: &[&str]) -> Option<usize> {
+    pub(crate) fn cari(&self, nama: &[&str]) -> Option<usize> {
         let k: Vec<String> = self.kolom.iter().map(|k| k.to_uppercase().replace([' ', '-', '.'], "_")).collect();
         nama.iter().find_map(|n| k.iter().position(|k| k == n))
     }
@@ -57,10 +57,10 @@ pub fn unsur_satuan(judul: &str) -> Option<(String, bool)> {
     Some((nama.to_string(), persen))
 }
 
-const X: &[&str] = &["X", "EAST", "EASTING", "XC", "XCENTRE", "X_CENTRE", "XCENTER", "X_CENTER", "CENTROID_X", "XCEN", "XMID", "MID_X", "E", "TIMUR"];
-const Y: &[&str] = &["Y", "NORTH", "NORTHING", "YC", "YCENTRE", "Y_CENTRE", "YCENTER", "Y_CENTER", "CENTROID_Y", "YCEN", "YMID", "MID_Y", "N", "UTARA"];
-const Z: &[&str] = &["Z", "RL", "ELEV", "ELEVATION", "ZC", "ZCENTRE", "Z_CENTRE", "ZCENTER", "Z_CENTER", "CENTROID_Z", "ZCEN", "ZMID", "MID_Z", "ELEVASI"];
-const DOMAIN: &[&str] = &["DOMAIN", "DOM", "ZONE", "ZONA", "ORE_DOMAIN", "KODE_DOMAIN", "VEIN", "LODE", "OBJECT"];
+pub(crate) const X: &[&str] = &["X", "EAST", "EASTING", "XC", "XCENTRE", "X_CENTRE", "XCENTER", "X_CENTER", "CENTROID_X", "XCEN", "XMID", "MID_X", "E", "TIMUR"];
+pub(crate) const Y: &[&str] = &["Y", "NORTH", "NORTHING", "YC", "YCENTRE", "Y_CENTRE", "YCENTER", "Y_CENTER", "CENTROID_Y", "YCEN", "YMID", "MID_Y", "N", "UTARA"];
+pub(crate) const Z: &[&str] = &["Z", "RL", "ELEV", "ELEVATION", "ZC", "ZCENTRE", "Z_CENTRE", "ZCENTER", "Z_CENTER", "CENTROID_Z", "ZCEN", "ZMID", "MID_Z", "ELEVASI"];
+pub(crate) const DOMAIN: &[&str] = &["DOMAIN", "DOM", "ZONE", "ZONA", "ORE_DOMAIN", "KODE_DOMAIN", "VEIN", "LODE", "OBJECT"];
 
 /// Kolom yang dipakai; `None` = tidak ada.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -129,13 +129,13 @@ pub struct Catatan {
     pub berhimpit: usize,
 }
 
-enum Kadar {
+pub(crate) enum Kadar {
     Ada(f64),
     Bdl(f64),
     Kosong,
 }
 /// `<x` dan nilai negatif kecil (konvensi -LOD) = di bawah batas deteksi, dipakai separuhnya. `<= -1` = kode kosong.
-fn kadar(s: &str) -> Kadar {
+pub(crate) fn kadar(s: &str) -> Kadar {
     let s = s.trim();
     if let Some(r) = s.strip_prefix('<') {
         return angka(r).map_or(Kadar::Kosong, |v| Kadar::Bdl(v / 2.0));
@@ -157,11 +157,11 @@ pub fn angka(s: &str) -> Option<f64> {
     v.is_finite().then_some(v)
 }
 
-fn isi<'a>(r: &'a [String], k: Option<usize>) -> &'a str {
+pub(crate) fn isi<'a>(r: &'a [String], k: Option<usize>) -> &'a str {
     k.and_then(|k| r.get(k)).map_or("", |s| s.as_str())
 }
 /// "1.0" dan "1" = domain yang sama.
-fn kode(s: &str) -> String {
+pub(crate) fn kode(s: &str) -> String {
     match s.trim().strip_suffix(".0") {
         Some(a) if a.bytes().all(|b| b.is_ascii_digit()) => a.into(),
         _ => s.trim().into(),
