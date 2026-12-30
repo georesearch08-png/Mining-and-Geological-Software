@@ -17,6 +17,8 @@ Kasus (data sintetis dibuat di folder sementara; tidak ada data nyata):
   12. Kadar negatif di atas kadar terkecil kolomnya (-1, -2 di kolom Au berisi 0,01) = kode tanpa assay, bukan batas
       deteksi 1 g/t; -0,005 dan -1 di kolom Cu_ppm berisi >= 3 tetap nilai DL                    (bug 0.40.6).
       Pilihan impor "Separuh batas deteksi": nilai di bawah deteksi dibaca 1/2 DL            (fitur 0.40.7).
+  13. Desurvey minimum curvature (bawaan dialog impor): titik akhir lubang = rumus baku yang dihitung terpisah;
+      pilihan Tangent memberi hasil cara lama                                                    (fitur 0.40.7).
 
 Pakai : python tools/uji/uji_regresi_ow.py [--html path/ke/index.html]
 Perlu : playwright + chromium (python -m playwright install chromium).
@@ -346,6 +348,31 @@ async def k12_kode_negatif(br):
     return ok, {**r, 'galat': g, 'separuh': h, 'galat2': g2}
 
 
+async def k13_desurvey(br):
+    c = tulis('mc_collar.csv', [['Hole_ID', 'Easting', 'Northing', 'RL', 'Total_depth'], ['GC_91', 1000, 2000, 250, 90]])
+    sv = tulis('mc_survey.csv', [['Hole_ID', 'Depth', 'Azimuth', 'Dip'], ['GC_91', 0, 45, -60], ['GC_91', 40.5, 47, -58.5], ['GC_91', 80, 50, -57]])
+    a = tulis('mc_assay.csv', [['Hole_ID', 'From', 'To', 'Au'], ['GC_91', 0, 90, 1]])
+    UJUNG = "()=>{const p=DS[0].holes[0].p,n=p.length;return {u:[0,1,2].map(j=>(p[n-3+j]-p[j])/10),ds:DS[0].raw&&DS[0].raw.ds||null}}"
+    hasil = {}
+    for nama, pilih in (('mc', 'mc'), ('tangent', '')):
+        ctx = await br.new_context(viewport={'width': 1400, 'height': 900}); pg, er = await buka(ctx)
+        if await pg.evaluate("()=>document.getElementById('dsds').value") != 'mc':
+            hasil['bawaan'] = 'bukan mc'
+        await pg.evaluate("v=>{document.getElementById('dsds').value=v}", pilih)
+        await impor(pg, {'collar': c, 'survey': sv, 'assay': a}, nama)
+        hasil[nama] = await pg.evaluate(UJUNG); hasil[nama]['galat'] = await galat(pg, er); await ctx.close()
+    mc = [34.860107834886975, 31.831184328834702, -76.60006179768125]   # rumus baku minimum curvature, dihitung terpisah
+    # tangent cara lama: selang 0-40.5 arah survey 0, 40.5-80 arah survey 40.5, 80-90 arah survey 80
+    tg = [0.0, 0.0, 0.0]
+    for L, dip, az in ((40.5, 60, 45), (39.5, 58.5, 47), (10, 57, 50)):
+        i, z = math.radians(dip), math.radians(az)
+        tg = [tg[0] + L * math.cos(i) * math.sin(z), tg[1] + L * math.cos(i) * math.cos(z), tg[2] - L * math.sin(i)]
+    dekat = lambda u, v: all(abs(p - q) < 0.06 for p, q in zip(u, v))   # p disimpan per 0,1 m
+    ok = ('bawaan' not in hasil and dekat(hasil['mc']['u'], mc) and hasil['mc']['ds'] == 'mc' and dekat(hasil['tangent']['u'], tg)
+          and hasil['tangent']['ds'] is None and not dekat(mc, tg) and not hasil['mc']['galat'] and not hasil['tangent']['galat'])
+    return ok, {**hasil, 'harap_mc': mc, 'harap_tangent': tg}
+
+
 async def main():
     print(f'Uji regresi Ore Works: {HTML}')
     GC, EK = data_kampanye(); DR = data_drape(); BK = data_bukit()
@@ -363,7 +390,8 @@ async def main():
                  ('9 layar mulai project kosong', lambda: k9_mulai(br, GC)),
                  ('10 tampilan ringkas', lambda: k10_ringkas(br, GC)),
                  ('11 bahasa Inggris lengkap', lambda: k11_inggris(br, GC)),
-                 ('12 kadar negatif di atas kadar terkecil = kode tanpa assay', lambda: k12_kode_negatif(br))]
+                 ('12 kadar negatif di atas kadar terkecil = kode tanpa assay', lambda: k12_kode_negatif(br)),
+                 ('13 desurvey minimum curvature', lambda: k13_desurvey(br))]
         for nm, fn in jalur:
             try:
                 r = await fn()

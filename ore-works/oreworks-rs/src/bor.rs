@@ -410,7 +410,65 @@ pub struct Collar {
     pub cx: Option<JsObj<String>>,
 }
 
-/// `desurvey` versi HTML: tiap selang antar-titik survey memakai survey terdekat di atas titik tengahnya.
+/// `desurvey(…, mc)` versi HTML, minimum curvature: tiap selang antar-titik survey = busur lingkaran di antara arah
+/// lubang di kedua ujungnya (standar Surpac / Datamine). Arah di atas survey pertama / di bawah survey terakhir = arah
+/// survey itu; di antara dua survey = interpolasi vektor arah.
+pub fn desurvey_mc(c: &Collar, st: &[Survey], max_d: f64) -> Vec<Titik> {
+    let s: Vec<Survey> = if st.is_empty() {
+        vec![Survey { d: 0.0, dip: if c.dip.is_finite() { c.dip } else { 90.0 }, az: if c.az.is_finite() { c.az } else { 0.0 } }]
+    } else {
+        let mut s = st.to_vec();
+        s.sort_by(|a, b| a.d.partial_cmp(&b.d).unwrap_or(std::cmp::Ordering::Equal));
+        s
+    };
+    let mut br = vec![0.0];
+    br.extend(s.iter().map(|q| q.d).filter(|&d| d > 0.0 && d < max_d));
+    br.push(max_d);
+    let vec = |q: &Survey| -> Titik {
+        let inc = q.dip.abs() * std::f64::consts::PI / 180.0;
+        let az = q.az * std::f64::consts::PI / 180.0;
+        [inc.cos() * az.sin(), inc.cos() * az.cos(), -inc.sin()]
+    };
+    let dir = |d: f64| -> Titik {
+        let n = s.len() - 1;
+        if d <= s[0].d {
+            return vec(&s[0]);
+        }
+        if d >= s[n].d {
+            return vec(&s[n]);
+        }
+        let mut i = 0;
+        while s[i + 1].d < d {
+            i += 1;
+        }
+        let (u, w) = (vec(&s[i]), vec(&s[i + 1]));
+        let sel = s[i + 1].d - s[i].d;
+        let t = (d - s[i].d) / if sel == 0.0 { 1.0 } else { sel };
+        let v = [0, 1, 2].map(|j| u[j] + (w[j] - u[j]) * t);
+        let m = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+        if m > 1e-12 {
+            v.map(|x| x / m)
+        } else {
+            u
+        }
+    };
+    let mut pts = vec![[c.x, c.y, c.z]];
+    for k in 0..br.len() - 1 {
+        let (a, b) = (br[k], br[k + 1]);
+        if b <= a {
+            continue;
+        }
+        let (u, w) = (dir(a), dir(b));
+        let be = (u[0] * w[0] + u[1] * w[1] + u[2] * w[2]).clamp(-1.0, 1.0).acos();
+        let rf = if be > 1e-7 { 2.0 / be * (be / 2.0).tan() } else { 1.0 };
+        let h = (b - a) / 2.0 * rf;
+        let p = pts[pts.len() - 1];
+        pts.push([p[0] + h * (u[0] + w[0]), p[1] + h * (u[1] + w[1]), p[2] + h * (u[2] + w[2])]);
+    }
+    pts
+}
+
+/// `desurvey` versi HTML (tangent, cara lama): tiap selang antar-titik survey memakai survey terdekat di atas titik tengahnya.
 pub fn desurvey(c: &Collar, st: &[Survey], max_d: f64) -> Vec<Titik> {
     let s: Vec<Survey> = if st.is_empty() {
         vec![Survey { d: 0.0, dip: if c.dip.is_finite() { c.dip } else { 90.0 }, az: if c.az.is_finite() { c.az } else { 0.0 } }]
@@ -551,11 +609,21 @@ struct IntervalV {
 /// (titik acuan dihitung dari rata-rata collar, seperti `OSETF`). Mengembalikan objek dataset
 /// HTML dan titik acuan yang dipakai.
 pub fn ds_build(files: &[Berkas], nm: &str, mode: &str, kind: &str, origin: Option<Titik>, prev: &HashMap<String, Lama>) -> (J, Titik) {
-    ds_build_dl(files, nm, mode, kind, origin, prev, false)
+    ds_build_opsi(files, nm, mode, kind, origin, prev, OpsiBor::default())
 }
 
-/// `ds_build` dengan pilihan impor "di bawah batas deteksi": `separuh` = dibaca ½ nilai DL (bawaan: nilai DL).
-pub fn ds_build_dl(files: &[Berkas], nm: &str, mode: &str, kind: &str, origin: Option<Titik>, prev: &HashMap<String, Lama>, separuh: bool) -> (J, Titik) {
+/// Pilihan dialog impor data bor. Bawaan (`false`, `false`) = perilaku lama: nilai DL dan desurvey tangent.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct OpsiBor {
+    /// nilai di bawah batas deteksi dibaca ½ nilai DL
+    pub separuh: bool,
+    /// desurvey minimum curvature
+    pub mc: bool,
+}
+
+/// `ds_build` dengan pilihan impor (`OpsiBor`).
+pub fn ds_build_opsi(files: &[Berkas], nm: &str, mode: &str, kind: &str, origin: Option<Titik>, prev: &HashMap<String, Lama>, opsi: OpsiBor) -> (J, Titik) {
+    let separuh = opsi.separuh;
     let f_dl = if separuh { 0.5 } else { 1.0 };
     let rx = &*RX;
     let r2 = &*R2;
@@ -809,7 +877,7 @@ pub fn ds_build_dl(files: &[Berkas], nm: &str, mode: &str, kind: &str, origin: O
                 m = js_max(m, q.t);
             }
             max_d = js_max(m, 1.0);
-            pts = desurvey(c, st, max_d);
+            pts = if opsi.mc { desurvey_mc(c, st, max_d) } else { desurvey(c, st, max_d) };
             old_seg = None;
         } else if let Some(old) = old {
             pts = old.pts.clone();

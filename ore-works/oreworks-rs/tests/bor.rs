@@ -402,7 +402,7 @@ fn separuh_batas_deteksi() {
     let collar = "Hole_ID,East,North,RL,Depth\nK1,500000,9100000,100,10\n";
     let assay = "Hole_ID,From,To,Au,Cu_ppm\nK1,0,2,0.01,5\nK1,2,4,-1,-1\nK1,4,6,<0.02,12\nK1,6,8,-0.005,3\nK1,8,10,>1.5,8\n";
     let f = [b("collar.csv", collar, "collar"), b("assay.csv", assay, "assay")];
-    let (d, _) = oreworks::bor::ds_build_dl(&f, "uji", "upsert", "auto", None, &HashMap::new(), true);
+    let (d, _) = oreworks::bor::ds_build_opsi(&f, "uji", "upsert", "auto", None, &HashMap::new(), oreworks::bor::OpsiBor { separuh: true, mc: false });
     assert_eq!(au(hole(&d, "K1")), vec![Some(0.01_f64), Some(0.0_f64), Some(0.01_f64), Some(0.0025_f64), Some(1.5_f64)]);
     assert_eq!(d["ael"]["K1"][1]["v"], serde_json::json!({"Cu_ppm": 0.5}));
     assert_eq!(d["dlx"], serde_json::json!({"Au": 0.02, "Cu_ppm": 1.0}));
@@ -410,4 +410,35 @@ fn separuh_batas_deteksi() {
     // bawaan tidak berubah
     let (d0, _) = ds_build(&f, "uji", "upsert", "auto", None, &HashMap::new());
     assert_eq!(au(hole(&d0, "K1")), vec![Some(0.01_f64), Some(0.0_f64), Some(0.02_f64), Some(0.005_f64), Some(1.5_f64)]);
+}
+
+/// Desurvey minimum curvature: angka acuan dihitung terpisah dengan rumus baku (inklinasi dari vertikal, dogleg,
+/// faktor rasio); di bawah survey terakhir lurus mengikuti survey itu. Bawaan `ds_build` tetap tangent.
+#[test]
+fn desurvey_minimum_curvature() {
+    use oreworks::bor::{desurvey_mc, Collar, Survey};
+    let c = Collar { x: 0.0, y: 0.0, z: 0.0, d: 90.0, dip: f64::NAN, az: f64::NAN, pu: String::new(), kn: String::new(), cx: None };
+    let st = [Survey { d: 80.0, dip: -57.0, az: 50.0 }, Survey { d: 0.0, dip: -60.0, az: 45.0 }, Survey { d: 40.5, dip: -58.5, az: 47.0 }];
+    let p = desurvey_mc(&c, &st, 90.0);
+    let harap = [
+        [0.0, 0.0, 0.0],
+        [14.898860380931499, 14.376607770720367, -34.805889101524166],
+        [30.687930772097534, 28.330312094241776, -68.21335611822701],
+        [34.860107834886975, 31.831184328834702, -76.60006179768125],
+    ];
+    assert_eq!(p.len(), harap.len());
+    for (a, b) in p.iter().zip(&harap) {
+        for j in 0..3 {
+            assert!((a[j] - b[j]).abs() < 1e-9, "{a:?} vs {b:?}");
+        }
+    }
+    // tanpa survey (lubang lurus) = sama dengan tangent
+    let c2 = Collar { dip: -60.0, az: 90.0, ..c.clone() };
+    assert_eq!(desurvey_mc(&c2, &[], 10.0), oreworks::bor::desurvey(&c2, &[], 10.0));
+    // lewat impor: pilihan mc menggeser lubang miring ber-survey, bawaan tidak berubah
+    let f = [b("collar.csv", COLLAR, "collar"), b("survey.csv", SURVEY, "survey"), b("assay.tsv", ASSAY, "assay")];
+    let (d0, _) = ds_build(&f, "uji", "upsert", "auto", None, &HashMap::new());
+    let (d1, _) = oreworks::bor::ds_build_opsi(&f, "uji", "upsert", "auto", None, &HashMap::new(), oreworks::bor::OpsiBor { separuh: false, mc: true });
+    assert_ne!(hole(&d0, "PDH001")["p"], hole(&d1, "PDH001")["p"]);
+    assert_eq!(hole(&d0, "GC_001")["p"], hole(&d1, "GC_001")["p"]);
 }
