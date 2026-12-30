@@ -12,29 +12,29 @@ use eframe::egui::{self, Color32, Sense, vec2};
 use serde_json::{Map, Value};
 use std::ops::RangeInclusive;
 
-type Ubahan = Vec<(&'static str, Value)>;
-fn a(v: f64, d: usize) -> String {
+pub type Ubahan = Vec<(&'static str, Value)>;
+pub fn a(v: f64, d: usize) -> String {
     tema::angka(v, d)
 }
-fn sub(ui: &mut egui::Ui, t: &str) {
+pub fn sub(ui: &mut egui::Ui, t: &str) {
     ui.add_space(6.0);
     ui.label(tema::tebal(t));
 }
 /// Judul yang bisa dibuka-tutup.
-fn lipat<R>(ui: &mut egui::Ui, t: &str, buka: bool, isi: impl FnOnce(&mut egui::Ui) -> R) -> Option<R> {
+pub fn lipat<R>(ui: &mut egui::Ui, t: &str, buka: bool, isi: impl FnOnce(&mut egui::Ui) -> R) -> Option<R> {
     egui::CollapsingHeader::new(tema::tebal(t)).id_salt(t).default_open(buka).show_unindented(ui, isi).body_returned
 }
-fn baris(ui: &mut egui::Ui, t: &str, isi: impl FnOnce(&mut egui::Ui)) {
+pub fn baris(ui: &mut egui::Ui, t: &str, isi: impl FnOnce(&mut egui::Ui)) {
     ui.horizontal(|ui| {
         ui.label(t);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), isi);
     });
 }
-fn lebar(ui: &mut egui::Ui, b: egui::Button) -> egui::Response {
+pub fn lebar(ui: &mut egui::Ui, b: egui::Button) -> egui::Response {
     ui.add(b.min_size(vec2(ui.available_width(), 30.0)))
 }
 /// Beberapa tombol sama lebar dalam satu baris; hasilnya yang diklik.
-fn deret(ui: &mut egui::Ui, l: &[(&str, &str)]) -> Option<usize> {
+pub fn deret(ui: &mut egui::Ui, l: &[(&str, &str)]) -> Option<usize> {
     let w = (ui.available_width() - 6.0 * (l.len() - 1) as f32) / l.len() as f32;
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 6.0;
@@ -42,7 +42,7 @@ fn deret(ui: &mut egui::Ui, l: &[(&str, &str)]) -> Option<usize> {
         l.iter().enumerate().filter(|(_, (t, h))| ui.add(egui::Button::new(*t).min_size(vec2(w, 28.0))).on_hover_text(*h).clicked()).map(|x| x.0).last()
     }).inner
 }
-struct Kolom {
+pub struct Kolom {
     k: &'static str,
     t: &'static str,
     r: RangeInclusive<f64>,
@@ -50,10 +50,10 @@ struct Kolom {
     akhir: &'static str,
     ket: &'static str,
 }
-const fn kol(k: &'static str, t: &'static str, r: RangeInclusive<f64>, d: usize, akhir: &'static str, ket: &'static str) -> Kolom {
+pub const fn kol(k: &'static str, t: &'static str, r: RangeInclusive<f64>, d: usize, akhir: &'static str, ket: &'static str) -> Kolom {
     Kolom { k, t, r, d, akhir, ket }
 }
-fn isian(ui: &mut egui::Ui, p: &Value, l: &[Kolom], u: &mut Ubahan) {
+pub fn isian(ui: &mut egui::Ui, p: &Value, l: &[Kolom], u: &mut Ubahan) {
     for c in l {
         let mut v = num(&p[c.k], 0.0);
         baris(ui, c.t, |ui| {
@@ -63,13 +63,13 @@ fn isian(ui: &mut egui::Ui, p: &Value, l: &[Kolom], u: &mut Ubahan) {
         });
     }
 }
-fn centang(ui: &mut egui::Ui, p: &Value, k: &'static str, t: &str, bawaan: bool, u: &mut Ubahan) {
+pub fn centang(ui: &mut egui::Ui, p: &Value, k: &'static str, t: &str, bawaan: bool, u: &mut Ubahan) {
     let mut on = p[k].as_bool().unwrap_or(bawaan);
     if ui.checkbox(&mut on, t).changed() {
         u.push((k, on.into()));
     }
 }
-fn pilihan(ui: &mut egui::Ui, p: &Value, k: &'static str, t: &str, l: &[(Value, &str)], u: &mut Ubahan) {
+pub fn pilihan(ui: &mut egui::Ui, p: &Value, k: &'static str, t: &str, l: &[(Value, &str)], u: &mut Ubahan) {
     let sama = |v: &Value| p[k] == *v || (v.is_number() && num(&p[k], f64::NAN) == num(v, 0.0));
     let kini = l.iter().find(|x| sama(&x.0)).unwrap_or(&l[0]);
     baris(ui, t, |ui| {
@@ -100,7 +100,7 @@ fn daftar(ui: &mut egui::Ui, p: &Value, k: &'static str, t: &str, petunjuk: &str
         }
     });
 }
-fn kotak_warna(ui: &mut egui::Ui, w: &str) {
+pub fn kotak_warna(ui: &mut egui::Ui, w: &str) {
     let ([r, g, b], (k, _)) = (rgb(w), ui.allocate_exact_size(vec2(12.0, 12.0), Sense::hover()));
     ui.painter().rect_filled(k, 2.0, Color32::from_rgb(r, g, b));
 }

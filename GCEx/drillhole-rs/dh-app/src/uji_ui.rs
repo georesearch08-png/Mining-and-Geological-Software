@@ -519,3 +519,139 @@ fn flag_csv_salah_tidak_mengubah_domain() {
     assert_eq!((g.dom.len(), g.dom[0].nama.as_str(), g.flag[&id].len()), (1, "QV_1", 1));
     std::fs::remove_file(f).unwrap();
 }
+
+impl Meja {
+    fn k(&mut self) -> &mut crate::Kerja {
+        self.a.kerja.as_mut().unwrap()
+    }
+    fn tampil(&mut self, awal: &str) -> bool {
+        self.lukis(vec![]);
+        self.lukis(vec![]).iter().any(|x| x.0.starts_with(awal))
+    }
+    /// Data latihan dengan domain dan solid, kerangka blok, dan parameter variogram domain pertama. Hasilnya nama domain itu.
+    fn siap_estimasi(&mut self, blok: [f64; 3]) -> String {
+        self.ukuran.y = 2400.0;
+        self.klik("Domain Estimasi");
+        self.klik("Buat domain dari kode");
+        self.tunggu_model();
+        let k = self.k();
+        let d = k.model.gm.dom.iter().find(|d| k.model.solid.get(&d.id).is_some_and(|s| s.1.is_ok())).unwrap();
+        let (id, nama) = (d.id.clone(), d.nama.clone());
+        k.model.gm.aktif = Some(id);
+        self.klik("Block Model");
+        self.klik("Buat kerangka blok…");
+        self.tunggu_model();
+        self.k().taksir.aoi.as_mut().unwrap().blok = blok;
+        self.lukis(vec![]);
+        self.tunggu_model();
+        self.klik("Buat kerangka");
+        self.tunggu_model();
+        assert!(self.k().taksir.dasar.is_some(), "{:?}", self.k().taksir.pesan);
+        self.klik("Geostatistik");
+        self.k().taksir.dalam_domain = true;
+        self.tunggu_model();
+        self.klik("Sejajar vein");
+        self.tunggu_model();
+        self.klik(&format!("Simpan parameter ke {nama}"));
+        self.tunggu_model();
+        let d = self.k().domain_utama().unwrap().clone();
+        assert!(dh_core::estimasi::Par::domain(&d).is_some(), "{:?}", self.k().taksir.pesan);
+        nama
+    }
+}
+
+/// Jalur "Mulai dari nol" sampai hasil: kerangka blok, variogram, parameter, run, validasi, urung, simpan, dan buka lagi.
+#[test]
+fn estimasi_dari_nol_sampai_validasi() {
+    let mut m = Meja::latihan();
+    let nama = m.siap_estimasi([5.0; 3]);
+    assert_eq!(m.k().tab, Tab::Geostat);
+    for t in ["Variogram di bidang sayatan", "Variogram searah lubang", "Range per arah", "Peluang kumulatif"] {
+        assert!(m.ada(t), "{t}");
+    }
+    m.klik("Model Estimation");
+    // hanya domain ini yang dijalankan
+    m.tunggu_model();
+    m.klik(&format!("Jalankan estimasi {nama}"));
+    m.tunggu_model();
+    let id = m.k().domain_utama().unwrap().id.clone();
+    let k = m.k();
+    let v = k.taksir.validasi.get(&id).unwrap_or_else(|| panic!("tidak ada hasil: {:?}", k.taksir.pesan)).clone();
+    assert!(v.terestimasi > 20 && v.mean > 0.0 && !v.swath.is_empty(), "{} {}", v.terestimasi, v.mean);
+    // blok yang digambar adalah hasil estimasinya
+    assert!(k.bm.as_ref().unwrap().m.num.contains_key("au_est"), "{:?}", k.bm.as_ref().unwrap().m.num.keys());
+    m.klik("Buka validasi di Studio Estimasi");
+    assert!(m.ada(&format!("{nama}: kadar sepanjang strike")));
+    m.klik("8. Laporan");
+    assert!(m.ada("Riwayat run") && m.ada("run pertama"));
+
+    let mut n = m.simpan_buka("estimasi");
+    n.klik("Model Estimation");
+    n.tunggu_model();
+    // 1,6 juta blok tidak ikut di berkas proyek; kerangkanya disusun lagi saat dibuka
+    assert!(dh_core::blok::besar(n.k().taksir.dasar.as_ref().expect("kerangka kembali")));
+    assert_eq!(n.k().taksir.dasar.as_ref().unwrap().n, m.k().taksir.dasar.as_ref().unwrap().n);
+    let w = n.k().taksir.validasi[&id].clone();
+    assert_eq!((w.terestimasi, w.mean, w.pass), (v.terestimasi, v.mean, v.pass));
+    let md = &n.k().proyek.work["md"];
+    assert_eq!(md["me"], m.k().proyek.work["md"]["me"]);
+    assert!(["models", "pts", "str"].iter().all(|k| md[k].is_array()), "HTML butuh ketiganya");
+
+    m.klik("Batalkan run terakhir");
+    m.tunggu_model();
+    assert!(m.k().taksir.validasi.get(&id).is_none_or(|v| v.terestimasi == 0));
+    assert!(m.k().proyek.work["md"]["me"].is_null());
+}
+
+/// Studio ada di kedua jalan masuk; semua tahap terlukis juga di jendela terkecil, walau proyeknya masih kosong.
+#[test]
+fn studio_di_kedua_jalur() {
+    for j in [Jalur::Nol, Jalur::Lanjut] {
+        let mut m = Meja::baru();
+        m.a.buka(awal::baca_latihan(j).unwrap());
+        m.klik("Studio Estimasi");
+        assert_eq!(m.k().tab, Tab::Studio);
+        for u in [[1000.0, 600.0], [1480.0, 900.0]] {
+            m.ukuran = u.into();
+            for t in ["2. Domain", "3. Komposit & top-cut", "4. Variogram", "5. Parameter", "6. Jalankan", "7. Validasi", "8. Laporan", "1. Data"] {
+                m.klik(t);
+                m.tunggu_model();
+                assert!(m.ada(t));
+            }
+            m.a.ke_tab(Tab::Geostat);
+            assert!(m.ada("Range per arah"));
+            m.a.ke_tab(Tab::Studio);
+        }
+        assert!(m.tampil("Belum ada domain."));
+    }
+}
+
+/// Uji estimasi, KNA, skenario, dan salin parameter tidak mengubah block model proyek.
+#[test]
+fn uji_estimasi_dan_skenario_tidak_mengubah_model() {
+    let mut m = Meja::latihan();
+    let nama = m.siap_estimasi([10.0, 10.0, 5.0]);
+    let dasar = m.k().taksir.dasar.clone().unwrap();
+    m.klik("Uji estimasi dan KNA");
+    m.klik("Uji estimasi");
+    m.tunggu_model();
+    assert!(!m.k().taksir.uji.as_ref().expect("hasil uji").p.is_empty());
+    m.klik("Hitung KNA");
+    m.tunggu_model();
+    assert!(m.k().taksir.kna.is_some(), "{:?}", m.k().taksir.pesan);
+    m.a.ke_tab(Tab::TigaD);
+    assert!(!std::sync::Arc::ptr_eq(&m.k().bm_lihat().unwrap().m, &dasar));
+    assert!(m.tampil("Block model, "));
+
+    m.a.ke_tab(Tab::Studio);
+    m.klik("Skenario…");
+    assert!(m.k().taksir.dialog.is_some());
+    m.klik("Simpan parameter sekarang");
+    m.klik("Uji semua");
+    m.tunggu_model();
+    let d = m.k().domain_utama().unwrap().clone();
+    let s = dh_core::estimasi::skenario(&d);
+    assert_eq!(s.len(), 1, "{nama}");
+    assert!(m.k().taksir.toko.as_ref().is_none_or(|t| t.run.is_empty()));
+    assert!(std::sync::Arc::ptr_eq(m.k().taksir.dasar.as_ref().unwrap(), &dasar));
+}

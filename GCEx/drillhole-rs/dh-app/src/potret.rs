@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, channel};
 
 type Adegan = (&'static str, fn(&mut App));
-const ADEGAN: [Adegan; 25] = [
+const ADEGAN: [Adegan; 36] = [
     ("1-mulai", |_| {}),
     ("2-3d", |a| a.buka(crate::awal::baca_latihan(Jalur::Nol).unwrap())),
     ("3-penampang", |a| {
@@ -110,6 +110,46 @@ const ADEGAN: [Adegan; 25] = [
         (k.model.tampil_solid, k.tampil_bor) = (true, true);
         k.versi_muka += 1;
         a.ke_tab(Tab::Split);
+    }),
+    ("26-kerangka-blok", |a| {
+        a.ke_tab(Tab::TigaD);
+        let k = a.kerja.as_mut().unwrap();
+        k.model.gm.aktif = Some(k.model.gm.dom[0].id.clone());
+        k.buka_aoi();
+        k.taksir.aoi.as_mut().unwrap().blok = [5.0; 3];
+    }),
+    ("27-geostatistik", |a| {
+        a.kerja.as_mut().unwrap().bangun_aoi(&Default::default());
+        a.ke_tab(Tab::Geostat);
+        let k = a.kerja.as_mut().unwrap();
+        k.taksir.dalam_domain = true;
+        k.sejajar_vein();
+    }),
+    ("28-model-estimation", |a| {
+        let k = a.kerja.as_mut().unwrap();
+        let id = k.domain_utama().unwrap().id.clone();
+        k.simpan_parameter(&id).unwrap();
+        a.ke_tab(Tab::TigaD);
+        a.kerja.as_mut().unwrap().pilih = "me";
+    }),
+    ("29-hasil-3d", |a| {
+        let k = a.kerja.as_mut().unwrap();
+        k.jalankan(k.ikut(), &Default::default());
+        k.model.tampil_solid = false;
+    }),
+    ("30-studio-data", |a| a.ke_tab(Tab::Studio)),
+    ("31-studio-komposit", |a| a.kerja.as_mut().unwrap().buka_tahap(crate::taksir::KOMPOSIT)),
+    ("32-studio-variogram", |a| a.kerja.as_mut().unwrap().buka_tahap(crate::taksir::VARIOGRAM)),
+    ("33-studio-jalankan", |a| a.kerja.as_mut().unwrap().buka_tahap(crate::taksir::JALANKAN)),
+    ("34-studio-validasi", |a| a.kerja.as_mut().unwrap().buka_tahap(crate::taksir::VALIDASI)),
+    ("35-studio-laporan", |a| a.kerja.as_mut().unwrap().buka_tahap(crate::taksir::LAPORAN)),
+    ("36-skenario", |a| {
+        let k = a.kerja.as_mut().unwrap();
+        k.buka_tahap(crate::taksir::PARAMETER);
+        let id = k.domain_utama().unwrap().id.clone();
+        dh_core::estimasi::simpan_skenario(k.model.gm.dom.iter_mut().find(|d| d.id == id).unwrap(), "Dasar", 1_767_000_000_000);
+        k.buka_skenario();
+        k.uji_skenario(None, &Default::default());
     }),
 ];
 fn contoh(n: &str) -> Vec<PathBuf> {

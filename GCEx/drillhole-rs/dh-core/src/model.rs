@@ -135,11 +135,12 @@ macro_rules! larik {
             ta($nama, &v.iter().flat_map(|x| x.to_le_bytes()).collect::<Vec<u8>>())
         }
         fn $baca(v: &Value, n: usize) -> Result<Vec<$t>, String> {
-            if let Some(a) = v.as_array() {
-                let r: Vec<$t> = a.iter().map(|x| x.as_f64().unwrap_or(f64::NAN) as $t).collect();
+            // jenis lain dikonversi: hasil estimasi HTML tersimpan sebagai Float64Array
+            if v["__ta"] != $nama {
+                let r: Vec<$t> = baca_ta(v)?.into_iter().map(|x| x as $t).collect();
                 return if r.len() == n { Ok(r) } else { Err("jumlah blok tidak cocok".into()) };
             }
-            let b = v.get("b").and_then(Value::as_str).filter(|_| v["__ta"] == $nama).ok_or("larik block model tidak dikenal")?;
+            let b = v["b"].as_str().ok_or("larik block model tidak dikenal")?;
             let b = B64.decode(b).map_err(|e| e.to_string())?;
             let r: Vec<$t> = b.as_chunks().0.iter().map(|c| <$t>::from_le_bytes(*c)).collect();
             if r.len() == n { Ok(r) } else { Err("jumlah blok tidak cocok".into()) }

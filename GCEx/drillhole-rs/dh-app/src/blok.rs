@@ -32,10 +32,14 @@ enum Isi {
 }
 impl Blok {
     /// Atribut awal: bernama sama dengan unsur bor, atau emas, atau angka pertama.
+    #[cfg(test)]
     pub fn baru(m: Model, unsur: &str, kelas: &Kelas, berkas: Option<PathBuf>) -> Blok {
+        Blok::dari(Arc::new(m), unsur, kelas, berkas)
+    }
+    pub fn dari(m: Arc<Model>, unsur: &str, kelas: &Kelas, berkas: Option<PathBuf>) -> Blok {
         let awal = |a: &str| m.num.keys().find(|k| !a.is_empty() && k.to_lowercase().starts_with(&a.to_lowercase())).cloned();
         let atribut = awal(unsur).or_else(|| awal("au")).or_else(|| m.atribut().next().cloned()).unwrap_or_default();
-        let mut b = Blok { m: Arc::new(m), atribut, mulai: 0, tampak: true, berkas };
+        let mut b = Blok { m, atribut, mulai: 0, tampak: true, berkas };
         b.mulai_bawaan(kelas);
         b
     }
@@ -77,7 +81,7 @@ pub struct Gambaran {
 impl Kerja {
     /// Nomor blok yang lolos saringan.
     pub fn blok_tampil(&mut self) -> Arc<Vec<usize>> {
-        let Some(b) = &self.bm else { return Default::default() };
+        let Some(b) = self.bm_lihat() else { return Default::default() };
         let k = Some((Arc::as_ptr(&b.m) as usize, b.atribut.clone(), b.mulai, self.kelas.batas.clone()));
         if self.g.blok.kunci != k {
             self.g.blok = Gambaran { kunci: k, pilih: Arc::new(b.terpilih(&self.kelas)), ..Default::default() };
@@ -87,7 +91,7 @@ impl Kerja {
     /// Sisi blok yang tampak dari luar, untuk 3D. Dengan Slicer: hanya blok yang menyentuh slab.
     pub fn sisi_blok(&mut self) -> Arc<Vec<Titik>> {
         let pilih = self.blok_tampil();
-        let Some(b) = self.bm.as_ref().filter(|b| b.tampak) else { return Default::default() };
+        let Some(b) = self.bm_lihat().filter(|b| b.tampak) else { return Default::default() };
         if let Some(s) = self.g.blok.sisi.as_ref().filter(|_| !self.potong) {
             return s.clone();
         }
@@ -100,7 +104,6 @@ impl Kerja {
             vec![]
         };
         let sisi = blok::sisi_luar(&b.m, if self.potong { &iris } else { &pilih });
-        self.g.blok.terlalu_banyak = sisi.len() > SISI_MAKS;
         // gelap terang per sisi: −x, +x, −y, +y, −z, +z; cahaya dari barat laut atas
         const TERANG: [f32; 6] = [0.86, 0.66, 0.72, 0.92, 0.5, 1.0];
         let mut o = Vec::with_capacity(sisi.len().min(SISI_MAKS) * 6);
@@ -111,6 +114,7 @@ impl Kerja {
             let q = SISI[s].map(|k| Titik { pos: f3(p[k]), warna: [w[0], w[1], w[2], 255] });
             o.extend([q[0], q[1], q[2], q[0], q[2], q[3]]);
         }
+        self.g.blok.terlalu_banyak = sisi.len() > SISI_MAKS;
         let o = Arc::new(o);
         if !self.potong {
             self.g.blok.sisi = Some(o.clone());
@@ -122,7 +126,7 @@ impl Kerja {
         let pilih = self.blok_tampil();
         let (bid, pos) = self.sayatan();
         let r = bid.rangka();
-        let Some(b) = self.bm.as_ref().filter(|b| b.tampak) else { return Default::default() };
+        let Some(b) = self.bm_lihat().filter(|b| b.tampak) else { return Default::default() };
         let off = self.bor.offset;
         let (mut isi, mut tepi) = (vec![], vec![]);
         for &i in pilih.iter().filter(|&&i| blok::di_slab(&b.m, i, off, &r, pos, 0.0)) {
@@ -141,7 +145,7 @@ impl Kerja {
     /// Blok yang memuat titik lokal `p` di bidang sayatan.
     pub fn blok_di(&mut self, p: P3) -> Option<usize> {
         let pilih = self.blok_tampil();
-        let b = self.bm.as_ref().filter(|b| b.tampak)?;
+        let b = self.bm_lihat().filter(|b| b.tampak)?;
         let (m, o) = (&b.m, self.bor.offset);
         let q = m.ke_model([p[0] + o[0], p[1] + o[1]]);
         pilih.iter().copied().find(|&i| {
@@ -152,13 +156,26 @@ impl Kerja {
 
     /// `true` = import diminta.
     pub fn ui_blok(&mut self, ui: &mut egui::Ui) -> bool {
-        ui.label(tema::tebal("Block model acuan").size(15.0));
-        let minta = ui.add(egui::Button::new(if self.bm.is_some() { "Ganti block model…" } else { "Import block model…" }).min_size(vec2(ui.available_width(), 30.0))).clicked();
-        ui.label(tema::redup("Surpac .mdl, atau CSV berisi pusat blok dan ukurannya."));
+        if self.taksir.lihat_uji && self.taksir.blok_uji.is_some() {
+            ui.colored_label(tema::KUNING, "Yang tampil sekarang blok uji estimasi, bukan block model proyek.");
+            if ui.button("Tampilkan block model proyek").clicked() {
+                self.taksir.lihat_uji = false;
+            }
+        }
+        // jalur "Mulai dari nol": kerangka blok dibuat di sini, tidak diimpor
+        let kerangka = self.taksir.dasar.as_ref().is_some_and(|m| m.src["kind"] == "aoi");
+        let lanjut = self.jalur == crate::Jalur::Lanjut;
+        ui.label(tema::tebal(if kerangka || !lanjut { "Block model" } else { "Block model acuan" }).size(15.0));
+        let mut minta = false;
+        if lanjut {
+            minta = ui.add(egui::Button::new(if self.bm.is_some() { "Ganti block model…" } else { "Import block model…" }).min_size(vec2(ui.available_width(), 30.0))).clicked();
+            ui.label(tema::redup("Surpac .mdl, atau CSV berisi pusat blok dan ukurannya."));
+        }
+        self.ui_aoi(ui);
         ui.separator();
         let jml = self.blok_tampil().len();
         let kelas = self.kelas.clone();
-        let Some(b) = &mut self.bm else { return minta };
+        let Some(b) = self.bm_lihat_mut() else { return minta };
         let m = b.m.clone();
         ui.label(tema::tebal(&m.nama).size(15.0));
         crate::panel::fakta(ui, &[("Jumlah blok", tema::angka(m.n as f64, 0)), ("Ukuran blok", m.ukuran.replace('.', ",")), ("Blok tampil", tema::angka(jml as f64, 0))]);
@@ -200,7 +217,7 @@ impl Kerja {
     }
     pub fn legenda_blok(&mut self, ui: &mut egui::Ui) {
         let n = self.blok_tampil().len();
-        let Some(b) = self.bm.as_ref().filter(|b| b.tampak) else { return };
+        let Some(b) = self.bm_lihat().filter(|b| b.tampak) else { return };
         for t in [format!("Block model, {}", b.atribut), format!("{} blok tampil", tema::angka(n as f64, 0))] {
             ui.add(egui::Label::new(tema::redup(t).size(12.0)).extend());
         }

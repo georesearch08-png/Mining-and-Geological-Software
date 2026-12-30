@@ -73,6 +73,18 @@ impl Domain {
         self.im = self.par();
         self.im.insert(k.into(), v.into());
     }
+    /// Isian selain solid: parameter estimasi `est`, skenario `sk`, `skA`, `skCo`.
+    pub fn lain(&self, k: &str) -> &Value {
+        self.lain.get(k).unwrap_or(&Value::Null)
+    }
+    /// `Null` = hapus.
+    pub fn atur_lain(&mut self, k: &str, v: Value) {
+        if v.is_null() {
+            self.lain.shift_remove(k);
+        } else {
+            self.lain.insert(k.into(), v);
+        }
+    }
     pub fn solid(&self) -> bool {
         self.im.get("on").is_some_and(|v| v == true)
     }

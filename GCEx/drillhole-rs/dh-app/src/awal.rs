@@ -2,8 +2,10 @@
 use crate::simpanan::{Lalu, PROYEK, Tampilan, semua_muka};
 use crate::{App, Jalur, tema};
 use dh_core::bor::{self, Bor, Buangan, Masukan};
+use dh_core::estimasi::Aoi;
 use dh_core::periksa::{Temuan, periksa};
 use dh_core::proyek::Proyek;
+use dh_core::solid::Topo;
 use dh_core::tabel::{PERAN, Tabel};
 use dh_core::model::Model;
 use dh_core::{blok, simpan, waktu, xlsx};
@@ -30,7 +32,13 @@ impl Hasil {
         let (muka, galat) = semua_muka(&proyek);
         let mut galat: Vec<String> = galat.into_iter().map(|g| format!("Wireframe tidak terbaca, tetap disimpan di proyek: {g}")).collect();
         let bm = blok::dari_kerja(&proyek.work).unwrap_or_else(|e| {
-            galat.push(e);
+            // kerangka blok besar disusun lagi dari ukurannya, seperti di HTML
+            let ulang = blok::sumber_besar(&proyek.work).and_then(Aoi::dari_src).map(|o| o.bangun(&bor, None, Topo::dari(&proyek.data, bor.offset).as_ref()));
+            match ulang {
+                Some(Ok((m, _))) => return Some(m),
+                Some(Err(t)) => galat.push(format!("{e} {t}")),
+                None => galat.push(e),
+            }
             None
         });
         Ok(Hasil { temuan: periksa(&bor), bor, muka, bm, galat, proyek, latihan: false })
