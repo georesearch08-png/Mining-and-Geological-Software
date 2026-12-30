@@ -895,13 +895,15 @@ pub fn baca_mdl(f: &mut (impl Read + std::io::Seek), k: &KepalaMdl, opsi: &OpsiM
     let mut val: Vec<Vec<f32>> = vec![Vec::new(); st.len()];
     let mut kode: Vec<Vec<i32>> = vec![Vec::new(); st.len()];
     let mut kamus: std::collections::HashMap<i32, String> = Default::default();
-    let mut n_z = 0usize;
+    // tingkat terdalam di seluruh berkas, juga yang tersaring: ukuran sub-blok minimum
+    let (mut n_z, mut maks_f) = (0usize, 0usize);
     // batas memori: di atasnya tidak ada yang disimpan, hanya dihitung per 0,25 m supaya pengguna diberi rentang RL yang muat
     let muat = opsi.maks_blok.unwrap_or(batas_memori() / (37 + 4 * isi.iter().filter(|i| **i).count()));
     let mut hist: Vec<usize> = vec![];
     let mut n_lolos = 0usize;
     let disimpan = std::cell::Cell::new(0);
     let mut simpan = |lvl: usize, [cx, cy, cz]: [f64; 3], nilai: &[(f32, i32)]| {
+        maks_f = maks_f.max(lvl);
         let hz = lz[lvl] / 2.0;
         if cz + hz <= z_lo || cz - hz >= z_hi {
             n_z += 1;
@@ -1028,7 +1030,7 @@ pub fn baca_mdl(f: &mut (impl Read + std::io::Seek), k: &KepalaMdl, opsi: &OpsiM
         "notes": catatan, "ms": waktu::sekarang() - t0, "nRead": n_baca, "flt": saring.join(" · "),
         "hraw": crate::model::ta("Uint8Array", &k.mentah), "nmA": k.nm.0, "nmB": k.nm.1,
         "st": st.iter().map(|a| json!({"name": a.nama, "type": a.tipe, "def": bawaan(a)})).collect::<Vec<_>>(),
-        "maxL": maks_l, "drop": {"rl": n_z, "pit": 0, "topo": 0}, "topoOut": 0, "file": k.berkas, "size": n_berkas, "over": 0, "hist": null
+        "maxL": maks_l, "maxF": maks_f, "drop": {"rl": n_z, "pit": 0, "topo": 0}, "topoOut": 0, "file": k.berkas, "size": n_berkas, "over": 0, "hist": null
     });
     Ok(m)
 }

@@ -20,6 +20,14 @@ pub struct Topo {
     sel_t: HashMap<(i64, i64), Vec<u32>>,
 }
 impl Topo {
+    /// Titik lepas tanpa segitiga: hanya rata-rata titik sekitar. Koordinat lokal.
+    pub fn titik(p: Vec<P3>) -> Topo {
+        let mut sel: HashMap<_, Vec<u32>> = HashMap::new();
+        for (i, q) in p.iter().enumerate() {
+            sel.entry(kisi(q[0], q[1], 10.0)).or_default().push(i as u32);
+        }
+        Topo { p, sel, v: vec![], t: vec![], cs: 1.0, sel_t: Default::default() }
+    }
     /// Topografi aktif dari data proyek; `None` bila belum ada.
     pub fn dari(d: &Value, off: [f64; 2]) -> Option<Topo> {
         let mut g = crate::spasial::dari_json(&d["topoData"]);
