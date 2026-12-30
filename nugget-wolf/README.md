@@ -24,10 +24,16 @@ instalasi, tanpa internet, dan data tidak dikirim ke mana pun.
    Di panel Kriging, tombol *Tipe deposit* mengisi nilai awal pencarian semua domain: **Vein** (pass 0,5 / 1 / 3 × range, 4 komposit per
    lubang, tinggi blok sama dengan lebarnya) atau **Laterit** (pass 1 / 2 / 3 × range, 2 komposit per lubang, blok setinggi komposit). Lebar blok bawaan
    keduanya seperdelapan spasi bor, dibulatkan ke 0,5 m; ukuran blok tetap ditentukan pengguna.
-4. **Kriging** bila belum punya block model: *Setel otomatis* membuat blok dari wireframe, menjalankan ordinary kriging multi-pass, dan
-   memilih maksimum komposit tiap pass. Bila sudah punya block model, tekan **Hitung**.
-5. Lihat tab Kalibrasi dan Grade-tonase.
-6. **Simulasi** untuk rentang P10 / P50 / P90. Semua laporan bisa disimpan sebagai CSV.
+   Tabel dengan beberapa kolom kadar dibaca sekaligus; unsur yang dikerjakan dipilih di bilah atas, dan tiap unsur punya variogram,
+   top-cut, cut-off, dan pencarian sendiri.
+4. **AOI & blok**: ukuran blok induk (bawaan seperdelapan spasi bor), sub-blok minimum (bawaan separuh induk), dan area of interest
+   (bawaan sebaran bor ditambah 50 m). Batas AOI bisa berupa angka, poligon yang digambar di tab AOI, atau garis dari `.str` / `.dxf`.
+   Permukaan topografi (dikenali dari namanya, atau dipilih di panel Wireframe) memotong blok di atasnya.
+5. **Kriging** bila belum punya block model: *Setel otomatis* membuat blok dari wireframe, menjalankan ordinary kriging multi-pass, dan
+   memilih maksimum komposit tiap pass, untuk semua unsur berurutan. Bila sudah punya block model, tekan **Hitung**.
+6. **Validasi**: rata-rata terhadap nearest neighbour dan komposit, volume blok terhadap wireframe, swath plot, validasi silang, dan
+   kalibrasi pass. **Klasifikasi**: usulan Measured, Indicated, Inferred dengan ambang yang bisa diubah.
+7. **Simulasi** untuk rentang P10 / P50 / P90. Semua laporan bisa disimpan sebagai CSV.
 
 ## Yang dihitung
 - Target varians: f = (sill − γ̄(V,V)) / sill, dengan V = SMU.
@@ -35,6 +41,11 @@ instalasi, tanpa internet, dan data tidak dikirim ke mana pun.
 - Kriging: ordinary kriging blok (4 × 4 × 4 titik), hard boundary, radius searah variogram dalam kelipatan range, batas komposit per lubang.
 - Setel otomatis: maksimum komposit yang membuat nisbah varians paling dekat ke f. Baik untuk tonase dan kadar global; kesalahan per blok
   justru naik, jadi jangan dipakai untuk grade control.
+- Sub-blok: tiap sub-blok minimum dinilai dari titik pusatnya, delapan yang domainnya sama digabung lagi. Kadarnya = kadar blok induk.
+- Density per blok: inverse distance kuadrat dari pengukuran (kolom density di komposit atau assay, atau tabel density) di dalam domain
+  yang sama; blok yang tidak terjangkau memakai angka density domain.
+- Klasifikasi: pass, jumlah komposit, jumlah lubang, slope of regression, dan spasi bor setempat; ambang awal sama dengan GC-Ex Drill Hole.
+- Validasi silang: satu komposit atau satu lubang disembunyikan, lalu ditaksir dengan variogram dan pencarian yang sama seperti blok.
 - Simulasi: turning bands pada normal score, dikondisikan ke komposit. P10 = nilai rendah (10 % realisasi di bawahnya).
 - Data bor: desurvey minimum curvature; komposit panjang tetap dipotong dari atas tiap rangkaian sampel berdomain sama, kadar berbobot
   panjang, sisa pendek di ujung digabung ke komposit sebelumnya. Nilai <x dan negatif kecil = ½ batas deteksi; −1 ke bawah = tanpa assay.
@@ -46,6 +57,9 @@ instalasi, tanpa internet, dan data tidak dikirim ke mana pun.
 ## Batas versi ini
 - Block model harus tidak terotasi. Titik tengah blok menentukan domainnya.
 - Information effect belum dihitung.
+- Setel otomatis mengurangi jumlah komposit, sehingga blok bisa turun menjadi Inferred. Untuk klasifikasi, jalankan kriging dengan
+  komposit yang cukup (paling sedikit 7 untuk Indicated, 12 untuk Measured).
+- Pencarian belum mengikuti lengkungan vein (dynamic anisotropy).
 - Pas otomatis variogram memakai satu struktur dan tidak mengubah arah sumbu; sill total dikunci ke varians komposit. Hasilnya titik awal,
   bukan pengganti pemeriksaan kurva di tiap arah. Model dua struktur tetap diisi dengan tangan.
 - Ekspor `.mdl` menolak blok yang tidak sejajar kisi octree (ukuran harus ukuran terkecil x 2^n, sama di ketiga sumbu); pakai CSV untuk itu.

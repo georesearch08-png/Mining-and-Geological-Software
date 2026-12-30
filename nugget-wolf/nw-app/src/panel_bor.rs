@@ -22,11 +22,12 @@ impl App {
         baris(ui, "Survey", if b.survey.is_empty() { "tidak ada: lubang tegak".into() } else { format!("{} stasiun", n(b.survey.len())) });
         baris(ui, "Assay", if b.assay.is_empty() { "belum dibuka".into() } else { format!("{} interval", n(b.assay.len())) });
         if !b.assay.is_empty() {
-            baris(ui, "Kolom kadar", b.kolom_kadar.clone());
+            baris(ui, "Kolom kadar", std::iter::once(b.kolom_kadar.as_str()).chain(b.lain.iter().map(|l| l.kolom_kadar.as_str())).collect::<Vec<_>>().join(", "));
             baris(ui, "Di bawah deteksi", format!("{} (dipakai ½ LOD)", n(b.di_bawah_deteksi)));
             baris(ui, "Tanpa assay", n(b.tanpa_kadar));
         }
         baris(ui, "Geologi", if b.geo.is_empty() { "tidak ada".into() } else { format!("{} interval", n(b.geo.len())) });
+        baris(ui, "Density", if b.density.is_empty() { "tidak ada: angka per domain".into() } else { format!("{} pengukuran", n(b.density.len())) });
         catatan(ui, "Desurvey memakai minimum curvature.");
         ui.add_space(8.0);
         ui.label(tebal("Komposit"));
