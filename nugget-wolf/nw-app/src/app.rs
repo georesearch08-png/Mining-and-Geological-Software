@@ -83,6 +83,25 @@ impl Kerja {
     }
 }
 
+/// Jam untuk mengukur lama satu langkah hitungan (detik).
+fn jam() -> f64 {
+    #[cfg(target_arch = "wasm32")]
+    return js_sys::Date::now() / 1000.0;
+    #[cfg(not(target_arch = "wasm32"))]
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0.0, |d| d.as_secs_f64())
+}
+/// Jumlah blok langkah berikutnya, dari lama hitungan langkah tadi (`kerja`) dan lama seluruh bingkai layar (detik).
+/// Yang diatur hanya lama hitungannya: bila layar lambat digambar, memperkecil langkah tidak menolong dan hitungan malah merangkak.
+fn langkah_berikut(n: usize, kerja: f64, bingkai: f64) -> usize {
+    if kerja < (bingkai * 0.5).clamp(0.05, 0.25) {
+        (n * 3 / 2).min(20_000)
+    } else if kerja > (bingkai * 0.75).clamp(0.12, 0.4) {
+        (n * 2 / 3).max(4)
+    } else {
+        n
+    }
+}
+
 /// Warna lima kelas kadar; batas di sini untuk Au (g/t), sama dengan GC-Ex Drill Hole.
 /// Unsur lain memakai batas dari datanya sendiri (`App::kelas`).
 pub const KELAS: [(f64, Color32, &str); 5] = [
@@ -505,12 +524,10 @@ impl App {
     /// Mencicil hitungan yang berjalan; `dt` = lama bingkai sebelumnya (detik).
     fn lanjut_kerja(&mut self, dt: f32) {
         let Some(k) = &mut self.kerja else { return };
-        if dt < 0.05 {
-            self.langkah = (self.langkah * 3 / 2).min(20_000);
-        } else if dt > 0.12 {
-            self.langkah = (self.langkah * 2 / 3).max(4);
-        }
-        if !k.jalan(self.langkah) {
+        let mulai = jam();
+        let selesai = k.jalan(self.langkah);
+        self.langkah = langkah_berikut(self.langkah, jam() - mulai, dt as f64);
+        if !selesai {
             return;
         }
         let lewat = |l: &[(String, String)]| l.iter().map(|(n, e)| format!("; {n} dilewati: {e}")).collect::<String>();
@@ -750,6 +767,18 @@ mod uji {
             a.lanjut_kerja(0.01);
         }
         assert!(a.pesan.as_ref().is_some_and(|p| p.0), "{:?}", a.pesan);
+    }
+    /// Layar yang lambat digambar (0,3 detik per bingkai) tidak boleh mengecilkan langkah hitungan yang cepat.
+    #[test]
+    fn layar_lambat_tidak_menahan_hitungan() {
+        let akhir = |biaya: f64, layar: f64| (0..60).fold(64, |n, _| langkah_berikut(n, n as f64 * biaya, layar + n as f64 * biaya));
+        assert_eq!(akhir(1e-6, 0.3), 20_000);
+        assert!(akhir(1e-4, 0.3) > 1_000);
+        // hitungan berat: satu langkah tetap pendek supaya layar tidak macet
+        for layar in [0.016, 0.3, 2.0] {
+            assert!(akhir(1e-3, layar) as f64 * 1e-3 <= 0.4);
+        }
+        assert_eq!(akhir(1.0, 0.016), 4);
     }
     /// Tombol tipe deposit mengisi pencarian semua domain, dan ukuran blok bila blok dibuat aplikasi.
     #[test]
