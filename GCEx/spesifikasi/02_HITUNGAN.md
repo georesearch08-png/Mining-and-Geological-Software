@@ -159,6 +159,7 @@ Urutan saringan per sub-blok: rentang RL → poligon → filter atribut → topo
 proporsi 0. Urutannya wajib sama karena jumlah blok terbuang per alasan ditampilkan.
 
 - **Blok induk dipecah** ke sub-blok minimum; tiap sub-blok dinilai dari pusatnya. Rinciannya di 03.
+- Ukuran sub-blok minimum: isian pemakai, lalu header `.mdl`, lalu blok terkecil di berkas, lalu blok terkecil yang dimuat (03 bagian 4a).
 - Rentang RL **inklusif**. Kelompok bench Reporting `floor(z/tinggi)`; *Ringkasan per RL* `ceil((z−acuan)/tinggi − 1e-9) − 1`, yaitu (bawah, atas].
   Kedua aturan berbeda bila pusat tepat di batas bench.
 - `Tonase = dx·dy·dz · SG · proporsi`. Kadar rata-rata **ditimbang tonase**; blok tanpa nilai suatu unsur tidak ikut penimbang unsur itu.

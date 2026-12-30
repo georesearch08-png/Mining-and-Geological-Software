@@ -49,6 +49,10 @@ Bila tidak, aturan di aplikasi harus mengikuti angka Surpac, bukan sebaliknya.
 
 ## 4. Kelemahan versi asli yang wajib diperbaiki di klon
 
+**Status: 4a sampai 4d diperbaiki di Drill Hole HTML 0.25.2 (P08).** Tiap butir punya kasus uji di `uji_emas/permukaan/jawaban_p08.json`
+(dihitung `buat_p08.py` tanpa kode GC-Ex) yang gagal di 0.25.1 dan lulus sesudahnya. Aturannya sama dengan Block Model 0.24.129.
+Yang masih terbuka: header `.mdl` asli Surpac belum diperiksa (05 butir A10).
+
 ### 4a. Ukuran minimum diambil dari blok yang kebetulan termuat — **terbukti salah (S4)**
 `rpSubMin` mencari blok terkecil di antara blok yang **dimuat**. Bila yang termuat hanya blok induk (model terfilter area / RL, atau daerah
 seragam), ukuran induk dianggap ukuran minimum, sehingga induk tidak dipecah dan M1 berubah menjadi M2.
@@ -64,6 +68,9 @@ Butir 2 berlaku pada berkas buatan GC-Ex. Pada `.mdl` asli Surpac belum diperiks
 dan minta pemakai memilih, jangan diam-diam memakai salah satu.
 Nilai yang dipakai disimpan di proyek dan dicetak di laporan.
 
+Yang dikerjakan: header dipakai lebih dulu (S4 menuntutnya), kedua ukuran ditampilkan di panel Block Model dan di hasil laporan, dengan tombol
+*Pakai blok terkecil di berkas*. Sesudah model dipecah lagi di aplikasi (Sub-blocking batas solid), ukuran minimum ikut mengecil.
+
 ### 4b. Nilai permukaan disimpan per 0,5 m
 Dua titik dengan kunci `Math.round(x*2)` dan `Math.round(y*2)` yang sama memakai Z titik pertama. Tidak berpengaruh bila jarak antarpusat
 sub-blok ≥ 0,5 m. Pada sub-blok di bawah 0,5 m, ketinggiannya bisa meleset. Klon: kunci = koordinat pusat yang sebenarnya.
@@ -71,6 +78,12 @@ sub-blok ≥ 0,5 m. Pada sub-blok di bawah 0,5 m, ketinggiannya bisa meleset. Kl
 ### 4c. Filter area saat membaca `.mdl` memakai pusat blok induk
 Induk 48 m yang pusatnya sedikit di luar area hilang utuh, padahal sebagian sub-bloknya di dalam. Klon: pertahankan induk bila **kotaknya**
 menyentuh area; pemotongan tepat dilakukan di laporan.
+
+Di Drill Hole aturan ini berlaku untuk batas pit, topografi, dan batas E/N/RL saat impor (`SA.mdlRun`, dan `mdl_io.select` untuk berkas besar).
+Blok induk = blok yang lebih besar dari ukuran minimum menurut header; blok berukuran minimum tetap dinilai dari pusatnya.
+Bila tingkat di header tidak terbaca, semua blok dinilai dari pusatnya seperti sebelumnya. Akibatnya jumlah blok
+yang dimuat dengan filter sedikit bertambah di tepi, dan laporan **tanpa batas** menghitung blok tepi itu utuh. Untuk volume tepat di dalam
+batas, isi batas yang sama di Reporting BM.
 
 ### 4d. Blok sangat besar
 Bila satu blok akan menjadi lebih dari 65.536 sub-blok, jumlah pecahannya dibagi dua per sumbu. Hasilnya bukan lagi M1. Klon: hitung per kolom
@@ -100,5 +113,6 @@ Atribut `sb_frac` (proporsi terhadap **solid** domain) adalah hal lain dan tidak
 
     python uji_emas/permukaan/uji_permukaan_app.py app-dh/index.html --ketat
 
-Tanpa `--ketat` S4 hanya diberi tanda BEDA. Dengan `--ketat` S4 wajib lulus. Versi asli 0.24.134 **gagal** dengan `--ketat`; klon harus lulus.
+Tanpa `--ketat` S4 hanya diberi tanda BEDA. Dengan `--ketat` S4 wajib lulus. Versi 0.25.1 **gagal** dengan `--ketat`; sejak 0.25.2 lulus (ikut dijalankan
+`tools/uji/uji_regresi_dh.py`).
 Untuk membuat ulang kunci jawaban: `python uji_emas/permukaan/buat.py` (perlu numpy dan scipy, ±10 detik).
