@@ -60,8 +60,8 @@ def pusat(R, l, idx):
     return [ASAL[i] + sum(R[i][k] * p[k] for k in range(3)) for i in range(3)], s
 
 
-def tulis(path, azimuth=120.0, dip=40.0, des=b'Model fiktif'):
-    """Hasil: [((x, y, z) pusat, (sx, sy, sz), au, batuan)] urut seperti di berkas."""
+def tulis(path, azimuth=120.0, dip=40.0, des=b'Model fiktif', buang=()):
+    """buang = nomor (ix, iy, iz) blok induk yang tidak ditulis. Hasil: [((x, y, z) pusat, (sx, sy, sz), au, batuan)] urut seperti di berkas."""
     R = matriks(azimuth, dip)
     M = [v for r in R for v in (*r, 0.0)] + [0.0, 0.0, 0.0, 1.0]
     h = b'### Block Model ###\nVersion 4.0\nRotated\n\0' + b'rotasi_uji.mdl\0' + des + b'\0' + struct.pack('>5i', 2, INDUK, *AX)
@@ -71,6 +71,8 @@ def tulis(path, azimuth=120.0, dip=40.0, des=b'Model fiktif'):
     h += b'batuan\0' + struct.pack('>3i', 0, 0, 3) + b'\0\0' + struct.pack('>i', 0)
     kode, isi, out = {}, b'', []
     for l, idx, au, bt in blok():
+        if l == INDUK and idx in buang:
+            continue
         k = kunci(l, idx)
         isi += struct.pack('>2I2d', k & 0xffffffff, k >> 32, au, 2.5)
         isi += struct.pack('>i', kode[bt]) if bt in kode else struct.pack('>i', -kode.setdefault(bt, len(kode) + 1)) + bt.encode() + b'\0'

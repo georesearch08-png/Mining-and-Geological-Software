@@ -1510,6 +1510,8 @@ function okCov(m,dx,dy,dz){if(dx===0&&dy===0&&dz===0)return 1;
   for(var i=0;i<m.cs.length;i++){var a=p/m.A[i],b=q/m.B[i],d=r/m.Cn[i],h=Math.sqrt(a*a+b*b+d*d);if(h<1)c+=m.cs[i]*(1-1.5*h+0.5*h*h*h);}
   return c;}
 function okDisc(bs,nd){var o=[];for(var i=0;i<nd[0];i++)for(var j=0;j<nd[1];j++)for(var k=0;k<nd[2];k++)o.push([((i+0.5)/nd[0]-0.5)*bs[0],((j+0.5)/nd[1]-0.5)*bs[1],((k+0.5)/nd[2]-0.5)*bs[2]]);return o;}
+/* titik diskretisasi blok; block model berotasi: titiknya mengikuti sumbu blok */
+function bxDisc(bs,nd){var D=okDisc(bs,nd),R=window.BX&&BX.m&&BX.m.rot;return R?D.map(function(p){return BMR.putar(R,p);}):D;}
 function okCbb(m,D){var s=0;for(var i=0;i<D.length;i++)for(var j=0;j<D.length;j++)s+=okCov(m,D[i][0]-D[j][0],D[i][1]-D[j][1],D[i][2]-D[j][2]);return s/(D.length*D.length);}
 function okIndex(C,cell){var I={cell:cell,m:{}};C.forEach(function(c,i){var k=okKey(Math.floor(c.x/cell),Math.floor(c.y/cell),Math.floor(c.z/cell));(I.m[k]||(I.m[k]=[])).push(i);});return I;}
 function okKey(i,j,k){return((i+600)*1200+(j+600))*1200+(k+600);}
@@ -2975,7 +2977,7 @@ function bxDlgGo(){if(BX.mdlM){var m=BX.mdlM;BX.mdlM=null;m.name=($('bxnm')&&$('
     ['x','y','z'].forEach(function(a){if(cfg['s'+a]<0)cfg['s'+a+'v']=bxInfer(R,cfg[a]);});var m=SA.buildBM(R,cfg);BX.m=m;BX.ui=bxDefUI(m);BX.ver++;BX.sc={};if(window.SA&&SA.reAnchor)setTimeout(function(){SA.reAnchor(m);},400);BX.raw=null;bxDlgClose();if($('bxShow'))$('bxShow').checked=true;bxPanel();uiTab('BM');updatePlot();if(window.SA&&SA.dirty){SA.bxDirty=true;SA.dirty();}}
   catch(e){$('bxDMsg').innerHTML='<span class=warn>'+bxE(e.message)+'</span>';console.error(e);}}
 /* model berotasi: fungsi yang menulis atau menyusun blok di sumbu lapangan dihentikan dengan pesan, bukan memberi angka yang salah */
-function bxTolakRot(diam){if(!(window.BX&&BX.m&&BX.m.rot))return false;if(!diam)alert('Block model ini berotasi. Estimasi ke dalam blok, pecah blok, kerangka blok (AOI), dan ekspor .mdl belum mendukung model berotasi, jadi dihentikan. Tampilan 3D, sayatan, filter, statistik, dan laporan grade × tonase tetap bisa dipakai.');return true;}
+function bxTolakRot(diam){if(!(window.BX&&BX.m&&BX.m.rot))return false;if(!diam)alert('Block model ini berotasi. Fungsi ini (ekspor .mdl, pembandingan sb_frac dengan backend) belum mendukung model berotasi, jadi dihentikan. Estimasi, pecah blok, kerangka blok (AOI), tampilan, dan laporan tetap bisa dipakai; hasilnya bisa diekspor ke CSV.');return true;}
 function bxClear(){if(!BX.m||!confirm('Hapus block model '+BX.m.name+'?'))return;BX.m=null;BX.ui=null;BX.ver++;BX.sc={};bxPanel();updatePlot();if(window.SA&&SA.dirty){SA.bxDirty=true;SA.dirty();}}
 bxPanel();
 
@@ -4041,12 +4043,13 @@ function meInSolid(ms,W,bb){var m=BX.m,out=[];for(var i=0;i<m.n;i++){var x=m.x[i
 function meDomSize(m,idx){var cnt={},L=idx&&idx.length?idx:null,n=L?L.length:m.n,st=Math.max(1,Math.floor(n/50000));for(var q=0;q<n;q+=st){var i=L?L[q]:q,k=m.sx[i]+'_'+m.sy[i]+'_'+m.sz[i];cnt[k]=(cnt[k]||0)+1;}
   var b=Object.keys(cnt).sort(function(a,c){return cnt[c]-cnt[a];})[0];return b?b.split('_').map(Number):null;}
 function meAddCands(ms,W,bb,inIdx){var m=BX.m,s=meDomSize(m,inIdx)||meDomSize(m,null);if(!s)return[];
-  var O=m.mdl?m.mdl.origin:[m.x[0]-m.sx[0]/2,m.y[0]-m.sy[0]/2,m.z[0]-m.sz[0]/2],EX=m.mdl?m.mdl.extent:null,X0=bb[0]+offX,X1=bb[1]+offX,Y0=bb[2]+offY,Y1=bb[3]+offY,Z0=bb[4],Z1=bb[5];
+  var K=m.rot?BMR.kisi(m):null,O=K?[0,0,0]:m.mdl?m.mdl.origin:[m.x[0]-m.sx[0]/2,m.y[0]-m.sy[0]/2,m.z[0]-m.sz[0]/2],EX=m.mdl?m.mdl.extent:null,X0=bb[0]+offX,X1=bb[1]+offX,Y0=bb[2]+offY,Y1=bb[3]+offY,Z0=bb[4],Z1=bb[5];
+  if(K){/* berotasi: kisi dan kotak pembatas dihitung di sumbu model */var kb=K.kotak([X0,X1,Y0,Y1,Z0,Z1]);X0=kb[0];X1=kb[1];Y0=kb[2];Y1=kb[3];Z0=kb[4];Z1=kb[5];}
   var i0=Math.floor((X0-O[0])/s[0]),i1=Math.floor((X1-O[0])/s[0]),j0=Math.floor((Y0-O[1])/s[1]),j1=Math.floor((Y1-O[1])/s[1]),k0=Math.floor((Z0-O[2])/s[2]),k1=Math.floor((Z1-O[2])/s[2]);
   if((i1-i0+1)*(j1-j0+1)*(k1-k0+1)>4e6)return[];var occ=new Set(),ck=function(i,j,k){return i+'_'+j+'_'+k;};
-  for(var q=0;q<m.n;q++){var a0=m.x[q]-m.sx[q]/2,a1=m.x[q]+m.sx[q]/2,b0=m.y[q]-m.sy[q]/2,b1=m.y[q]+m.sy[q]/2,c0=m.z[q]-m.sz[q]/2,c1=m.z[q]+m.sz[q]/2;if(a1<X0-s[0]||a0>X1+s[0]||b1<Y0-s[1]||b0>Y1+s[1]||c1<Z0-s[2]||c0>Z1+s[2])continue;
+  for(var q=0;q<m.n;q++){var pq=K?K.dari(m.x[q],m.y[q],m.z[q]):[m.x[q],m.y[q],m.z[q]],a0=pq[0]-m.sx[q]/2,a1=pq[0]+m.sx[q]/2,b0=pq[1]-m.sy[q]/2,b1=pq[1]+m.sy[q]/2,c0=pq[2]-m.sz[q]/2,c1=pq[2]+m.sz[q]/2;if(a1<X0-s[0]||a0>X1+s[0]||b1<Y0-s[1]||b0>Y1+s[1]||c1<Z0-s[2]||c0>Z1+s[2])continue;
     for(var i=Math.floor((a0-O[0])/s[0]+1e-6);i<=Math.ceil((a1-O[0])/s[0]-1e-6)-1;i++)for(var j=Math.floor((b0-O[1])/s[1]+1e-6);j<=Math.ceil((b1-O[1])/s[1]-1e-6)-1;j++)for(var k=Math.floor((c0-O[2])/s[2]+1e-6);k<=Math.ceil((c1-O[2])/s[2]-1e-6)-1;k++)occ.add(ck(i,j,k));}
-  var out=[],nOut=0;for(i=i0;i<=i1;i++)for(j=j0;j<=j1;j++)for(k=k0;k<=k1;k++){if(occ.has(ck(i,j,k)))continue;var cx=O[0]+(i+0.5)*s[0],cy=O[1]+(j+0.5)*s[1],cz=O[2]+(k+0.5)*s[2];if(!W.f(cx-offX,cy-offY,cz))continue;
+  var out=[],nOut=0;for(i=i0;i<=i1;i++)for(j=j0;j<=j1;j++)for(k=k0;k<=k1;k++){if(occ.has(ck(i,j,k)))continue;var cx=O[0]+(i+0.5)*s[0],cy=O[1]+(j+0.5)*s[1],cz=O[2]+(k+0.5)*s[2];if(K){var pk=K.ke(cx,cy,cz);cx=pk[0];cy=pk[1];cz=pk[2];}if(!W.f(cx-offX,cy-offY,cz))continue;
     if(EX&&(i<0||j<0||k<0||(i+1)*s[0]>EX[0]+1e-6||(j+1)*s[1]>EX[1]+1e-6||(k+1)*s[2]>EX[2]+1e-6)){nOut++;continue;}out.push([cx,cy,cz,s[0],s[1],s[2]]);}
   out.nOut=nOut;return out;}
 
@@ -4056,7 +4059,7 @@ function meBase(m){if(!m._meBase){var nb={},cb={};Object.keys(m.num).forEach(fun
 function meDef(m,k){if(m.mdl&&m.mdl.st){for(var i=0;i<m.mdl.st.length;i++)if(m.mdl.st[i].name===k)return +m.mdl.st[i].def;}return NaN;}
 function meGcAttr(){var m=BX.m;if(!m)return '';var S=ME.store,A=meAN(),own=[A.est,A.fin];if(S&&S.gc&&m.num[S.gc])return S.gc;var el=(S&&S.el||'au').toLowerCase().slice(0,2);
   return Object.keys((m._meBase||m).num).filter(function(k){return own.indexOf(k)<0&&k.toLowerCase().indexOf(el)===0;})[0]||'';}
-function meApply(force){var m=window.BX&&BX.m,S=ME.store;if(!m||m.rot)return false;var key=(S?S.ver:0)+'|'+(S?S.gc:'')+'|'+(S?S.el:'')+'|'+(S?JSON.stringify(S.exGc||{}):'');if(!force&&m._meKey===key)return false;
+function meApply(force){var m=window.BX&&BX.m,S=ME.store;if(!m)return false;var key=(S?S.ver:0)+'|'+(S?S.gc:'')+'|'+(S?S.el:'')+'|'+(S?JSON.stringify(S.exGc||{}):'');if(!force&&m._meKey===key)return false;
   var b=meBase(m),B=S?S.B:null,nr=B?B.x.length:0,add=[],j;if(B)for(j=0;j<nr;j++)if(B.type[j]===2)add.push(j);var n=b.n+add.length,na=add.length;
   var ext=function(src,T){if(!na)return src;var a=new T(n);a.set(src);return a;};
   m.n=n;m.x=ext(b.x,Float64Array);m.y=ext(b.y,Float64Array);m.z=ext(b.z,Float64Array);m.sx=ext(b.sx,Float32Array);m.sy=ext(b.sy,Float32Array);m.sz=ext(b.sz,Float32Array);
@@ -4078,7 +4081,7 @@ function meApply(force){var m=window.BX&&BX.m,S=ME.store;if(!m||m.rot)return fal
       m.mdl.add=[A.est,A.fin,A.pass,A.sor,A.ke,A.kv,A.ns,A.nh,A.dmin,A.spasi,A.type,A.date,A.run].map(function(k){return{name:k,type:2,dec:dec[k]!=null?dec[k]:0,def:/_est$|_sor$|_ke$|_kv$|_dmin$|_spasi$/.test(k)?-99:0};}).concat([{name:A.dom,type:3,def:'-'}]);}
     meExApply(m,b,S,B,IX,n);
     if(na){var e=b.ext.slice();for(i=b.n;i<n;i++){e[0]=Math.min(e[0],m.x[i]);e[1]=Math.max(e[1],m.x[i]);e[2]=Math.min(e[2],m.y[i]);e[3]=Math.max(e[3],m.y[i]);e[4]=Math.min(e[4],m.z[i]);e[5]=Math.max(e[5],m.z[i]);}m.ext=e;m.sizes=b.sizes+' + '+na+' blok tambahan';}}
-  m._meKey=key;m._meMiss=miss;BX.ver++;BX.sc={};if(BX.ui){if(!m.num[BX.ui.attr]&&!m.cat[BX.ui.attr])BX.ui.attr=Object.keys(m.num)[0]||Object.keys(m.cat)[0];[A.est,A.fin,A.sor,A.ke,A.kv].forEach(function(k){delete BX.ui.cls[k];});
+  if(m.rot)BMR.lupa(m);m._meKey=key;m._meMiss=miss;BX.ver++;BX.sc={};if(BX.ui){if(!m.num[BX.ui.attr]&&!m.cat[BX.ui.attr])BX.ui.attr=Object.keys(m.num)[0]||Object.keys(m.cat)[0];[A.est,A.fin,A.sor,A.ke,A.kv].forEach(function(k){delete BX.ui.cls[k];});
     /* kelas bawaan atribut bilangan bulat: run, tipe, pass */
     var mr=0;if(S)S.runs.forEach(function(q){mr=Math.max(mr,q.id);});var pal=['#ced4da','#1971c2','#e8590c','#2f9e44','#c2255c','#7048e8','#f08c00','#0c8599','#5c940d'],ic=function(k,mx){var L=[{lo:null,hi:0.5,col:pal[0]}];for(var r=1;r<=mx;r++)L.push({lo:r-0.5,hi:r===mx?null:r+0.5,col:pal[1+(r-1)%(pal.length-1)]});BX.ui.cls[k]=L;};
     if(m.num[A.run]){ic(A.run,Math.max(1,mr));ic(A.type,2);ic(A.pass,3);}}return true;}
@@ -4087,7 +4090,7 @@ function meEnsure(){try{return meApply(false);}catch(e){console.error(e);return 
 
 /* ---------- run ---------- */
 function meDomsReady(){return (window.gmTops?gmTops():GM.doms).filter(function(d){return ME.sel[d.id]!==false&&meParOf(d)&&imPar(d).on;});}
-function meRun(){if(ME.job){ME.job.cancel=true;return;}var m=window.BX&&BX.m;if(!m){alert('Import block model GC dulu (menu Block Model).');return;}if(bxTolakRot())return;meEnsure();
+function meRun(){if(ME.job){ME.job.cancel=true;return;}var m=window.BX&&BX.m;if(!m){alert('Import block model GC dulu (menu Block Model).');return;}meEnsure();
   imSync();var L=meDomsReady();if(!L.length){alert('Belum ada domain yang siap: perlu solid vein (Geomodeller Vein ) dan parameter estimasi (Geostatistik → Simpan parameter ke domain).');return;}
   var el=meParOf(L[0]).el,bad=L.filter(function(d){return meParOf(d).el!==el;});if(bad.length){alert('Semua domain dalam satu run harus memakai unsur yang sama ('+el+'); periksa parameter '+bad.map(function(d){return d.name;}).join(', ')+'.');return;}
   if(ME.store&&ME.store.el&&ME.store.el!==el&&!confirm('Hasil tersimpan memakai unsur '+ME.store.el+'. Ganti ke '+el+'? (hasil lama dihapus)'))return;
@@ -4145,7 +4148,7 @@ function meSpasi(C,sel,x,y,z){var rep={},dmin=1e18,i,c,dx,dy,dz,d2;
   return out;}
 function meStep(){var J=ME.job;if(!J)return;var t=performance.now();
   while(J.i<J.items.length&&performance.now()-t<45){var it=J.items[J.i],X=J.D[it.di],mo=X.mo,P=X.P,sk=it.sx+'_'+it.sy+'_'+it.sz,dc=J.dc[it.di+'|'+sk];
-    if(!dc){var D2=okDisc([it.sx,it.sy,it.sz],P.nd||[3,3,2]);dc=J.dc[it.di+'|'+sk]={D:D2,cbb:okCbb(mo,D2)};}
+    if(!dc){var D2=bxDisc([it.sx,it.sy,it.sz],P.nd||[3,3,2]);dc=J.dc[it.di+'|'+sk]={D:D2,cbb:okCbb(mo,D2)};}
     var x=it.x-offX,y=it.y-offY,z=it.z,res=null,cbb=dc.cbb;if(window.fltQ){var _fq=fltQ(x,y,z);x=_fq[0];y=_fq[1];z=_fq[2];}if(X.va){var mv=meVA(X,x,y,z);if(mv){mo=mv;cbb=okCbb(mo,dc.D);X.nva=(X.nva||0)+1;}}
     for(var p=0;p<P.P.length;p++){var pp=P.P[p],sel=okSearch(mo,X.I,X.C,x,y,z,+pp.mult,+pp.max,+pp.mph||0);if(X.lim)sel=meLimSel(X,sel,x,y,z);if(sel.length<+pp.min)continue;var r=okKrige(mo,X.C,X.z,sel,x,y,z,dc.D,cbb);if(!r)continue;var _sp=meSpasi(X.C,sel,x,y,z);res={est:r.est,pass:p+1,sor:r.sor,ke:r.ke,kv:r.kv,ns:sel.length,nh:_sp.nh,dmin:_sp.dmin,spasi:_sp.spasi,ex:meExEst(X,sel,r.w),idw:meIdw(mo,X,sel,x,y,z)};X.cnt[p]++;break;}
     if(res)X.nEst++;else X.fail++;J.res[J.i]=res;J.i++;if(J.cancel)break;}
@@ -5594,6 +5597,20 @@ if(typeof window!=='undefined')window.mdlAttrs=mdlAttrs;
       return m;
     },
 
+    /* geseran [u, v, w] di sumbu blok -> geseran di lapangan */
+    putar: function (R, p) { var S = sum3(R); return [0, 1, 2].map(function (j) { return p[0] * (S[0][j] || 0) + p[1] * (S[1][j] || 0) + p[2] * (S[2][j] || 0); }); },
+    /* kisi model berotasi: ke(a, b, c) lokal -> lapangan, dari(x, y, z) lapangan -> lokal. Pangkal = origin .mdl, atau sudut blok pertama */
+    kisi: function (m) {
+      var R = m.rot, S = sum3(R), g = m.mdl ? null : BMR.putar(R, [m.sx[0] / 2, m.sy[0] / 2, m.sz[0] / 2]), O = m.mdl ? m.mdl.origin : [m.x[0] - g[0], m.y[0] - g[1], m.z[0] - g[2]];
+      return {
+        ke: function (a, b, c) { var p = BMR.putar(R, [a, b, c]); return [O[0] + p[0], O[1] + p[1], O[2] + p[2]]; },
+        dari: function (x, y, z) { var d = [x - O[0], y - O[1], z - O[2]]; return S.map(function (e) { return d[0] * e[0] + d[1] * e[1] + d[2] * k3(e); }); },
+        /* kotak lapangan [x0, x1, y0, y1, z0, z1] -> kotak pembatasnya di sumbu model */
+        kotak: function (b) { var K = [1e18, -1e18, 1e18, -1e18, 1e18, -1e18]; for (var q = 0; q < 8; q++) this.dari(b[q & 1], b[2 + (q >> 1 & 1)], b[4 + (q >> 2)]).forEach(function (v, k) { K[2 * k] = Math.min(K[2 * k], v); K[2 * k + 1] = Math.max(K[2 * k + 1], v); }); return K; }
+      };
+    },
+    /* isi model diubah di tempat (hasil estimasi, blok tambahan): cache kerangka lokal tidak berlaku lagi */
+    lupa: function (m) { lokCache.delete(m); },
     /* setengah panjang bayangan blok i pada arah n */
     jari: function (m, i, n) { var S = sum3(m.rot), a = function (e) { return Math.abs(n[0] * e[0] + n[1] * e[1] + n[2] * k3(e)); }; return (m.sx[i] * a(S[0]) + m.sy[i] * a(S[1]) + m.sz[i] * a(S[2])) / 2; },
     /* pusat tiap sub-blok (koordinat lapangan); blok dibagi N = [nx, ny, nz] di sumbunya sendiri */
@@ -9372,7 +9389,7 @@ function slComps(R,k,els){var l=SL.L[k],e=l.est,unf=slIsBase(k)?'top':e.unf,cl=M
       if(e.mode==='2d'){C.push({id:h.id,x:r.x,y:r.y,z:0,T:r.T,v:vals,fc:r.c,f:sg[0],t:sg[1],len:sg[1]-sg[0]});return;}
       var th=r.zt-r.zb;z=unf==='top'?r.zt-q2[2]:(th>0.01?(r.zt-q2[2])/th*Tref:Tref/2);C.push({id:h.id,x:q2[0],y:q2[1],z:z,v:vals,fc:r.c,f:sg[0],t:sg[1],len:sg[1]-sg[0]});});});
   C.Tref=Tref;return C;}
-function slRun(){if(SL.job){SL.job.cancel=true;return;}var m=window.BX&&BX.m;if(!m){alert('Import block model GC dulu (menu Block Model).');return;}if(bxTolakRot())return;try{meEnsure();}catch(e){}
+function slRun(){if(SL.job){SL.job.cancel=true;return;}var m=window.BX&&BX.m;if(!m){alert('Import block model GC dulu (menu Block Model).');return;}try{meEnsure();}catch(e){}
   var R=slEnsure();if(!R){alert('Permukaan lapisan belum bisa dibangun: '+(SL.err||''));return;}var els=slEls();if(!els.length){alert('Database assay belum punya unsur.');return;}
   var P=[],X={};SL.L.forEach(function(l,k){if(!l.est||!l.est.on)return;var C=slComps(R,k,els);if(C.length<1){X[k]={err:'tanpa komposit'};return;}var two=l.est.mode==='2d',mo=slMo(l.est,two);
     X[k]={C:C,z0:new Float64Array(C.length),unf:slIsBase(k)?'top':l.est.unf,mo:mo,two:two,I:okIndex(C,Math.max(5,mo.R[0]/2)),Tref:C.Tref,e:l.est,cnt:[0,0,0],nE:0,nF:0,dc:{}};});
@@ -9385,7 +9402,7 @@ function slStep(){var J=SL.job;if(!J)return;var t=performance.now(),m=J.m,saveAc
       if(X.two)z=0;else{var th=la.top-la.bot;z=X.unf==='top'?la.top-q[2]:(th>0.01?(la.top-q[2])/th*X.Tref:X.Tref/2);}
       if(window.FLT)FLT._code=slCode([q[0],q[1],q[2]]);
       var sz=X.two?1:(X.unf==='top'?m.sz[i]:m.sz[i]*X.Tref/Math.max(0.01,la.top-la.bot)),dk=m.sx[i]+'_'+m.sy[i]+'_'+sz.toFixed(2),dc=X.dc[dk];
-      if(!dc){var nd=e.nd&&e.nd.length===3?e.nd:[2,2,2],D=okDisc([m.sx[i],m.sy[i],X.two?0:sz],[nd[0],nd[1],X.two?1:nd[2]]);dc=X.dc[dk]={D:D,cbb:okCbb(X.mo,D)};}
+      if(!dc){var nd=e.nd&&e.nd.length===3?e.nd:[2,2,2],D=m.rot?/* berotasi: titik mengikuti sumbu blok; z ruang unfold = kedalaman, jadi tandanya dibalik */bxDisc([m.sx[i],m.sy[i],m.sz[i]],nd).map(function(p){return[p[0],p[1],X.two?0:-p[2]*sz/m.sz[i]];}):okDisc([m.sx[i],m.sy[i],X.two?0:sz],[nd[0],nd[1],X.two?1:nd[2]]);dc=X.dc[dk]={D:D,cbb:okCbb(X.mo,D)};}
       var PS=e.P&&e.P.length?e.P.map(function(q){return{mult:+q.mult,min:+q.min,max:+q.max,mph:+q.mph||0};}):[{mult:1,min:Math.max(1,+e.nmin||3),max:Math.max(2,+e.nmax||16)},{mult:2,min:Math.max(1,(+e.nmin||3)-1),max:Math.max(2,+e.nmax||16)},{mult:3,min:1,max:Math.max(2,+e.nmax||16)}],res=null;
       for(var p=0;p<PS.length;p++){var sel=okSearch(X.mo,X.I,X.C,x,y,z,PS[p].mult,PS[p].max,X.two?0:(PS[p].mph!=null?PS[p].mph:Math.max(0,+e.mph||0)));if(sel.length<PS[p].min)continue;var w=null;
         if(e.met==='ok'&&sel.length>1){var r=okKrige(X.mo,X.C,X.z0,sel,x,y,z,dc.D,dc.cbb);if(r)w=Array.prototype.slice.call(r.w,0,sel.length);}
@@ -9853,9 +9870,10 @@ function slValHtml(){var h='<h4>Validasi lapisan</h4>',S=SL.S;if(!S){return h+'<
     if (m && m.ext) { x0 = Math.min(x0, m.ext[0]); x1 = Math.max(x1, m.ext[1]); y0 = Math.min(y0, m.ext[2]); y1 = Math.max(y1, m.ext[3]); }
     var zt = G.z1 + 10, zb = G.z0 - 20;
     var org = (m && m.mdl && m.mdl.origin) ? m.mdl.origin.slice() : [0, 0, 0];
+    var bk = m && m.rot && window.sbDomSize ? sbDomSize(m) : null;   /* berotasi: kisi harus sama dengan model */
     if (m && m.ext) { zt = Math.max(zt, m.ext[5]); zb = Math.min(zb, m.ext[4]); }
     return { x0: Math.round(x0), x1: Math.round(x1), y0: Math.round(y0), y1: Math.round(y1),
-             zb: Math.round(zb), zt: Math.round(zt), bx: bs, by: bs, bz: bz, snap: true,
+             zb: Math.round(zb), zt: Math.round(zt), bx: bk ? bk[0] : bs, by: bk ? bk[1] : bs, bz: bk ? bk[2] : bz, snap: true,
              topo: (typeof imTopoOk === 'function' && imTopoOk()) ? 1 : 0, pit: 0, poly: '',
              mode: (m ? 'isi' : 'penuh'), name: '',
              ox: org[0], oy: org[1], oz: org[2] };
@@ -9895,15 +9913,41 @@ function slValHtml(){var h='<h4>Validasi lapisan</h4>',S=SL.S;if(!S){return h+'<
     return S;
   }
 
+  /* ---------- block model aktif berotasi: blok baru di kisi dan sumbu model itu; AOI, topografi, pit, dan poligon tetap di lapangan ---------- */
+  function aoiScanRot(o, base, build, tz, pz, PL) {
+    var K = BMR.kisi(base), b = K.kotak([o.x0, o.x1, o.y0, o.y1, o.zb, o.zt]), s = [o.bx, o.by, o.bz], lo = [0, 1, 2].map(function (k) { return Math.floor(b[2 * k] / s[k] + 1e-9); }), hi = [0, 1, 2].map(function (k) { return Math.ceil(b[2 * k + 1] / s[k] - 1e-9); });
+    var N = hi.map(function (v, k) { return v - lo[k]; }), n = 0, out = { topo: 0, pit: 0, poly: 0, cov: 0 }, X = build ? [] : null, Y = build ? [] : null, Z = build ? [] : null, S = new Set(), i, j, k, q;
+    if (N[0] * N[1] * N[2] > CAP * 4) throw new Error('Grid ' + fmt(N[0] * N[1] * N[2]) + ' sel terlalu besar. Perbesar ukuran blok atau perkecil extent.');
+    for (q = 0; q < base.n; q++) {
+      if (!(base.sx[q] > 0)) continue;
+      var c = K.dari(base.x[q], base.y[q], base.z[q]), h = [base.sx[q] / 2, base.sy[q] / 2, base.sz[q] / 2], A = c.map(function (v, t) { return Math.floor((v - h[t] + 1e-4) / s[t]); }), B = c.map(function (v, t) { return Math.floor((v + h[t] - 1e-4) / s[t]); });
+      for (i = A[0]; i <= B[0]; i++) for (j = A[1]; j <= B[1]; j++) for (k = A[2]; k <= B[2]; k++) S.add(i + ',' + j + ',' + k);
+    }
+    for (i = lo[0]; i < hi[0]; i++) for (j = lo[1]; j < hi[1]; j++) for (k = lo[2]; k < hi[2]; k++) {
+      var p = K.ke((i + 0.5) * s[0], (j + 0.5) * s[1], (k + 0.5) * s[2]);
+      if (p[0] < o.x0 || p[0] > o.x1 || p[1] < o.y0 || p[1] > o.y1 || p[2] < o.zb || p[2] > o.zt) continue;
+      if (PL && PL.f && !PL.f(p[0], p[1])) { out.poly++; continue; }
+      var zt = tz ? tz(p[0] - offX, p[1] - offY) : null, zp = pz ? pz(p[0] - offX, p[1] - offY) : null;
+      if (o.topo && !(zt != null && p[2] <= zt)) { out.topo++; continue; }
+      if (o.pit && !(zp != null && p[2] >= zp)) { out.pit++; continue; }
+      if (S.has(i + ',' + j + ',' + k)) { out.cov++; continue; }
+      if (++n > CAP) throw new Error('Lebih dari ' + fmt(CAP) + ' blok baru. Perbesar ukuran blok atau perkecil AOI.');
+      if (build) { X.push(p[0]); Y.push(p[1]); Z.push(p[2]); }
+    }
+    return { n: n, nx: N[0], ny: N[1], nz: N[2], out: out, x: X, y: Y, z: Z, nBase: base.n };
+  }
+
   /* ---------- hitung / bangun ---------- */
   function aoiScan(o, base, build) {
+    var putar = o.mode === 'isi' && base && base.rot;
     var nx = Math.max(0, Math.floor((o.x1 - o.x0) / o.bx)), ny = Math.max(0, Math.floor((o.y1 - o.y0) / o.by)), nz = Math.max(0, Math.floor((o.zt - o.zb) / o.bz));
     if (!(nx && ny && nz)) throw new Error('Extent atau ukuran blok tidak valid.');
-    if (nx * ny * nz > CAP * 4) throw new Error('Grid ' + fmt(nx * ny * nz) + ' sel terlalu besar. Perbesar ukuran blok atau perkecil extent.');
+    if (!putar && nx * ny * nz > CAP * 4) throw new Error('Grid ' + fmt(nx * ny * nz) + ' sel terlalu besar. Perbesar ukuran blok atau perkecil extent.');
     var tz = o.topo ? surfFn('topo') : null, pz = o.pit ? surfFn('pit') : null;
     if (o.topo && !tz) throw new Error('Topografi belum ada: matikan "potong topografi" atau impor topografi dulu.');
     if (o.pit && !pz) throw new Error('Desain pit belum ada: matikan "di dalam desain pit" atau impor desain pit dulu.');
     var PL = (o.poly && typeof rpPoly === 'function') ? rpPoly(o.poly) : null;
+    if (putar) return aoiScanRot(o, base, build, tz, pz, PL);
     var cov = (o.mode === 'isi' && base) ? coverSet(o, base) : null;
     var X = build ? [] : null, Y = build ? [] : null, Z = build ? [] : null;
     var n = 0, out = { topo: 0, pit: 0, poly: 0, cov: 0 }, i, j, k;
@@ -9961,6 +10005,7 @@ function slValHtml(){var h='<h4>Validasi lapisan</h4>',S=SL.S;if(!S){return h+'<
       if (m.z[i] < z0) z0 = m.z[i]; if (m.z[i] > z1) z1 = m.z[i];
       var kk = m.sx[i] + 'x' + m.sy[i] + 'x' + m.sz[i]; sz[kk] = (sz[kk] || 0) + 1;
     }
+    if (nb && base.rot) m.rot = base.rot;
     m.s0 = s0; m.ext = [x0, x1, y0, y1, z0, z1];
     var ks = Object.keys(sz).sort(function (a, b) { return sz[b] - sz[a]; });
     m.sizes = ks.slice(0, 3).join(', ') + ' m' + (ks.length > 1 ? ' (sub-blok)' : '');
@@ -10033,6 +10078,7 @@ function slValHtml(){var h='<h4>Validasi lapisan</h4>',S=SL.S;if(!S){return h+'<
         '<option value=isi' + (o.mode === 'isi' ? ' selected' : '') + '>Pertahankan &amp; isi kekosongan &mdash; blok baru hanya di luar cakupannya</option>' +
         '<option value=penuh' + (o.mode === 'penuh' ? ' selected' : '') + '>Ganti &mdash; kerangka baru seluruh AOI, model aktif diabaikan</option>' +
         '</select></div>';
+      if (o.mode === 'isi' && m.rot) h += '<div class=hint>Model aktif berotasi: blok baru mengikuti sumbu dan kisi model itu. Samakan ukuran blok dengan ukuran blok induknya.</div>';
       if (o.mode === 'isi') h += '<div class=hint>Blok lama dipertahankan utuh beserta seluruh atributnya (termasuk kadar waste dari .mdl). Blok baru tidak punya kadar &mdash; atribut kategori <code>AOI_ASAL</code> membedakan <b>impor</b> dan <b>kerangka</b>.</div>';
     } else h += '<div class=hint>Belum ada block model aktif: kerangka dibuat untuk seluruh AOI.</div>';
     h += '<div class=cmh>Perkiraan</div><div id=aoiPrev class=hint>' + (AOI.prev || '<button onclick="AOI.hit()">Hitung jumlah blok</button>') + '</div>' +
@@ -10062,6 +10108,7 @@ function slValHtml(){var h='<h4>Validasi lapisan</h4>',S=SL.S;if(!S){return h+'<
     if (c.x1 <= c.x0 || c.y1 <= c.y0 || c.zt <= c.zb) throw new Error('Extent tidak valid: maksimum harus lebih besar dari minimum.');
     /* 0.24.65 (uji data nyata Zona 3): snap ke kisi yang berpangkal di ORIGIN grid (bawaan: origin .mdl aktif), bukan di
        koordinat 0 -- sebelumnya grid bergeser 1,0 m (X) / 0,5 m (Y) dari .mdl Surpac berorigin 558550 / 9009950 */
+    if (c.mode === 'isi' && BX.m && BX.m.rot) return c;   /* blok baru mengikuti kisi model berotasi (aoiScanRot) */
     if (c.snap) { var ox = +c.ox || 0, oy = +c.oy || 0, oz = +c.oz || 0;
       c.x0 = ox + Math.floor((c.x0 - ox) / c.bx + 1e-9) * c.bx; c.y0 = oy + Math.floor((c.y0 - oy) / c.by + 1e-9) * c.by; c.zb = oz + Math.floor((c.zb - oz) / c.bz + 1e-9) * c.bz; }
     c.x1 = c.x0 + Math.ceil((c.x1 - c.x0) / c.bx) * c.bx;
@@ -10073,7 +10120,6 @@ function slValHtml(){var h='<h4>Validasi lapisan</h4>',S=SL.S;if(!S){return h+'<
   AOI.go = function () {
     if (AOI.busy) return;
     var btn = document.getElementById('aoiGo'), msg = document.getElementById('aoiMsg');
-    if (aoiO().mode === 'isi' && bxTolakRot()) return;
     AOI.busy = true; if (btn) btn.disabled = true; if (msg) msg.innerHTML = 'Membangun kerangka&hellip;';
     setTimeout(function () {
       try {
@@ -10374,7 +10420,6 @@ function slValHtml(){var h='<h4>Validasi lapisan</h4>',S=SL.S;if(!S){return h+'<
   /* ---------- jalankan ---------- */
   window.wsRun = function () {
     if (WS.job) { WS.job.cancel = true; return; }
-    if (bxTolakRot()) return;
     try {
       if (typeof meEnsure === 'function') meEnsure();
       if (typeof imSync === 'function') imSync();
@@ -10420,7 +10465,7 @@ function slValHtml(){var h='<h4>Validasi lapisan</h4>',S=SL.S;if(!S){return h+'<
       if (own || (nr && nr.d <= maxd)) {
         var X = own ? J.D.doms[0] : J.D.doms[J.D.idx.pts[nr.i].di], P = X.P, mo = X.mo;
         var sk = X.name + '|' + it.sx + '_' + it.sy + '_' + it.sz, dc = J.dc[sk];
-        if (!dc) { var D2 = okDisc([it.sx, it.sy, it.sz], P.nd || [3, 3, 2]); dc = J.dc[sk] = { D: D2, cbb: okCbb(mo, D2) }; }
+        if (!dc) { var D2 = bxDisc([it.sx, it.sy, it.sz], P.nd || [3, 3, 2]); dc = J.dc[sk] = { D: D2, cbb: okCbb(mo, D2) }; }
         for (var p = 0; p < P.P.length; p++) {
           var pp = P.P[p], sel = okSearch(mo, X.I, J.C, x, y, z, +pp.mult, +pp.max, +pp.mph || 0);
           if (sel.length < +pp.min) continue;
@@ -10755,7 +10800,6 @@ function slValHtml(){var h='<h4>Validasi lapisan</h4>',S=SL.S;if(!S){return h+'<
   /* ---------- jalankan ---------- */
   window.wlRun = function () {
     if (WL.job) { WL.job.cancel = true; return; }
-    if (bxTolakRot()) return;
     try {
       var J = prep(), items = [].concat(J.B.bawah, J.B.atas, J.B.luar);
       if (!items.length) throw new Error('Tidak ada blok di luar permukaan lapisan' + (J.o.luar ? '' : ' (zona "di luar cakupan grid" sedang dimatikan)') + '. Bila cakupan block model lebih sempit dari area of interest, lengkapi dulu dengan "Buat kerangka blok (AOI)".');
@@ -10958,18 +11002,20 @@ function slValHtml(){var h='<h4>Validasi lapisan</h4>',S=SL.S;if(!S){return h+'<
   }
 
   /* 0 = seluruhnya di luar, 1 = seluruhnya di dalam, 2 = menyeberang batas */
-  function straddle(W, cx, cy, cz, sx, sy, sz) {
-    var hx = sx / 2, hy = sy / 2, hz = sz / 2, nIn = 0, nAll = 0, i, j, k;
+  function straddle(W, cx, cy, cz, sx, sy, sz, R) {   /* R = rotasi model (kosong = tegak): titik uji mengikuti sumbu blok */
+    var hx = sx / 2, hy = sy / 2, hz = sz / 2, bx = hx, by = hy, bz = hz, nIn = 0, nAll = 0, i, j, k;
+    if (R) { bx = by = bz = 0; [[hx, 0, 0], [0, hy, 0], [0, 0, hz]].forEach(function (p) { var g = BMR.putar(R, p); bx += Math.abs(g[0]); by += Math.abs(g[1]); bz += Math.abs(g[2]); }); }
     /* lewati solid yang kotak pembatasnya tidak bersinggungan dengan blok ini */
     var act = [];
     for (i = 0; i < W.length; i++) {
       var b = W[i].bb;
-      if (cx + hx < b[0] || cx - hx > b[1] || cy + hy < b[2] || cy - hy > b[3] || cz + hz < b[4] || cz - hz > b[5]) continue;
+      if (cx + bx < b[0] || cx - bx > b[1] || cy + by < b[2] || cy - by > b[3] || cz + bz < b[4] || cz - bz > b[5]) continue;
       act.push(W[i]);
     }
     if (!act.length) return 0;
     for (i = 0; i < 3; i++) for (j = 0; j < 3; j++) for (k = 0; k < 3; k++) {
       var x = cx + (i - 1) * hx * 0.98, y = cy + (j - 1) * hy * 0.98, z = cz + (k - 1) * hz * 0.98, inside = false;
+      if (R) { var g = BMR.putar(R, [x - cx, y - cy, z - cz]); x = cx + g[0]; y = cy + g[1]; z = cz + g[2]; }
       for (var q = 0; q < act.length && !inside; q++) if (act[q].w.f(x, y, z)) inside = true;
       nAll++; if (inside) nIn++;
     }
@@ -10996,7 +11042,7 @@ function slValHtml(){var h='<h4>Validasi lapisan</h4>',S=SL.S;if(!S){return h+'<
       if (!(m.sx[i] > 0)) { push(m.x[i], m.y[i], m.z[i], m.sx[i], m.sy[i], m.sz[i], i); nKeep++; continue; }
       var st = [[m.x[i], m.y[i], m.z[i], m.sx[i], m.sy[i], m.sz[i]]], anyStr = false;
       while (st.length) {
-        var b = st.pop(), s = straddle(W, b[0] - offX, b[1] - offY, b[2], b[3], b[4], b[5]);
+        var b = st.pop(), s = straddle(W, b[0] - offX, b[1] - offY, b[2], b[3], b[4], b[5], m.rot);
         if (s !== 2) { push(b[0], b[1], b[2], b[3], b[4], b[5], i); continue; }
         anyStr = true;
         /* anak hanya dibuat bila ukurannya masih >= batas minimum pada KETIGA sumbu */
@@ -11005,7 +11051,7 @@ function slValHtml(){var h='<h4>Validasi lapisan</h4>',S=SL.S;if(!S){return h+'<
         }
         var hx = b[3] / 2, hy = b[4] / 2, hz = b[5] / 2;
         for (var a = -1; a <= 1; a += 2) for (var q = -1; q <= 1; q += 2) for (var r = -1; r <= 1; r += 2)
-          st.push([b[0] + a * hx / 2, b[1] + q * hy / 2, b[2] + r * hz / 2, hx, hy, hz]);
+          { var g = [a * hx / 2, q * hy / 2, r * hz / 2]; if (m.rot) g = BMR.putar(m.rot, g); st.push([b[0] + g[0], b[1] + g[1], b[2] + g[2], hx, hy, hz]); }
         nSplit++;
       }
       if (anyStr) nStr++;
@@ -11043,6 +11089,7 @@ function slValHtml(){var h='<h4>Validasi lapisan</h4>',S=SL.S;if(!S){return h+'<
       if (o.z[i] < z0) z0 = o.z[i]; if (o.z[i] > z1) z1 = o.z[i];
       var kk = o.sx[i] + 'x' + o.sy[i] + 'x' + o.sz[i]; sz[kk] = (sz[kk] || 0) + 1;
     }
+    if (m.rot) o.rot = m.rot;
     o.s0 = s0; o.ext = [x0, x1, y0, y1, z0, z1];
     var ks = Object.keys(sz).sort(function (a, b) { return sz[b] - sz[a]; });
     o.sizes = ks.slice(0, 3).join(', ') + ' m' + (ks.length > 1 ? ' (sub-blok)' : '');
@@ -11136,7 +11183,6 @@ function slValHtml(){var h='<h4>Validasi lapisan</h4>',S=SL.S;if(!S){return h+'<
   SB.go = function () {
     if (SB.busy) return;
     var btn = document.getElementById('sbGo'), msg = document.getElementById('sbMsg');
-    if (bxTolakRot()) return;
     SB.busy = true; if (btn) btn.disabled = true; if (msg) msg.innerHTML = 'Memecah blok&hellip;';
     setTimeout(function () {
       try {
@@ -11181,20 +11227,20 @@ function slValHtml(){var h='<h4>Validasi lapisan</h4>',S=SL.S;if(!S){return h+'<
   SB.frac = function (nF, quiet) {   /* nF = titik cuplikan per sumbu; bawaan 10 (1.000 titik per blok perbatasan) */
     var m = BX.m;
     if (!m) { if (!quiet) alert('Belum ada block model aktif.'); return null; }
-    if (bxTolakRot(quiet)) return null;
     var W;
     try { W = solids(); } catch (e) { if (!quiet) alert(e.message || e); return null; }
     if (!W.length) { if (!quiet) alert('Belum ada solid domain terbangun (Geomodeller Vein ).'); return null; }
     var N = Math.max(4, Math.min(16, Math.round(+nF || 10)));
     var F = new Float32Array(m.n), nPart = 0, nFull = 0, nNol = 0, i;
     for (i = 0; i < m.n; i++) {
-      var cx = m.x[i] - offX, cy = m.y[i] - offY, cz = m.z[i], s = straddle(W, cx, cy, cz, m.sx[i], m.sy[i], m.sz[i]);
+      var cx = m.x[i] - offX, cy = m.y[i] - offY, cz = m.z[i], s = straddle(W, cx, cy, cz, m.sx[i], m.sy[i], m.sz[i], m.rot);
       if (s === 0) { F[i] = 0; nNol++; continue; }
       if (s === 1) { F[i] = 1; nFull++; continue; }
       var hx = m.sx[i] / 2, hy = m.sy[i] / 2, hz = m.sz[i] / 2, nIn = 0, a, b, c;
       for (a = 0; a < N; a++) for (b = 0; b < N; b++) for (c = 0; c < N; c++) {
         /* titik tengah sel cuplikan: integrasi titik-tengah, bukan titik sudut */
         var x = cx - hx + (2 * a + 1) * hx / N, y = cy - hy + (2 * b + 1) * hy / N, z = cz - hz + (2 * c + 1) * hz / N, ins = false;
+        if (m.rot) { var g = BMR.putar(m.rot, [x - cx, y - cy, z - cz]); x = cx + g[0]; y = cy + g[1]; z = cz + g[2]; }
         for (var q = 0; q < W.length && !ins; q++) if (W[q].w.f(x, y, z)) ins = true;
         if (ins) nIn++;
       }
@@ -13940,7 +13986,6 @@ function ogFanDraw() {
   window.arEst = function () {
     if (AR.busy) { alert('Autorun lain sedang berjalan.'); return; }
     if (!(window.BX && BX.m)) { alert('Belum ada block model GC. Import lewat menu Block Model, atau buat kerangka blok (AOI) dulu.'); return; }
-    if (bxTolakRot()) return;
     var S = arEstSiap().filter(function (x) { return AR.sel('est', x.d.id); });
     if (!S.length) { alert('Centang dulu domain yang ikut autorun (node Autorun Estimation).'); return; }
     var siap = S.filter(function (x) { return x.siap; });
@@ -14014,7 +14059,6 @@ function ogFanDraw() {
     if (AR.busy) { alert('Autorun lain sedang berjalan.'); return; }
     if (!window.SL) { alert('Menu Stratified-Laterite belum siap.'); return; }
     if (!(window.BX && BX.m)) { alert('Belum ada block model GC. Import lewat menu Block Model, atau buat kerangka blok (AOI) dulu.'); return; }
-    if (bxTolakRot()) return;
     var L = SL.L || [];
     if (!L.length) { alert('Belum ada lapisan. Jalankan Autorun Lapisan dulu.'); return; }
 
@@ -14381,7 +14425,6 @@ function ogFanDraw() {
   /* ---------- jalankan ---------- */
   window.ar3Run = function () {
     if (AR3.busy || (window.AR && AR.busy)) { alert('Autorun lain sedang berjalan.'); return; }
-    if (bxTolakRot()) return;
     var S = ar3Doms().filter(function (x) { return AR3.sel(x.d.id); });
     if (!S.length) { alert('Centang dulu domain di anak node Autorun Estimasi dari Nol.'); return; }
     var o = AR3.o;
@@ -17815,7 +17858,7 @@ Object.assign(OGS_PG, { peta: ogsPgPeta }); Object.assign(OGS_DR, { peta: ogsDrP
   var bulat = function (v) { if (!(v > 0)) return 0; var p = Math.pow(10, 1 - Math.floor(Math.log10(v))); return Math.round(v * p) / p; };
   SK.uji = function (id, nama) {
     return new Promise(function (ok) {
-      var d = dom(id), s = d && cari(d, nama); if (!s || SK.sibuk || bxTolakRot()) { ok(null); return; }
+      var d = dom(id), s = d && cari(d, nama); if (!s || SK.sibuk) { ok(null); return; }
       var X, R, m = BX.m;
       try { X = siapkan(d, s.est); R = meGrpR(d); } catch (e) { ok(null); return; }
       if (X.T.length < 3 || !R || !R.mesh || !m) { ok(null); return; }
@@ -17833,7 +17876,7 @@ Object.assign(OGS_PG, { peta: ogsPgPeta }); Object.assign(OGS_DR, { peta: ogsDrP
         var ms = R.mesh, I = meInSolid(ms, R.W || wfInside(ms), meBBox(ms)), sg = (ME.store && +ME.store.sg) || 2.6, dc = {}, G = d.skCo.map(function (c) { return { co: c, nb: 0, vol: 0, t: 0, m: 0 }; });
         potong(I.length, function (k) {
           var i = I[k], key = m.sx[i] + '_' + m.sy[i] + '_' + m.sz[i], c = dc[key];
-          if (!c) { var D = okDisc([m.sx[i], m.sy[i], m.sz[i]], s.est.nd || [3, 3, 2]); c = dc[key] = { D: D, cbb: okCbb(X.mo, D) }; }
+          if (!c) { var D = bxDisc([m.sx[i], m.sy[i], m.sz[i]], s.est.nd || [3, 3, 2]); c = dc[key] = { D: D, cbb: okCbb(X.mo, D) }; }
           var e = estDi(X, m.x[i] - offX, m.y[i] - offY, m.z[i], c.D, c.cbb, -1); if (e === null || !isFinite(e)) return;
           var v = m.sx[i] * m.sy[i] * m.sz[i]; G.forEach(function (g) { if (e >= g.co) { g.nb++; g.vol += v; g.t += v * sg; g.m += v * sg * e; } });
         }, function () {
@@ -22451,7 +22494,7 @@ body.dark #imp .sb{background:var(--pr)!important;color:#11151d!important}
 
 </style>
 <script id="gxBrandJs">
-window.GCEX_APP='dh';window.GCEX_VER='0.25.7';
+window.GCEX_APP='dh';window.GCEX_VER='0.25.8';
 /* ================= GC-Ex 0.19: identitas visual bersama + nama project site =================
    GCEX_APP ('bm' | 'dh') ditulis oleh skrip build di depan file ini.
    - logo dua baris (GC-Ex / BLOCK MODEL | DRILL HOLE ULTIMATE), lebar kedua baris disamakan

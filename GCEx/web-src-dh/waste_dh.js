@@ -235,7 +235,6 @@
   /* ---------- jalankan ---------- */
   window.wsRun = function () {
     if (WS.job) { WS.job.cancel = true; return; }
-    if (bxTolakRot()) return;
     try {
       if (typeof meEnsure === 'function') meEnsure();
       if (typeof imSync === 'function') imSync();
@@ -281,7 +280,7 @@
       if (own || (nr && nr.d <= maxd)) {
         var X = own ? J.D.doms[0] : J.D.doms[J.D.idx.pts[nr.i].di], P = X.P, mo = X.mo;
         var sk = X.name + '|' + it.sx + '_' + it.sy + '_' + it.sz, dc = J.dc[sk];
-        if (!dc) { var D2 = okDisc([it.sx, it.sy, it.sz], P.nd || [3, 3, 2]); dc = J.dc[sk] = { D: D2, cbb: okCbb(mo, D2) }; }
+        if (!dc) { var D2 = bxDisc([it.sx, it.sy, it.sz], P.nd || [3, 3, 2]); dc = J.dc[sk] = { D: D2, cbb: okCbb(mo, D2) }; }
         for (var p = 0; p < P.P.length; p++) {
           var pp = P.P[p], sel = okSearch(mo, X.I, J.C, x, y, z, +pp.mult, +pp.max, +pp.mph || 0);
           if (sel.length < +pp.min) continue;

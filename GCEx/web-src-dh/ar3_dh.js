@@ -194,7 +194,6 @@
   /* ---------- jalankan ---------- */
   window.ar3Run = function () {
     if (AR3.busy || (window.AR && AR.busy)) { alert('Autorun lain sedang berjalan.'); return; }
-    if (bxTolakRot()) return;
     var S = ar3Doms().filter(function (x) { return AR3.sel(x.d.id); });
     if (!S.length) { alert('Centang dulu domain di anak node Autorun Estimasi dari Nol.'); return; }
     var o = AR3.o;

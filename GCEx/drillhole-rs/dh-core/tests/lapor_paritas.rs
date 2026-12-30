@@ -366,7 +366,5 @@ fn berkas_berotasi() {
         }
         // yang belum didukung ditolak, bukan memberi angka yang salah
         assert!(dh_core::mdl_tulis::tulis(&m, m.n, "20261230").err().unwrap().contains("berotasi"));
-        let e = dh_core::estimasi::jalankan(&dh_core::estimasi::Bahan { b: &u.b, gm: &u.g, solid: &u.solid }, &m, None, &[], &Default::default(), &Default::default());
-        assert!(e.err().unwrap().contains("berotasi"));
     }
 }

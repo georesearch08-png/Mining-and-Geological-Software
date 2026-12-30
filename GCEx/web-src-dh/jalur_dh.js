@@ -770,7 +770,7 @@
   var bulat = function (v) { if (!(v > 0)) return 0; var p = Math.pow(10, 1 - Math.floor(Math.log10(v))); return Math.round(v * p) / p; };
   SK.uji = function (id, nama) {
     return new Promise(function (ok) {
-      var d = dom(id), s = d && cari(d, nama); if (!s || SK.sibuk || bxTolakRot()) { ok(null); return; }
+      var d = dom(id), s = d && cari(d, nama); if (!s || SK.sibuk) { ok(null); return; }
       var X, R, m = BX.m;
       try { X = siapkan(d, s.est); R = meGrpR(d); } catch (e) { ok(null); return; }
       if (X.T.length < 3 || !R || !R.mesh || !m) { ok(null); return; }
@@ -788,7 +788,7 @@
         var ms = R.mesh, I = meInSolid(ms, R.W || wfInside(ms), meBBox(ms)), sg = (ME.store && +ME.store.sg) || 2.6, dc = {}, G = d.skCo.map(function (c) { return { co: c, nb: 0, vol: 0, t: 0, m: 0 }; });
         potong(I.length, function (k) {
           var i = I[k], key = m.sx[i] + '_' + m.sy[i] + '_' + m.sz[i], c = dc[key];
-          if (!c) { var D = okDisc([m.sx[i], m.sy[i], m.sz[i]], s.est.nd || [3, 3, 2]); c = dc[key] = { D: D, cbb: okCbb(X.mo, D) }; }
+          if (!c) { var D = bxDisc([m.sx[i], m.sy[i], m.sz[i]], s.est.nd || [3, 3, 2]); c = dc[key] = { D: D, cbb: okCbb(X.mo, D) }; }
           var e = estDi(X, m.x[i] - offX, m.y[i] - offY, m.z[i], c.D, c.cbb, -1); if (e === null || !isFinite(e)) return;
           var v = m.sx[i] * m.sy[i] * m.sz[i]; G.forEach(function (g) { if (e >= g.co) { g.nb++; g.vol += v; g.t += v * sg; g.m += v * sg * e; } });
         }, function () {

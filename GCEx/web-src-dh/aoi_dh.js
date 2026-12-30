@@ -53,9 +53,10 @@
     if (m && m.ext) { x0 = Math.min(x0, m.ext[0]); x1 = Math.max(x1, m.ext[1]); y0 = Math.min(y0, m.ext[2]); y1 = Math.max(y1, m.ext[3]); }
     var zt = G.z1 + 10, zb = G.z0 - 20;
     var org = (m && m.mdl && m.mdl.origin) ? m.mdl.origin.slice() : [0, 0, 0];
+    var bk = m && m.rot && window.sbDomSize ? sbDomSize(m) : null;   /* berotasi: kisi harus sama dengan model */
     if (m && m.ext) { zt = Math.max(zt, m.ext[5]); zb = Math.min(zb, m.ext[4]); }
     return { x0: Math.round(x0), x1: Math.round(x1), y0: Math.round(y0), y1: Math.round(y1),
-             zb: Math.round(zb), zt: Math.round(zt), bx: bs, by: bs, bz: bz, snap: true,
+             zb: Math.round(zb), zt: Math.round(zt), bx: bk ? bk[0] : bs, by: bk ? bk[1] : bs, bz: bk ? bk[2] : bz, snap: true,
              topo: (typeof imTopoOk === 'function' && imTopoOk()) ? 1 : 0, pit: 0, poly: '',
              mode: (m ? 'isi' : 'penuh'), name: '',
              ox: org[0], oy: org[1], oz: org[2] };
@@ -95,15 +96,41 @@
     return S;
   }
 
+  /* ---------- block model aktif berotasi: blok baru di kisi dan sumbu model itu; AOI, topografi, pit, dan poligon tetap di lapangan ---------- */
+  function aoiScanRot(o, base, build, tz, pz, PL) {
+    var K = BMR.kisi(base), b = K.kotak([o.x0, o.x1, o.y0, o.y1, o.zb, o.zt]), s = [o.bx, o.by, o.bz], lo = [0, 1, 2].map(function (k) { return Math.floor(b[2 * k] / s[k] + 1e-9); }), hi = [0, 1, 2].map(function (k) { return Math.ceil(b[2 * k + 1] / s[k] - 1e-9); });
+    var N = hi.map(function (v, k) { return v - lo[k]; }), n = 0, out = { topo: 0, pit: 0, poly: 0, cov: 0 }, X = build ? [] : null, Y = build ? [] : null, Z = build ? [] : null, S = new Set(), i, j, k, q;
+    if (N[0] * N[1] * N[2] > CAP * 4) throw new Error('Grid ' + fmt(N[0] * N[1] * N[2]) + ' sel terlalu besar. Perbesar ukuran blok atau perkecil extent.');
+    for (q = 0; q < base.n; q++) {
+      if (!(base.sx[q] > 0)) continue;
+      var c = K.dari(base.x[q], base.y[q], base.z[q]), h = [base.sx[q] / 2, base.sy[q] / 2, base.sz[q] / 2], A = c.map(function (v, t) { return Math.floor((v - h[t] + 1e-4) / s[t]); }), B = c.map(function (v, t) { return Math.floor((v + h[t] - 1e-4) / s[t]); });
+      for (i = A[0]; i <= B[0]; i++) for (j = A[1]; j <= B[1]; j++) for (k = A[2]; k <= B[2]; k++) S.add(i + ',' + j + ',' + k);
+    }
+    for (i = lo[0]; i < hi[0]; i++) for (j = lo[1]; j < hi[1]; j++) for (k = lo[2]; k < hi[2]; k++) {
+      var p = K.ke((i + 0.5) * s[0], (j + 0.5) * s[1], (k + 0.5) * s[2]);
+      if (p[0] < o.x0 || p[0] > o.x1 || p[1] < o.y0 || p[1] > o.y1 || p[2] < o.zb || p[2] > o.zt) continue;
+      if (PL && PL.f && !PL.f(p[0], p[1])) { out.poly++; continue; }
+      var zt = tz ? tz(p[0] - offX, p[1] - offY) : null, zp = pz ? pz(p[0] - offX, p[1] - offY) : null;
+      if (o.topo && !(zt != null && p[2] <= zt)) { out.topo++; continue; }
+      if (o.pit && !(zp != null && p[2] >= zp)) { out.pit++; continue; }
+      if (S.has(i + ',' + j + ',' + k)) { out.cov++; continue; }
+      if (++n > CAP) throw new Error('Lebih dari ' + fmt(CAP) + ' blok baru. Perbesar ukuran blok atau perkecil AOI.');
+      if (build) { X.push(p[0]); Y.push(p[1]); Z.push(p[2]); }
+    }
+    return { n: n, nx: N[0], ny: N[1], nz: N[2], out: out, x: X, y: Y, z: Z, nBase: base.n };
+  }
+
   /* ---------- hitung / bangun ---------- */
   function aoiScan(o, base, build) {
+    var putar = o.mode === 'isi' && base && base.rot;
     var nx = Math.max(0, Math.floor((o.x1 - o.x0) / o.bx)), ny = Math.max(0, Math.floor((o.y1 - o.y0) / o.by)), nz = Math.max(0, Math.floor((o.zt - o.zb) / o.bz));
     if (!(nx && ny && nz)) throw new Error('Extent atau ukuran blok tidak valid.');
-    if (nx * ny * nz > CAP * 4) throw new Error('Grid ' + fmt(nx * ny * nz) + ' sel terlalu besar. Perbesar ukuran blok atau perkecil extent.');
+    if (!putar && nx * ny * nz > CAP * 4) throw new Error('Grid ' + fmt(nx * ny * nz) + ' sel terlalu besar. Perbesar ukuran blok atau perkecil extent.');
     var tz = o.topo ? surfFn('topo') : null, pz = o.pit ? surfFn('pit') : null;
     if (o.topo && !tz) throw new Error('Topografi belum ada: matikan "potong topografi" atau impor topografi dulu.');
     if (o.pit && !pz) throw new Error('Desain pit belum ada: matikan "di dalam desain pit" atau impor desain pit dulu.');
     var PL = (o.poly && typeof rpPoly === 'function') ? rpPoly(o.poly) : null;
+    if (putar) return aoiScanRot(o, base, build, tz, pz, PL);
     var cov = (o.mode === 'isi' && base) ? coverSet(o, base) : null;
     var X = build ? [] : null, Y = build ? [] : null, Z = build ? [] : null;
     var n = 0, out = { topo: 0, pit: 0, poly: 0, cov: 0 }, i, j, k;
@@ -161,6 +188,7 @@
       if (m.z[i] < z0) z0 = m.z[i]; if (m.z[i] > z1) z1 = m.z[i];
       var kk = m.sx[i] + 'x' + m.sy[i] + 'x' + m.sz[i]; sz[kk] = (sz[kk] || 0) + 1;
     }
+    if (nb && base.rot) m.rot = base.rot;
     m.s0 = s0; m.ext = [x0, x1, y0, y1, z0, z1];
     var ks = Object.keys(sz).sort(function (a, b) { return sz[b] - sz[a]; });
     m.sizes = ks.slice(0, 3).join(', ') + ' m' + (ks.length > 1 ? ' (sub-blok)' : '');
@@ -233,6 +261,7 @@
         '<option value=isi' + (o.mode === 'isi' ? ' selected' : '') + '>Pertahankan &amp; isi kekosongan &mdash; blok baru hanya di luar cakupannya</option>' +
         '<option value=penuh' + (o.mode === 'penuh' ? ' selected' : '') + '>Ganti &mdash; kerangka baru seluruh AOI, model aktif diabaikan</option>' +
         '</select></div>';
+      if (o.mode === 'isi' && m.rot) h += '<div class=hint>Model aktif berotasi: blok baru mengikuti sumbu dan kisi model itu. Samakan ukuran blok dengan ukuran blok induknya.</div>';
       if (o.mode === 'isi') h += '<div class=hint>Blok lama dipertahankan utuh beserta seluruh atributnya (termasuk kadar waste dari .mdl). Blok baru tidak punya kadar &mdash; atribut kategori <code>AOI_ASAL</code> membedakan <b>impor</b> dan <b>kerangka</b>.</div>';
     } else h += '<div class=hint>Belum ada block model aktif: kerangka dibuat untuk seluruh AOI.</div>';
     h += '<div class=cmh>Perkiraan</div><div id=aoiPrev class=hint>' + (AOI.prev || '<button onclick="AOI.hit()">Hitung jumlah blok</button>') + '</div>' +
@@ -262,6 +291,7 @@
     if (c.x1 <= c.x0 || c.y1 <= c.y0 || c.zt <= c.zb) throw new Error('Extent tidak valid: maksimum harus lebih besar dari minimum.');
     /* 0.24.65 (uji data nyata Zona 3): snap ke kisi yang berpangkal di ORIGIN grid (bawaan: origin .mdl aktif), bukan di
        koordinat 0 -- sebelumnya grid bergeser 1,0 m (X) / 0,5 m (Y) dari .mdl Surpac berorigin 558550 / 9009950 */
+    if (c.mode === 'isi' && BX.m && BX.m.rot) return c;   /* blok baru mengikuti kisi model berotasi (aoiScanRot) */
     if (c.snap) { var ox = +c.ox || 0, oy = +c.oy || 0, oz = +c.oz || 0;
       c.x0 = ox + Math.floor((c.x0 - ox) / c.bx + 1e-9) * c.bx; c.y0 = oy + Math.floor((c.y0 - oy) / c.by + 1e-9) * c.by; c.zb = oz + Math.floor((c.zb - oz) / c.bz + 1e-9) * c.bz; }
     c.x1 = c.x0 + Math.ceil((c.x1 - c.x0) / c.bx) * c.bx;
@@ -273,7 +303,6 @@
   AOI.go = function () {
     if (AOI.busy) return;
     var btn = document.getElementById('aoiGo'), msg = document.getElementById('aoiMsg');
-    if (aoiO().mode === 'isi' && bxTolakRot()) return;
     AOI.busy = true; if (btn) btn.disabled = true; if (msg) msg.innerHTML = 'Membangun kerangka&hellip;';
     setTimeout(function () {
       try {

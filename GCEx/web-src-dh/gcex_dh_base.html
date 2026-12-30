@@ -1452,6 +1452,8 @@ function okCov(m,dx,dy,dz){if(dx===0&&dy===0&&dz===0)return 1;
   for(var i=0;i<m.cs.length;i++){var a=p/m.A[i],b=q/m.B[i],d=r/m.Cn[i],h=Math.sqrt(a*a+b*b+d*d);if(h<1)c+=m.cs[i]*(1-1.5*h+0.5*h*h*h);}
   return c;}
 function okDisc(bs,nd){var o=[];for(var i=0;i<nd[0];i++)for(var j=0;j<nd[1];j++)for(var k=0;k<nd[2];k++)o.push([((i+0.5)/nd[0]-0.5)*bs[0],((j+0.5)/nd[1]-0.5)*bs[1],((k+0.5)/nd[2]-0.5)*bs[2]]);return o;}
+/* titik diskretisasi blok; block model berotasi: titiknya mengikuti sumbu blok */
+function bxDisc(bs,nd){var D=okDisc(bs,nd),R=window.BX&&BX.m&&BX.m.rot;return R?D.map(function(p){return BMR.putar(R,p);}):D;}
 function okCbb(m,D){var s=0;for(var i=0;i<D.length;i++)for(var j=0;j<D.length;j++)s+=okCov(m,D[i][0]-D[j][0],D[i][1]-D[j][1],D[i][2]-D[j][2]);return s/(D.length*D.length);}
 function okIndex(C,cell){var I={cell:cell,m:{}};C.forEach(function(c,i){var k=okKey(Math.floor(c.x/cell),Math.floor(c.y/cell),Math.floor(c.z/cell));(I.m[k]||(I.m[k]=[])).push(i);});return I;}
 function okKey(i,j,k){return((i+600)*1200+(j+600))*1200+(k+600);}
@@ -2544,7 +2546,7 @@ function bxDlgGo(){if(BX.mdlM){var m=BX.mdlM;BX.mdlM=null;m.name=($('bxnm')&&$('
     ['x','y','z'].forEach(function(a){if(cfg['s'+a]<0)cfg['s'+a+'v']=bxInfer(R,cfg[a]);});var m=SA.buildBM(R,cfg);BX.m=m;BX.ui=bxDefUI(m);BX.ver++;BX.sc={};if(window.SA&&SA.reAnchor)setTimeout(function(){SA.reAnchor(m);},400);BX.raw=null;bxDlgClose();if($('bxShow'))$('bxShow').checked=true;bxPanel();uiTab('BM');updatePlot();if(window.SA&&SA.dirty){SA.bxDirty=true;SA.dirty();}}
   catch(e){$('bxDMsg').innerHTML='<span class=warn>'+bxE(e.message)+'</span>';console.error(e);}}
 /* model berotasi: fungsi yang menulis atau menyusun blok di sumbu lapangan dihentikan dengan pesan, bukan memberi angka yang salah */
-function bxTolakRot(diam){if(!(window.BX&&BX.m&&BX.m.rot))return false;if(!diam)alert('Block model ini berotasi. Estimasi ke dalam blok, pecah blok, kerangka blok (AOI), dan ekspor .mdl belum mendukung model berotasi, jadi dihentikan. Tampilan 3D, sayatan, filter, statistik, dan laporan grade × tonase tetap bisa dipakai.');return true;}
+function bxTolakRot(diam){if(!(window.BX&&BX.m&&BX.m.rot))return false;if(!diam)alert('Block model ini berotasi. Fungsi ini (ekspor .mdl, pembandingan sb_frac dengan backend) belum mendukung model berotasi, jadi dihentikan. Estimasi, pecah blok, kerangka blok (AOI), tampilan, dan laporan tetap bisa dipakai; hasilnya bisa diekspor ke CSV.');return true;}
 function bxClear(){if(!BX.m||!confirm('Hapus block model '+BX.m.name+'?'))return;BX.m=null;BX.ui=null;BX.ver++;BX.sc={};bxPanel();updatePlot();if(window.SA&&SA.dirty){SA.bxDirty=true;SA.dirty();}}
 bxPanel();
 
@@ -3509,12 +3511,13 @@ function meInSolid(ms,W,bb){var m=BX.m,out=[];for(var i=0;i<m.n;i++){var x=m.x[i
 function meDomSize(m,idx){var cnt={},L=idx&&idx.length?idx:null,n=L?L.length:m.n,st=Math.max(1,Math.floor(n/50000));for(var q=0;q<n;q+=st){var i=L?L[q]:q,k=m.sx[i]+'_'+m.sy[i]+'_'+m.sz[i];cnt[k]=(cnt[k]||0)+1;}
   var b=Object.keys(cnt).sort(function(a,c){return cnt[c]-cnt[a];})[0];return b?b.split('_').map(Number):null;}
 function meAddCands(ms,W,bb,inIdx){var m=BX.m,s=meDomSize(m,inIdx)||meDomSize(m,null);if(!s)return[];
-  var O=m.mdl?m.mdl.origin:[m.x[0]-m.sx[0]/2,m.y[0]-m.sy[0]/2,m.z[0]-m.sz[0]/2],EX=m.mdl?m.mdl.extent:null,X0=bb[0]+offX,X1=bb[1]+offX,Y0=bb[2]+offY,Y1=bb[3]+offY,Z0=bb[4],Z1=bb[5];
+  var K=m.rot?BMR.kisi(m):null,O=K?[0,0,0]:m.mdl?m.mdl.origin:[m.x[0]-m.sx[0]/2,m.y[0]-m.sy[0]/2,m.z[0]-m.sz[0]/2],EX=m.mdl?m.mdl.extent:null,X0=bb[0]+offX,X1=bb[1]+offX,Y0=bb[2]+offY,Y1=bb[3]+offY,Z0=bb[4],Z1=bb[5];
+  if(K){/* berotasi: kisi dan kotak pembatas dihitung di sumbu model */var kb=K.kotak([X0,X1,Y0,Y1,Z0,Z1]);X0=kb[0];X1=kb[1];Y0=kb[2];Y1=kb[3];Z0=kb[4];Z1=kb[5];}
   var i0=Math.floor((X0-O[0])/s[0]),i1=Math.floor((X1-O[0])/s[0]),j0=Math.floor((Y0-O[1])/s[1]),j1=Math.floor((Y1-O[1])/s[1]),k0=Math.floor((Z0-O[2])/s[2]),k1=Math.floor((Z1-O[2])/s[2]);
   if((i1-i0+1)*(j1-j0+1)*(k1-k0+1)>4e6)return[];var occ=new Set(),ck=function(i,j,k){return i+'_'+j+'_'+k;};
-  for(var q=0;q<m.n;q++){var a0=m.x[q]-m.sx[q]/2,a1=m.x[q]+m.sx[q]/2,b0=m.y[q]-m.sy[q]/2,b1=m.y[q]+m.sy[q]/2,c0=m.z[q]-m.sz[q]/2,c1=m.z[q]+m.sz[q]/2;if(a1<X0-s[0]||a0>X1+s[0]||b1<Y0-s[1]||b0>Y1+s[1]||c1<Z0-s[2]||c0>Z1+s[2])continue;
+  for(var q=0;q<m.n;q++){var pq=K?K.dari(m.x[q],m.y[q],m.z[q]):[m.x[q],m.y[q],m.z[q]],a0=pq[0]-m.sx[q]/2,a1=pq[0]+m.sx[q]/2,b0=pq[1]-m.sy[q]/2,b1=pq[1]+m.sy[q]/2,c0=pq[2]-m.sz[q]/2,c1=pq[2]+m.sz[q]/2;if(a1<X0-s[0]||a0>X1+s[0]||b1<Y0-s[1]||b0>Y1+s[1]||c1<Z0-s[2]||c0>Z1+s[2])continue;
     for(var i=Math.floor((a0-O[0])/s[0]+1e-6);i<=Math.ceil((a1-O[0])/s[0]-1e-6)-1;i++)for(var j=Math.floor((b0-O[1])/s[1]+1e-6);j<=Math.ceil((b1-O[1])/s[1]-1e-6)-1;j++)for(var k=Math.floor((c0-O[2])/s[2]+1e-6);k<=Math.ceil((c1-O[2])/s[2]-1e-6)-1;k++)occ.add(ck(i,j,k));}
-  var out=[],nOut=0;for(i=i0;i<=i1;i++)for(j=j0;j<=j1;j++)for(k=k0;k<=k1;k++){if(occ.has(ck(i,j,k)))continue;var cx=O[0]+(i+0.5)*s[0],cy=O[1]+(j+0.5)*s[1],cz=O[2]+(k+0.5)*s[2];if(!W.f(cx-offX,cy-offY,cz))continue;
+  var out=[],nOut=0;for(i=i0;i<=i1;i++)for(j=j0;j<=j1;j++)for(k=k0;k<=k1;k++){if(occ.has(ck(i,j,k)))continue;var cx=O[0]+(i+0.5)*s[0],cy=O[1]+(j+0.5)*s[1],cz=O[2]+(k+0.5)*s[2];if(K){var pk=K.ke(cx,cy,cz);cx=pk[0];cy=pk[1];cz=pk[2];}if(!W.f(cx-offX,cy-offY,cz))continue;
     if(EX&&(i<0||j<0||k<0||(i+1)*s[0]>EX[0]+1e-6||(j+1)*s[1]>EX[1]+1e-6||(k+1)*s[2]>EX[2]+1e-6)){nOut++;continue;}out.push([cx,cy,cz,s[0],s[1],s[2]]);}
   out.nOut=nOut;return out;}
 
@@ -3524,7 +3527,7 @@ function meBase(m){if(!m._meBase){var nb={},cb={};Object.keys(m.num).forEach(fun
 function meDef(m,k){if(m.mdl&&m.mdl.st){for(var i=0;i<m.mdl.st.length;i++)if(m.mdl.st[i].name===k)return +m.mdl.st[i].def;}return NaN;}
 function meGcAttr(){var m=BX.m;if(!m)return '';var S=ME.store,A=meAN(),own=[A.est,A.fin];if(S&&S.gc&&m.num[S.gc])return S.gc;var el=(S&&S.el||'au').toLowerCase().slice(0,2);
   return Object.keys((m._meBase||m).num).filter(function(k){return own.indexOf(k)<0&&k.toLowerCase().indexOf(el)===0;})[0]||'';}
-function meApply(force){var m=window.BX&&BX.m,S=ME.store;if(!m||m.rot)return false;var key=(S?S.ver:0)+'|'+(S?S.gc:'')+'|'+(S?S.el:'')+'|'+(S?JSON.stringify(S.exGc||{}):'');if(!force&&m._meKey===key)return false;
+function meApply(force){var m=window.BX&&BX.m,S=ME.store;if(!m)return false;var key=(S?S.ver:0)+'|'+(S?S.gc:'')+'|'+(S?S.el:'')+'|'+(S?JSON.stringify(S.exGc||{}):'');if(!force&&m._meKey===key)return false;
   var b=meBase(m),B=S?S.B:null,nr=B?B.x.length:0,add=[],j;if(B)for(j=0;j<nr;j++)if(B.type[j]===2)add.push(j);var n=b.n+add.length,na=add.length;
   var ext=function(src,T){if(!na)return src;var a=new T(n);a.set(src);return a;};
   m.n=n;m.x=ext(b.x,Float64Array);m.y=ext(b.y,Float64Array);m.z=ext(b.z,Float64Array);m.sx=ext(b.sx,Float32Array);m.sy=ext(b.sy,Float32Array);m.sz=ext(b.sz,Float32Array);
@@ -3546,7 +3549,7 @@ function meApply(force){var m=window.BX&&BX.m,S=ME.store;if(!m||m.rot)return fal
       m.mdl.add=[A.est,A.fin,A.pass,A.sor,A.ke,A.kv,A.ns,A.type,A.date,A.run].map(function(k){return{name:k,type:2,dec:dec[k]!=null?dec[k]:0,def:/_est$|_sor$|_ke$|_kv$/.test(k)?-99:0};}).concat([{name:A.dom,type:3,def:'-'}]);}
     meExApply(m,b,S,B,IX,n);
     if(na){var e=b.ext.slice();for(i=b.n;i<n;i++){e[0]=Math.min(e[0],m.x[i]);e[1]=Math.max(e[1],m.x[i]);e[2]=Math.min(e[2],m.y[i]);e[3]=Math.max(e[3],m.y[i]);e[4]=Math.min(e[4],m.z[i]);e[5]=Math.max(e[5],m.z[i]);}m.ext=e;m.sizes=b.sizes+' + '+na+' blok tambahan';}}
-  m._meKey=key;m._meMiss=miss;BX.ver++;BX.sc={};if(BX.ui){if(!m.num[BX.ui.attr]&&!m.cat[BX.ui.attr])BX.ui.attr=Object.keys(m.num)[0]||Object.keys(m.cat)[0];[A.est,A.fin,A.sor,A.ke,A.kv].forEach(function(k){delete BX.ui.cls[k];});
+  if(m.rot)BMR.lupa(m);m._meKey=key;m._meMiss=miss;BX.ver++;BX.sc={};if(BX.ui){if(!m.num[BX.ui.attr]&&!m.cat[BX.ui.attr])BX.ui.attr=Object.keys(m.num)[0]||Object.keys(m.cat)[0];[A.est,A.fin,A.sor,A.ke,A.kv].forEach(function(k){delete BX.ui.cls[k];});
     /* kelas bawaan atribut bilangan bulat: run, tipe, pass */
     var mr=0;if(S)S.runs.forEach(function(q){mr=Math.max(mr,q.id);});var pal=['#ced4da','#1971c2','#e8590c','#2f9e44','#c2255c','#7048e8','#f08c00','#0c8599','#5c940d'],ic=function(k,mx){var L=[{lo:null,hi:0.5,col:pal[0]}];for(var r=1;r<=mx;r++)L.push({lo:r-0.5,hi:r===mx?null:r+0.5,col:pal[1+(r-1)%(pal.length-1)]});BX.ui.cls[k]=L;};
     if(m.num[A.run]){ic(A.run,Math.max(1,mr));ic(A.type,2);ic(A.pass,3);}}return true;}
@@ -3555,7 +3558,7 @@ function meEnsure(){try{return meApply(false);}catch(e){console.error(e);return 
 
 /* ---------- run ---------- */
 function meDomsReady(){return (window.gmTops?gmTops():GM.doms).filter(function(d){return ME.sel[d.id]!==false&&meParOf(d)&&imPar(d).on;});}
-function meRun(){if(ME.job){ME.job.cancel=true;return;}var m=window.BX&&BX.m;if(!m){alert('Import block model GC dulu (menu Block Model).');return;}if(bxTolakRot())return;meEnsure();
+function meRun(){if(ME.job){ME.job.cancel=true;return;}var m=window.BX&&BX.m;if(!m){alert('Import block model GC dulu (menu Block Model).');return;}meEnsure();
   imSync();var L=meDomsReady();if(!L.length){alert('Belum ada domain yang siap: perlu solid vein (Geological Modelling ) dan parameter estimasi (Geostatistik → Simpan parameter ke domain).');return;}
   var el=meParOf(L[0]).el,bad=L.filter(function(d){return meParOf(d).el!==el;});if(bad.length){alert('Semua domain dalam satu run harus memakai unsur yang sama ('+el+'); periksa parameter '+bad.map(function(d){return d.name;}).join(', ')+'.');return;}
   if(ME.store&&ME.store.el&&ME.store.el!==el&&!confirm('Hasil tersimpan memakai unsur '+ME.store.el+'. Ganti ke '+el+'? (hasil lama dihapus)'))return;
@@ -3596,7 +3599,7 @@ function meLimPar(id,k,v){var d=gmDom(id);if(!d||!d.est)return;var P=d.est;
 function meLimSel(X,sel,x,y,z){var d2=X.lim.d*X.lim.d;return sel.filter(function(si){var c=X.C[si];if(!c.lim)return true;var dx=c.x-x,dy=c.y-y,dz=c.z-z;return dx*dx+dy*dy+dz*dz<=d2;});}
 function meStep(){var J=ME.job;if(!J)return;var t=performance.now();
   while(J.i<J.items.length&&performance.now()-t<45){var it=J.items[J.i],X=J.D[it.di],mo=X.mo,P=X.P,sk=it.sx+'_'+it.sy+'_'+it.sz,dc=J.dc[it.di+'|'+sk];
-    if(!dc){var D2=okDisc([it.sx,it.sy,it.sz],P.nd||[3,3,2]);dc=J.dc[it.di+'|'+sk]={D:D2,cbb:okCbb(mo,D2)};}
+    if(!dc){var D2=bxDisc([it.sx,it.sy,it.sz],P.nd||[3,3,2]);dc=J.dc[it.di+'|'+sk]={D:D2,cbb:okCbb(mo,D2)};}
     var x=it.x-offX,y=it.y-offY,z=it.z,res=null;
     for(var p=0;p<P.P.length;p++){var pp=P.P[p],sel=okSearch(mo,X.I,X.C,x,y,z,+pp.mult,+pp.max,+pp.mph||0);if(X.lim)sel=meLimSel(X,sel,x,y,z);if(sel.length<+pp.min)continue;var r=okKrige(mo,X.C,X.z,sel,x,y,z,dc.D,dc.cbb);if(!r)continue;res={est:r.est,pass:p+1,sor:r.sor,ke:r.ke,kv:r.kv,ns:sel.length,ex:meExEst(X,sel,r.w)};X.cnt[p]++;break;}
     if(res)X.nEst++;else X.fail++;J.res[J.i]=res;J.i++;if(J.cancel)break;}

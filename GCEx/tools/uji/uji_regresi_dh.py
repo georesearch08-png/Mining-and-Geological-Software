@@ -274,10 +274,87 @@ def kasus_rotasi(pg, pw):
     ctx2.close()
 
     # yang belum didukung dihentikan dengan pesan, model tidak berubah
-    r = pg.evaluate("""()=>{var A=[],a0=window.alert,m=BX.m;window.alert=function(t){A.push(String(t));};
-      try{['meRun','slRun','wsRun','wlRun','bxMdlExport','arEst','arEstLat'].forEach(function(k){window[k]();});SB.frac(10);}finally{window.alert=a0;}
-      return {n:A.length,rot:A.every(function(t){return /berotasi/.test(t);}),tetap:BX.m===m&&!m.num.sb_frac&&!ME.job};}""")
-    cek('13h estimasi, waste, pecah blok, autorun, dan ekspor .mdl model berotasi dihentikan dengan pesan: %s' % r, r == {'n': 8, 'rot': True, 'tetap': True})
+    r = pg.evaluate("""()=>{var A=[],a0=window.alert,m=BX.m;window.alert=function(t){A.push(String(t));};try{bxMdlExport();}finally{window.alert=a0;}
+      return {n:A.length,rot:A.every(function(t){return /berotasi/.test(t);}),tetap:BX.m===m};}""")
+    cek('13h ekspor .mdl model berotasi dihentikan dengan pesan: %s' % r, r == {'n': 1, 'rot': True, 'tetap': True})
+
+
+HITUNG_ROT = r"""async (a)=>{var J=a.J,O=J.asal,W=window,simpan={},ganti=function(k,v){if(!(k in simpan))simpan[k]=W[k];W[k]=v;},A=[],L=function(v){return Array.from(v);},H={};
+  var tunggu=async function(f){for(var t=0;t<1200&&f();t++)await new Promise(function(z){setTimeout(z,25);});};
+  var baca=async function(){var m=await SA.readMDL(new File([new Uint8Array(a.b)],'rotasi_estimasi.mdl'),function(){});BX.m=m;BX.ui=bxDefUI(m);BX.ver++;BX.sc={};return m;};
+  var blok=function(m,i){return [m.x[i],m.y[i],m.z[i],m.sx[i],m.sy[i],m.sz[i]];};
+  var me0=ME.store,opt0=JSON.stringify(ME.opt),sel0=ME.sel,ox=offX,oy=offY,topo=J.kerangka.topo,pusat=[(J.kerangka.area[0]+J.kerangka.area[1])/2,(J.kerangka.area[2]+J.kerangka.area[3])/2];
+  offX=O[0];offY=O[1];
+  var ms={_x:J.solid.titik.map(function(p){return p[0]-O[0];}),_y:J.solid.titik.map(function(p){return p[1]-O[1];}),_z:J.solid.titik.map(function(p){return p[2];}),
+    _i:J.solid.segitiga.map(function(t){return t[0];}),_j:J.solid.segitiga.map(function(t){return t[1];}),_k:J.solid.segitiga.map(function(t){return t[2];}),nv:8,nt:12};
+  var C=function(){var o=[];J.lubang.forEach(function(h){h[4].forEach(function(s){o.push({id:h[0],f:s[0],t:s[1],len:s[1]-s[0],x:h[1]-O[0],y:h[2]-O[1],z:h[3]-(s[0]+s[1])/2,v:s[2],vc:s[2],xs:'',ex:null});});});return o;};
+  var P={el:'Au',L:0,tc:0,nd:J.nd,m:J.model,P:J.pass},d={id:'rot',name:'ROT',col:'#c00',est:P,im:{on:true},sk:[{n:'uji',est:P}],skCo:J.cutoff},WF=wfInside(ms);
+  try{
+    ganti('alert',function(t){A.push(String(t));});ganti('updatePlot',function(){});ganti('imSync',function(){});ganti('gmTops',function(){return [d];});ganti('gmDom',function(id){return id==='rot'?d:null;});ganti('gmTopId',function(x){return x;});
+    ganti('meGrpR',function(){return {mesh:ms,W:WF};});ganti('meComps',function(){return C();});ganti('meValid',function(){return null;});ganti('imPar',function(){return {on:true};});ganti('gmDirty',function(){});
+    /* 1. estimasi + blok tambahan */
+    var m=await baca(),n0=m.n;ME.store=null;ME.opt.add=true;ME.opt.force=false;ME.sel={};ME.opt.ex={};meRun();await tunggu(function(){return ME.job;});
+    var B=ME.store?ME.store.B:null;H.est=B?B.x.map(function(_,i){return [B.x[i],B.y[i],B.z[i],B.sx[i],B.sy[i],B.sz[i],B.type[i],B.pass[i]?B.est[i]:null,B.kv[i],B.pass[i],B.ns[i]];}):A;
+    H.pasang=[n0,m.n,L(m.num.au_est).filter(function(v){return v>-99;}).length,ME.msg];
+    var T=[],X=[];BX.ui.attr='au_est';ox0=offX;bxTraces(T,{});T.forEach(function(t){if(t.type==='mesh3d')X=X.concat(L(t.x));});H.gambar=[X.length,Math.max.apply(null,X)];
+    meRun();await tunggu(function(){return ME.job;});H.ulang=ME.store.B.x.length;
+    /* 1b. waste di luar solid */
+    await baca();ME.store=meNew();ME.store.el='Au';ganti('elements',['Au']);ganti('GM',Object.assign({},GM,{flags:{}}));
+    var hd={},ga={},tk={};J.lubang.forEach(function(h){hd[h[0]]={maxD:60};tk[h[0]]=h;ga[h[0]]=h[4].map(function(s){return [h[0],s[0],s[1],0,[s[2]]];});});ganti('holeData',hd);ganti('groupedAssays',ga);
+    ganti('getXYZ',function(id,md){var h=tk[id];return {x:h[1]-O[0],y:h[2]-O[1],z:h[3]-md};});
+    Object.assign(wsPar(),{mode:'dom',maxd:2000,topo:0,pit:0,L:0,tc:0,mult:1});wsRun();await tunggu(function(){return WS.job;});
+    B=ME.store&&ME.store.B;H.waste=B?B.x.map(function(_,i){return [B.x[i],B.y[i],B.z[i],B.sx[i],B.sy[i],B.sz[i],B.est[i],B.kv[i],B.pass[i],B.ns[i],B.type[i]];}):[];H.wsMsg=WS.msg;
+    ['GM','holeData','groupedAssays','getXYZ'].forEach(function(k){W[k]=simpan[k];delete simpan[k];});
+    /* 2. uji skenario */
+    ME.store=null;await baca();ME.store=meNew();ME.store.sg=2.5;var s=await SK.uji('rot','uji');H.sk=s?s.gt.map(function(g){return [g.co,g.nb,g.vol,g.g];}):A;
+    /* 3. pecah blok dan sb_frac */
+    ME.store=null;await baca();SB.cfg={lv:1,nama:''};SB.go();await tunggu(function(){return SB.busy;});m=BX.m;H.pecah=[];for(var i=0;i<m.n;i++)H.pecah.push(blok(m,i).concat([m.num.sb_frac?m.num.sb_frac[i]:null,isNaN(m.num.au[i])?null:m.num.au[i]]));H.pecahRot=!!m.rot;
+    /* 4. kerangka blok */
+    ganti('spAct',function(w){return w==='topo'?{tin:1}:null;});ganti('rpTinFn',function(){return function(x,y){var z=topo[0]+topo[1]*(x-pusat[0])+topo[2]*(y-pusat[1]);return [z,z];};});
+    var K=J.kerangka.area,ker=async function(t){await baca();AOI.cfg={x0:K[0],x1:K[1],y0:K[2],y1:K[3],zb:K[4],zt:K[5],bx:100,by:100,bz:8,snap:true,topo:t,pit:0,poly:'',mode:'isi',name:'',ox:0,oy:0,oz:0};AOI.go();await tunggu(function(){return AOI.busy;});
+      var m=BX.m,o=[];for(var i=n0;i<m.n;i++)o.push([m.x[i],m.y[i],m.z[i]]);return {rot:!!m.rot,b:o,n0:m.aoi&&m.aoi.nBase};};
+    H.aoi=[await ker(0),await ker(1)];H.aoiBawaan=(function(){var c=AOI.cfg;AOI.cfg=null;AOI.dlg();var o=[AOI.cfg.bx,AOI.cfg.by,AOI.cfg.bz];AOI.close();AOI.cfg=c;return o;})();
+    /* 5. lapisan (ruang unfold) */
+    var lp=J.lapisan,sl={L:SL.L,o:SL.o,S:SL.S,R:SL.R};m=await baca();
+    SL.L=[{name:'LAP',codes:['X'],est:{on:true,met:'ok',mode:'3d',unf:'prop',nd:J.nd,m:J.model,P:J.pass}}];SL.o=Object.assign({},sl.o,{el:['Au'],base:false});SL.S=null;
+    ganti('slEnsure',function(){return {};});ganti('slCode',function(){return null;});ganti('slPanel',function(){});
+    ganti('slLayerAt',function(R,x,y,z){return z<=lp.atap&&z>lp.atap-lp.tebal?{k:0,top:lp.atap,bot:lp.atap-lp.tebal,q:[x,y,z]}:null;});
+    ganti('slComps',function(){var o=C().map(function(c){return {id:c.id,x:c.x,y:c.y,z:(lp.atap-c.z)/lp.tebal*lp.rujukan,v:[c.v],f:c.f,t:c.t};});o.Tref=lp.rujukan;return o;});
+    slRun();await tunggu(function(){return SL.job;});H.lap=m.num.sl_au?L(m.num.sl_au):A;SL.L=sl.L;SL.o=sl.o;SL.S=sl.S;SL.R=sl.R;
+  }catch(e){H.galat=e.message+' '+(e.stack||'').slice(0,300);}
+  finally{Object.keys(simpan).forEach(function(k){W[k]=simpan[k];});offX=ox;offY=oy;ME.store=me0;ME.opt=JSON.parse(opt0);ME.sel=sel0;AOI.cfg=null;SB.cfg=null;}
+  H.pesan=A;return H;}"""
+
+
+def kasus_hitung_berotasi(pg):
+    """14. Menghitung ke dalam model berotasi (0.25.8). Jawaban dari tools/uji/rotasi_estimasi.py: rumus baku, tanpa kode GC-Ex."""
+    d = ROOT / 'uji_emas' / 'rotasi'
+    J = json.loads((d / 'jawaban_estimasi.json').read_text(encoding='utf-8'))
+    r = pg.evaluate(HITUNG_ROT, {'J': J, 'b': list((d / 'rotasi_estimasi.mdl').read_bytes())})
+    if 'galat' in r: cek('14 menghitung ke dalam model berotasi', False, (r['galat'], r['pesan'])); return
+    kn = lambda b: tuple(round(v * 100) for v in b[:3])
+    def beda(A, B, k):
+        """selisih maksimum kolom k antara dua daftar blok yang dicocokkan menurut pusatnya; tak hingga bila daftarnya lain"""
+        a, b = {kn(x): x for x in A}, {kn(x): x for x in B}
+        if set(a) != set(b) or len(a) != len(A): return 1e9
+        return max((0.0 if a[q][i] == b[q][i] else 1e9 if None in (a[q][i], b[q][i]) else abs(a[q][i] - b[q][i])) for q in a for i in k)
+    E, G = J['blok'], r['est']
+    cek('14a estimasi: %d blok di solid, %d di antaranya blok tambahan; selisih kadar maks %.1e, variansi %.1e' % (len(G), sum(b[6] == 2 for b in G), beda(G, E, [7]), beda(G, E, [8])),
+        beda(G, E, [7, 8]) < 1e-6 and beda(G, E, [3, 4, 5, 6, 9, 10]) == 0)
+    n2 = sum(b[6] == 2 for b in E)
+    cek('14b hasil terpasang: %s blok, tergambar di 3D, run ulang tetap %d baris' % (r['pasang'][:3], r['ulang']), r['pasang'][1] == r['pasang'][0] + n2 and r['pasang'][2] == len(E) and r['gambar'][0] > 0 and r['ulang'] == len(E))
+    w = [b + [3] for b in J['waste']]
+    cek('14b waste: %d blok di luar solid (harus %d), selisih kadar maks %.1e' % (len(r['waste']), len(w), beda(r['waste'], w, [6])), beda(r['waste'], w, [6, 7]) < 1e-6 and beda(r['waste'], w, [3, 4, 5, 8, 9, 10]) == 0, '' if r['waste'] else r['wsMsg'])
+    e = max(abs(a - b) / max(1, abs(b)) for x, y in zip(r['sk'], J['skenario']) for a, b in zip(x, y)) if len(r['sk']) == 4 else 1e9
+    cek('14c uji skenario: blok, volume, dan kadar tiap cut-off (selisih relatif maks %.1e)' % e, e < 1e-6)
+    P = [b[:6] + [f] for b, f in zip(J['pecah'], J['proporsi'])]
+    cek('14d pecah blok di batas solid: %d blok (harus %d), proporsi sb_frac selisih maks %.1e' % (len(r['pecah']), len(P), beda(r['pecah'], P, [6])), beda(r['pecah'], P, [3, 4, 5]) == 0 and beda(r['pecah'], P, [6]) < 1e-6 and r['pecahRot'])
+    for nama, a, h in zip(('tanpa', 'dengan'), r['aoi'], (J['kerangka']['tanpa'], J['kerangka']['dengan'])):
+        cek('14e kerangka blok di kisi model, %s topografi: %d blok baru (harus %d)' % (nama, len(a['b']), len(h)), set(map(kn, a['b'])) == set(map(kn, h)) and len(a['b']) == len(h) and a['rot'])
+    cek('14f ukuran bawaan kerangka = blok induk model: %s' % r['aoiBawaan'], r['aoiBawaan'] == [100, 100, 8])
+    h = J['lapisan']['est']
+    e = max(abs((a if a > -99 else -99) - (-99 if b is None else max(0, b))) for a, b in zip(r['lap'], h)) if len(r['lap']) == len(h) else 1e9
+    cek('14g estimasi lapisan (unfold): %d blok, selisih maks %.1e' % (sum(v is not None for v in h), e), e < 1e-6)
 
 
 def kasus_pecah_di_aplikasi(pg):
@@ -432,6 +509,7 @@ with sync_playwright() as pw:
         kasus_pecah_di_aplikasi(pg)
         # 13. model .mdl berotasi (audit 30 Des 2026)
         kasus_rotasi(pg, pw)
+        kasus_hitung_berotasi(pg)
     except Exception as ex_:
         cek('galat tak terduga: %s' % str(ex_)[:300], False)
     finally:
