@@ -228,6 +228,19 @@ impl Domain {
                 sisa[i * nr + r] = y - (sisa[i * nr + r] - m) / q;
             }
         }
+        // tiap ukuran blok punya f sendiri; dibobot volume, sama seperti nisbah varians yang dibandingkan dengannya
+        let mut volume: Vec<([f64; 3], f64)> = vec![];
+        for (_, _, uk, _) in &blok {
+            let vol = uk[0] * uk[1] * uk[2];
+            match volume.iter_mut().find(|x| (0..3).all(|k| (x.0[k] - uk[k]).abs() <= 1e-6 * uk[k])) {
+                Some(x) => x.1 += vol,
+                None => volume.push((*uk, vol)),
+            }
+        }
+        let f = match volume[..] {
+            [(uk, _)] => p.vario.faktor_f(uk),
+            _ => volume.iter().map(|(uk, v)| p.vario.faktor_f(*uk) * v).sum::<f64>() / volume.iter().map(|x| x.1).sum::<f64>(),
+        };
         let sumbu = v.sumbu();
         Ok(Domain {
             nama: nama.into(),
@@ -235,7 +248,7 @@ impl Domain {
             putar: par.putar,
             pohon: Pohon::baru(data.iter().map(|p| satuan(&v, &sumbu, *p))),
             balik: Balik::baru(&an, 1.0 - v.nugget),
-            f: p.vario.faktor_f(blok[0].2),
+            f,
             var: rata_var(z.iter().copied()).1,
             kurva: vec![vec![Titik::default(); n_cut]; nr],
             momen: vec![[0.0; 3]; nr],
