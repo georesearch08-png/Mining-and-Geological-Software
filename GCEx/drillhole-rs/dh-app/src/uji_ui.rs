@@ -1,6 +1,8 @@
 //! Uji jendela tanpa layar: dilukis lewat `egui::Context::run_ui`, diklik lewat teks yang tampil.
 use crate::{App, Jalur, Tab, awal, tema};
 use eframe::egui::{self, Event, PointerButton, Pos2, Shape};
+use std::collections::HashSet;
+use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
 struct Meja {
@@ -9,8 +11,30 @@ struct Meja {
     ukuran: egui::Vec2,
     waktu: f64,
 }
+/// Kata yang ada di teks Indonesia `kamus.tsv` tetapi tidak pernah ada di teks Inggrisnya.
+fn kata_indonesia() -> &'static HashSet<String> {
+    static K: OnceLock<HashSet<String>> = OnceLock::new();
+    K.get_or_init(|| {
+        let kata = |i: usize| include_str!("kamus.tsv").lines().filter_map(move |l| l.split('\t').nth(i)).flat_map(|t| t.split(|c: char| !c.is_alphanumeric() && c != '_')).map(str::to_lowercase).filter(|k| k.len() > 1).collect::<HashSet<_>>();
+        &kata(0) - &kata(1)
+    })
+}
+/// Teks yang tampil saat bahasanya Inggris tidak boleh lagi berisi kata Indonesia; kalau ada, terjemahannya belum ada di `kamus.tsv`.
+/// `DH_INGGRIS=1 cargo test -p dh-app` menjalankan semua uji jendela dalam bahasa Inggris.
+fn periksa_inggris(t: &str) {
+    let asing = t.split(|c: char| !c.is_alphanumeric() && c != '_').find(|k| **k != k.to_uppercase() && kata_indonesia().contains(&k.to_lowercase()));
+    // nama dari data, dan syarat penggunaan yang naskahnya sudah dua bahasa
+    let apa_adanya = ["GC-Ex - SYARAT", "Skenario A", "Peta latihan", "› Geologi", "bukan.kunci", "GC-Ex Lisensi HA"].iter().any(|x| t.contains(x));
+    assert!(asing.is_none() || apa_adanya, "belum diterjemahkan ({}): {t}", asing.unwrap());
+}
+fn utara() -> &'static str {
+    ["U", "N"][crate::bahasa::kini()]
+}
 impl Meja {
     fn baru() -> Meja {
+        if std::env::var_os("DH_INGGRIS").is_some() {
+            crate::bahasa::setel(1);
+        }
         let ctx = egui::Context::default();
         tema::pasang(&ctx);
         Meja { a: App::default(), ctx, ukuran: egui::vec2(1480.0, 900.0), waktu: 0.0 }
@@ -24,6 +48,7 @@ impl Meja {
     /// Satu frame; hasilnya teks yang tampil beserta letaknya.
     fn lukis(&mut self, events: Vec<Event>) -> Vec<(String, Pos2)> {
         self.waktu += 0.1;
+        let inggris = crate::bahasa::kini() == 1;
         let raw = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, self.ukuran)), time: Some(self.waktu), events, ..Default::default() };
         let a = &mut self.a;
         let mut o = self.ctx.run_ui(raw, |ui| a.lukis(ui));
@@ -37,10 +62,14 @@ impl Meja {
         }
         let mut h = vec![];
         o.shapes.iter().for_each(|s| kumpul(&s.shape, &mut h));
+        if inggris {
+            h.iter().for_each(|x| periksa_inggris(&x.0));
+        }
         h
     }
     fn ada(&mut self, t: &str) -> bool {
         self.lukis(vec![]);
+        let t = crate::bahasa::tr(t);
         self.lukis(vec![]).iter().any(|x| x.0 == t)
     }
     fn klik_di(&mut self, p: Pos2) {
@@ -52,9 +81,10 @@ impl Meja {
         self.lukis(vec![Event::PointerGone]);
     }
     fn klik(&mut self, t: &str) {
+        let t = &crate::bahasa::tr(t);
         self.lukis(vec![]);
         let h = self.lukis(vec![]);
-        let p = h.iter().rev().find(|x| x.0 == t).unwrap_or_else(|| panic!("\"{t}\" tidak tampil; yang ada: {:?}", h.iter().map(|x| &x.0).collect::<Vec<_>>())).1;
+        let p = h.iter().rev().find(|x| x.0 == *t).unwrap_or_else(|| panic!("\"{t}\" tidak tampil; yang ada: {:?}", h.iter().map(|x| &x.0).collect::<Vec<_>>())).1;
         self.klik_di(p);
     }
     fn tunggu_baca(&mut self) {
@@ -128,20 +158,20 @@ fn berkas_dikenali_dan_ditampilkan() {
 fn kotak_di_atas_gambar_bisa_dikecilkan() {
     let mut m = Meja::latihan();
     m.klik("Level plan");
-    for (n, isi, dekat) in [("Legenda", "Data bor, Au", "Legenda"), ("Kompas", "U", "U")] {
+    for (n, isi, dekat) in [("Legenda", "Data bor, Au", "Legenda"), ("Kompas", utara(), utara())] {
         assert!(m.ada(isi), "{n} tampil");
         m.lukis(vec![]);
         let h = m.lukis(vec![]);
-        let y = h.iter().rfind(|x| x.0 == dekat).unwrap().1;
+        let y = h.iter().rfind(|x| x.0 == crate::bahasa::tr(dekat)).unwrap().1;
         let p = h.iter().filter(|x| x.0 == "−" && (x.1.y - y.y).abs() < 40.0).min_by(|a, b| (a.1 - y).length().total_cmp(&(b.1 - y).length())).unwrap_or_else(|| panic!("tombol − {n} tidak ada di dekat {y:?}: {h:?}")).1;
         m.klik_di(p);
         assert!(!m.ada(isi), "{n} mengecil");
-        m.klik(&format!("{n} +"));
+        m.klik(&format!("{} +", crate::bahasa::tr(n)));
         assert!(m.ada(isi), "{n} kembali");
     }
     assert!(m.a.log_tampil);
     let h = m.lukis(vec![]);
-    let y = h.iter().find(|x| x.0 == "Log sesi ▸").unwrap().1.y;
+    let y = h.iter().find(|x| x.0 == crate::bahasa::tr("Log sesi ▸")).unwrap().1.y;
     let p = h.iter().find(|x| x.0 == "−" && (x.1.y - y).abs() < 10.0).unwrap().1;
     m.klik_di(p);
     assert!(!m.a.log_tampil);
@@ -351,7 +381,7 @@ fn block_model_acuan() {
 fn skala_dan_kompas_bisa_digeser() {
     let mut m = Meja::latihan();
     m.lukis(vec![]);
-    let letak = |m: &mut Meja, awal: &str| m.lukis(vec![]).iter().rfind(|x| x.0.starts_with(awal)).unwrap().1;
+    let letak = |m: &mut Meja, awal: &str| m.lukis(vec![]).iter().rfind(|x| x.0.starts_with(&crate::bahasa::tr(awal))).unwrap().1;
     let seret = |m: &mut Meja, dari: Pos2, ke: Pos2| {
         let b = |pos, pressed| Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Default::default() };
         m.lukis(vec![Event::PointerMoved(dari)]);
@@ -363,7 +393,7 @@ fn skala_dan_kompas_bisa_digeser() {
         m.lukis(vec![Event::PointerGone]);
     };
     let kamera = m.a.kerja.as_ref().unwrap().g.kam.clone();
-    for n in ["Skala ≈", "U"] {
+    for n in ["Skala ≈", utara()] {
         let a = letak(&mut m, n);
         let tuju = m.a.layar.center();
         seret(&mut m, a, tuju);
@@ -525,8 +555,9 @@ impl Meja {
         self.a.kerja.as_mut().unwrap()
     }
     fn tampil(&mut self, awal: &str) -> bool {
+        let awal = &crate::bahasa::tr(awal);
         self.lukis(vec![]);
-        self.lukis(vec![]).iter().any(|x| x.0.starts_with(awal))
+        self.lukis(vec![]).iter().any(|x| x.0.starts_with(awal.as_str()))
     }
     /// Data latihan dengan domain dan solid, kerangka blok, dan parameter variogram domain pertama. Hasilnya nama domain itu.
     fn siap_estimasi(&mut self, blok: [f64; 3]) -> String {
@@ -654,4 +685,308 @@ fn uji_estimasi_dan_skenario_tidak_mengubah_model() {
     assert_eq!(s.len(), 1, "{nama}");
     assert!(m.k().taksir.toko.as_ref().is_none_or(|t| t.run.is_empty()));
     assert!(std::sync::Arc::ptr_eq(m.k().taksir.dasar.as_ref().unwrap(), &dasar));
+}
+
+fn contoh(n: &str) -> std::path::PathBuf {
+    std::path::PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/tutorial-gcex/data")).join(n)
+}
+/// Reporting lewat panelnya, dengan angka yang sudah tertulis di `docs/tutorial-gcex/data/BACA_SAYA.txt`.
+#[test]
+fn reporting_dari_panel() {
+    use dh_core::spasial::Peran;
+    let mut m = Meja::baru();
+    m.a.buka(awal::baca_latihan(Jalur::Lanjut).unwrap());
+    m.ukuran = egui::vec2(1600.0, 2000.0);
+    m.klik("Reporting BM");
+    assert!(m.tampil("Belum ada block model. Import di node Block Model, atau buat dari Model Estimation."));
+    let ctx = m.ctx.clone();
+    m.a.impor_blok(contoh("SIM_BM_GC_kadar.csv"), &ctx);
+    m.tunggu_baca();
+    m.klik("Reporting BM");
+    // topografi yang diimpor dari sini langsung menjadi batas
+    for n in ["SIM_topo_akhir_juni.dxf", "SIM_topo_akhir_juli.dxf"] {
+        m.a.impor_lapangan(Peran::Topo, vec![contoh(n)], &ctx);
+        m.tunggu_baca();
+        assert_eq!(m.k().pilih, "rep");
+    }
+    assert!(m.ada("0; 0,3; 0,5; 1; 2"));
+    m.klik("Constraint");
+    assert!(m.ada("Di bawah topografi (sisa)"));
+    m.klik("Hitung reporting");
+    m.tunggu_model();
+    assert!(m.tampil("Tonase dan kadar per cut-off") && m.tampil("Per bench"));
+    let h = m.k().lapor.hasil().unwrap().n;
+    assert!(h[0] > 0 && h[0] < h[1], "{h:?}");
+    m.klik("Tampilkan hanya blok terlapor");
+    assert_eq!(m.k().blok_tampil().len(), h[0]);
+    m.klik("Block Model");
+    m.klik("Tampilkan semua blok");
+    assert_eq!(m.k().blok_tampil().len(), h[1]);
+    // setelan berubah = hasil lama ditandai
+    m.klik("Reporting BM");
+    assert!(!m.tampil("Setelan atau datanya sudah berubah sejak hasil ini. Hitung lagi untuk memperbaruinya."));
+    m.k().lapor.atur.as_mut().unwrap().cutoff = "0; 1".into();
+    assert!(m.tampil("Setelan atau datanya sudah berubah sejak hasil ini. Hitung lagi untuk memperbaruinya."));
+
+    m.k().lapor.atur.as_mut().unwrap().cutoff = "0".into();
+    m.klik("Pit");
+    m.klik("Progres topografi ke topografi");
+    let p = &mut m.k().lapor.prog;
+    // Juli diimpor belakangan
+    let (a, b) = (p.atas.clone(), p.bawah.clone());
+    let daftar = m.a.kerja.as_ref().unwrap().proyek.data["spv"]["topo"].as_array().unwrap().iter().map(|v| (v["name"].as_str().unwrap().to_string(), v["id"].as_str().unwrap().to_string())).collect::<Vec<_>>();
+    let versi = |n: &str| dh_core::reporting::Asal::Versi(Peran::Topo, daftar.iter().find(|d| d.0.contains(n)).unwrap().1.clone());
+    assert!(a.is_some() && b.is_some());
+    let p = &mut m.k().lapor.prog;
+    (p.atas, p.bawah) = (Some(versi("juni")), Some(versi("juli")));
+    m.klik("Hitung progres");
+    m.tunggu_model();
+    let t = m.k().berkas_lapor(2).remove(0).1;
+    let baris = t.lines().find(|l| l.contains("→") && l.starts_with('"')).unwrap().to_string();
+    assert!(baris.contains(",2439,") && baris.contains(",396337.5"), "{baris}");
+
+    for n in ["SIM_pit_fase1.dxf", "SIM_pit_fase2.dxf"] {
+        m.a.impor_lapangan(Peran::Pit, vec![contoh(n)], &ctx);
+        m.tunggu_baca();
+    }
+    m.a.impor_lapangan(Peran::Topo, vec![contoh("SIM_topo_akhir_juni.dxf")], &ctx);
+    m.tunggu_baca();
+    m.klik("Per desain pit");
+    let pit = m.k().proyek.data["spv"]["pit"].as_array().unwrap().iter().map(|v| (v["name"].as_str().unwrap().to_string(), v["id"].as_str().unwrap().to_string())).collect::<Vec<_>>();
+    let topo = m.k().proyek.data["spAct"]["topo"].as_str().unwrap().to_string();
+    let p = &mut m.k().lapor.prog;
+    p.topo = Some(dh_core::reporting::Asal::Versi(Peran::Topo, topo));
+    p.pit = ["fase1", "fase2"].map(|n| dh_core::reporting::Asal::Versi(Peran::Pit, pit.iter().find(|d| d.0.contains(n)).unwrap().1.clone())).to_vec();
+    m.klik("Hitung per pit");
+    m.tunggu_model();
+    let t = m.k().berkas_lapor(2).remove(0).1;
+    assert!(t.contains(",3384,") && t.contains(",549900.") && t.contains(",16103,"), "{t}");
+    m.klik("Metode");
+    m.klik("Hitung kedua metode");
+    m.tunggu_model();
+    assert!(m.tampil("Tonase cara Surpac dan cara GC-Ex"));
+}
+/// String untuk poligon: ikut tersimpan di proyek, bisa dipakai dan dihapus.
+#[test]
+fn string_jadi_poligon_laporan() {
+    let mut m = Meja::baru();
+    m.a.buka(awal::baca_latihan(Jalur::Lanjut).unwrap());
+    let ctx = m.ctx.clone();
+    m.a.impor_blok(contoh("SIM_BM_GC_kadar.csv"), &ctx);
+    m.tunggu_baca();
+    m.ukuran = egui::vec2(1600.0, 2000.0);
+    m.klik("Reporting BM");
+    m.klik("Constraint");
+    let e = m.k().bm.as_ref().unwrap().m.ext;
+    let cx = (e[0] + e[1]) / 2.0 + 0.1;
+    let f = std::env::temp_dir().join(format!("dhui_{}_area.str", std::process::id()));
+    let mut s = String::from("area,1-Jan-26,,\r\n0, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000\r\n");
+    for (x, y) in [(e[0] - 1.0, e[2] - 1.0), (cx, e[2] - 1.0), (cx, e[3] + 1.0), (e[0] - 1.0, e[3] + 1.0), (e[0] - 1.0, e[2] - 1.0)] {
+        s += &format!("1, {y:.3}, {x:.3}, 100.000, \r\n");
+    }
+    std::fs::write(&f, s + "0, 0.000, 0.000, 0.000, \r\n0, 0.000, 0.000, 0.000, END\r\n").unwrap();
+    m.a.impor_tali(f.clone(), &ctx);
+    m.tunggu_baca();
+    std::fs::remove_file(f).unwrap();
+    assert_eq!(m.k().lapor.atur.as_ref().unwrap().poligon, "st:0:*");
+    m.klik("Hitung reporting");
+    m.tunggu_model();
+    let n = m.k().lapor.hasil().unwrap().n;
+    let di = m.k().bm.as_ref().unwrap().m.x.iter().filter(|x| **x < cx).count();
+    assert_eq!(n[0], di);
+    let mut b = m.simpan_buka("tali");
+    assert_eq!(b.k().proyek.work["md"]["str"][0]["np"], 5);
+    m.klik("Hapus string");
+    assert_eq!(m.k().proyek.work["md"]["str"].as_array().unwrap().len(), 0);
+    assert!(m.k().lapor.atur.as_ref().unwrap().poligon.is_empty());
+}
+
+/// Layout: isinya mengikuti tab terakhir, setelannya tersimpan di `work.map` milik HTML, dan skalanya tampil di lembar.
+#[test]
+fn layout_dari_tampilan_terakhir() {
+    let mut m = Meja::latihan();
+    std::sync::Arc::make_mut(&mut m.a.kerja.as_mut().unwrap().proyek.work)["map"] = serde_json::json!({"F": [1], "title": "Peta latihan"});
+    m.klik("Level plan");
+    m.klik("Layout");
+    for t in ["Layout & Ekspor", "Peta latihan", "Legenda", "DRILL HOLE ULTIMATE", "Simpan PDF…", "Simpan PNG…"] {
+        assert!(m.ada(t), "{t}");
+    }
+    assert_eq!(m.a.kerja.as_ref().unwrap().lembar.isi, Tab::Denah);
+    let ubah = m.a.kerja.as_ref().unwrap().ubah;
+    m.klik("Otomatis");
+    m.klik("1 : 500");
+    assert!(m.ada("Skala 1 : 500"));
+    m.klik("A4 lanskap");
+    m.klik("A3 potret");
+    let k = m.a.kerja.as_ref().unwrap();
+    assert_eq!((k.proyek.work["map"]["paper"].as_str(), k.proyek.work["map"]["F"][0].as_i64(), k.ubah), (Some("A3P"), Some(1), ubah + 1));
+    // dari tab 3D lembarnya pandangan perspektif, tanpa skala
+    m.klik("3D");
+    assert_eq!(m.a.kerja.as_ref().unwrap().tab, Tab::TigaD);
+    m.klik("Layout");
+    assert!(m.ada("Tidak berskala"));
+}
+
+/// Gerbang: syarat dulu, lalu kunci lisensi; proyek tidak bisa dibuka sebelum keduanya.
+#[test]
+fn syarat_dan_lisensi_menjaga_pintu() {
+    use dh_core::lisensi::{Penyimpan, kunci_publik, syarat_disetujui};
+    let d = std::env::temp_dir().join(format!("dhgerbang_{}", std::process::id()));
+    let mut m = Meja::baru();
+    let p = Penyimpan::dengan(&d, "AAAA-BBBB-CCCC-DDDD".into(), kunci_publik(), Box::new(|| "2027-01-05".into()));
+    m.a.lisensi = Some(crate::gerbang::Lisensi { p, appdata: d.clone(), teks: String::new(), pesan: None });
+    m.a.hitung_gerbang();
+    assert!(!m.ada("Dari mana proyek ini dimulai?"));
+    m.klik("Setuju");
+    assert!(syarat_disetujui(&d));
+    assert!(m.ada("AAAA-BBBB-CCCC-DDDD") && !m.ada("Dari mana proyek ini dimulai?") && !m.ada("Batal"));
+    m.a.lisensi.as_mut().unwrap().teks = "GCEX1.bukan.kunci".into();
+    m.klik("Aktifkan");
+    assert!(m.ada("Isi kunci rusak (salah salin?)."));
+    assert_eq!(m.a.gerbang, crate::gerbang::Gerbang::Aktivasi);
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+/// Tema dipilih dari menu, tersimpan per komputer, dan dipakai lagi saat dibuka berikutnya.
+#[test]
+fn tema_tersimpan_per_komputer() {
+    let f = std::env::temp_dir().join(format!("dhpref_{}", std::process::id())).join("native.json");
+    let mut m = Meja::baru();
+    m.a.pasang_pref(Some(f.clone()), &m.ctx.clone());
+    assert_eq!(tema::kini(), (0, true));
+    m.klik("Tampilan ▾");
+    m.klik("Tema");
+    m.klik("Azurit");
+    assert_eq!(tema::kini(), (5, false));
+    tema::setel(&m.ctx, 0, true);
+    m.a.pasang_pref(Some(f.clone()), &m.ctx.clone());
+    assert_eq!(tema::kini(), (5, false));
+    // bahasa juga
+    let asal = crate::bahasa::kini();
+    m.klik("Tampilan ▾");
+    m.klik("Bahasa");
+    m.klik("English");
+    assert!(m.ada("View ▾"));
+    crate::bahasa::setel(0);
+    m.a.pasang_pref(Some(f.clone()), &m.ctx.clone());
+    assert_eq!(crate::bahasa::kini(), 1);
+    crate::bahasa::setel(asal);
+    std::fs::remove_dir_all(f.parent().unwrap()).unwrap();
+}
+
+#[test]
+fn demo_kedua_jalan_masuk_sampai_akhir() {
+    for (j, judul) in [(Jalur::Nol, "Demo Mulai dari nol"), (Jalur::Lanjut, "Demo Lanjutkan")] {
+        // yang kedua sekaligus menguji bahasa Inggris
+        let mut m = Meja::baru();
+        if j == Jalur::Lanjut {
+            crate::bahasa::setel(1);
+        }
+        m.klik("Demo ▾");
+        assert!(m.ada(judul));
+        m.klik_di(Pos2::new(700.0, 700.0));
+        let ctx = m.ctx.clone();
+        m.a.minta(crate::simpanan::Lalu::Demo(j, 0), &ctx);
+        m.a.laju_demo = 2;
+        let (t, mut lihat, mut hasil) = (Instant::now(), vec![], vec![]);
+        while let Some((ke, n, judul, h)) = m.a.demo_langkah() {
+            assert!(t.elapsed() < Duration::from_secs(150), "demo {j:?} berhenti di \"{judul}\"");
+            m.lukis(vec![]);
+            if !h.is_empty() && !hasil.contains(&(judul, h.clone())) {
+                hasil.push((judul, h));
+            }
+            match m.a.demo_terlihat() {
+                Some(v) if lihat.len() <= ke => lihat.push((judul, v)),
+                Some(true) => lihat[ke].1 = true,
+                None if lihat.len() <= ke => lihat.push((judul, true)),
+                _ => {}
+            }
+            assert!(ke < n);
+            m.a.demo_maju(0.25, &ctx);
+            if m.a.kerja.as_ref().is_some_and(|k| k.model_sibuk()) || m.a.sibuk() {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+        }
+        println!("{j:?} {:.0?} {lihat:?}\n{hasil:?}", t.elapsed());
+        assert!(m.a.meja.galat.is_none(), "{:?}", m.a.meja.galat);
+        assert!(lihat.iter().all(|x| x.1), "tombol yang ditunjuk tidak tampil: {lihat:?}");
+        assert_eq!(lihat.last().unwrap().0, "Selesai");
+        assert_eq!(hasil.len(), 3, "{hasil:?}");
+        assert!(hasil.iter().all(|h| !h.1.starts_with('0')), "{hasil:?}");
+        // sesudah demo, proyek latihannya tetap terbuka dan tidak dianggap perlu disimpan
+        let k = m.a.kerja.as_ref().unwrap();
+        assert_eq!(k.tersimpan, k.ubah);
+        for (t, ..) in crate::TAB {
+            m.k().tab = t;
+            m.lukis(vec![]);
+        }
+        for p in ["spasial", "wf", "bm", "dom", "og", "gs", "me", "rep", "out"] {
+            m.k().pilih = p;
+            m.lukis(vec![]);
+        }
+    }
+}
+
+#[test]
+fn demo_menjaga_kerja_dan_bisa_dilewati() {
+    let mut m = Meja::latihan();
+    let ctx = m.ctx.clone();
+    m.k().ubah += 1;
+    m.a.minta(crate::simpanan::Lalu::Demo(Jalur::Lanjut, 0), &ctx);
+    assert!(m.a.demo_langkah().is_none() && m.a.meja.tanya.is_some(), "kerja yang belum disimpan harus ditanyakan dulu");
+    m.a.meja.tanya = None;
+    m.a.demo_mulai(Jalur::Lanjut, 8);
+    let tombol = |k| Event::Key { key: k, physical_key: None, pressed: true, repeat: false, modifiers: Default::default() };
+    for _ in 0..3000 {
+        m.lukis(vec![]);
+        if m.a.demo_langkah().unwrap().0 == 8 {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    // mengejar tetap menjalankan langkah sebelumnya: topografinya sudah masuk
+    assert_eq!(m.a.demo_langkah().unwrap().2, "Wireframe menjadi domain");
+    assert_eq!(m.k().muka.len(), 1);
+    m.lukis(vec![tombol(egui::Key::Space)]);
+    assert!(m.ada("Lanjut"));
+    m.klik("−");
+    assert!(m.ada("+") && !m.ada("Hasil: "));
+    m.lukis(vec![tombol(egui::Key::Escape)]);
+    assert!(m.a.demo_langkah().is_none());
+}
+
+/// Dari estimasi ke kelas keyakinan, laporan per kelas, simpan dan buka lagi, lalu berkas `.mdl`.
+#[test]
+fn klasifikasi_dan_mdl() {
+    let mut m = Meja::latihan();
+    m.ukuran = egui::vec2(1600.0, 2200.0);
+    m.siap_estimasi([5.0; 3]);
+    m.klik("Reporting BM");
+    m.klik("Klasifikasi keyakinan");
+    assert!(m.tampil("Block model ini belum punya hasil estimasi. Jalankan Model Estimation dulu."));
+    let ctx = m.ctx.clone();
+    let ikut = m.k().ikut();
+    m.k().jalankan(ikut, &ctx);
+    m.tunggu_model();
+    m.klik("Hitung klasifikasi");
+    m.tunggu_model();
+    assert!(m.tampil("Tonase dan kadar per kelas keyakinan") && m.tampil("Ini usulan geostatistik, bukan keputusan klasifikasi. Penetapan kelas tetap wewenang Competent Person (KCMI, JORC), yang juga menimbang kemenerusan geologi, QA/QC, densitas, dan kelayakan tambang."));
+    let jumlah = |m: &mut Meja| m.k().bm.as_ref().unwrap().m.kat["klasifikasi"].jumlah.clone();
+    let j = jumlah(&mut m);
+    let terisi = m.k().taksir.toko.as_ref().unwrap().b.iter().filter(|b| b.pass > 0).count();
+    assert_eq!(j[..3].iter().sum::<usize>(), terisi);
+    assert!(j[2] > 0, "{j:?}");
+    // atribut asal block model tidak ikut berubah
+    assert!(!m.k().taksir.dasar.as_ref().unwrap().kat.contains_key("klasifikasi"));
+    let mut b = m.simpan_buka("kelas");
+    assert_eq!(jumlah(&mut b), j);
+    // berkas .mdl dibaca lagi dengan kelas yang sama
+    let t = b.k().berkas_mdl().unwrap();
+    let f = std::env::temp_dir().join(format!("dh_ui_{}.mdl", std::process::id()));
+    std::fs::write(&f, &t.isi).unwrap();
+    let k = dh_core::blok::baca(&f).unwrap();
+    std::fs::remove_file(&f).unwrap();
+    let c = &k.kat["klasifikasi"];
+    let measured = |c: &dh_core::model::Kategori, n: &str| (0..c.kode.len()).filter(|&i| c.teks(i) == Some(n)).count();
+    assert_eq!([measured(c, "Measured"), measured(c, "Indicated"), measured(c, "Inferred")], j[..3]);
 }

@@ -248,7 +248,7 @@ impl Bor {
             b.lubang.push(Lubang { id, collar: [0.0; 3], td, dasar: td, survei: vec![], jejak: vec![], assay: vec![], geo: vec![] });
         }
         if b.lubang.is_empty() {
-            return Err("Proyek ini tidak memuat data bor. Versi native tahap ini hanya membuka proyek yang punya collar.".into());
+            return Err("Proyek ini tidak memuat data bor. Versi native hanya membuka proyek yang punya collar.".into());
         }
         let nol = |s: usize| (asli.iter().map(|p| p[s]).fold(f64::INFINITY, f64::min) / 1000.0).floor() * 1000.0;
         b.offset = [nol(0), nol(1)];

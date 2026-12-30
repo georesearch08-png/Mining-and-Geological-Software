@@ -1,0 +1,1441 @@
+(aktif)	(active)
+(belum ada)	(none yet)
+(di luar domain estimasi)	(outside the estimation domains)
+(diedit)	(edited)
+(kosong)	(blank)
+(tidak ada lagi)	(no longer exists)
+0 = mendatar	0 = horizontal
+0 = otomatis	0 = automatic
+0 = otomatis dari jarak antar lubang	0 = automatic from hole spacing
+0 = pakai interval assay apa adanya	0 = use assay intervals as they are
+0 = sama dengan sumbu panjang	0 = same as the long axis
+0 = sampel asli	0 = original samples
+0 = searah strike, 90 = searah dip	0 = along strike, 90 = down dip
+0 = tanpa top-cut	0 = no top-cut
+0 = tepat melalui nilai lubang; lebih besar = lebih rata	0 = exact at the holes; larger = smoother
+0,5 = batas yang paling seimbang	0,5 = the most balanced limit
+610 lubang rekaan untuk mencoba tampilan, tanpa berkas apa pun	610 made-up holes for trying the views, no files needed
+A3 lanskap	A3 landscape
+A3 potret	A3 portrait
+A4 lanskap	A4 landscape
+A4 potret	A4 portrait
+Abaikan titik string yang tajam	Ignore sharp string points
+Ada nilai sangat tinggi	Very high values present
+Aktifkan	Activate
+Aktivasi GC-Ex Drill Hole	Activate GC-Ex Drill Hole
+Ambil parameter domain lain	Take the parameters of another domain
+Anggap 0	Treat as 0
+Angkanya tidak sama dengan laporan Surpac. Untuk audit, pakai cara Surpac	These figures differ from a Surpac report. For audits, use the Surpac way
+Arah GT paling menerus di bidang vein	Direction of greatest GT continuity in the vein plane
+Arah elipsoid	Ellipsoid direction
+Arah kemiringan (dip direction)	Dip direction
+Arah kemiringan bidang	Plane dip direction
+Arah kemiringan vein	Vein dip direction
+Arah long section; bawaannya strike vein	Long section direction; defaults to the vein strike
+Arah vein antar domain biasanya berbeda	Vein directions usually differ between domains
+Arahnya lemah, periksa dengan data struktur	The direction is weak, check it against structural data
+Arsip melebihi 4 GB (file {}). Jangan sertakan file sumber, atau bagikan lewat folder proyek	The archive exceeds 4 GB (file {}). Leave out the source files, or share the project folder instead
+Assay	Assay
+Atas: {} · bawah: {}	Upper: {} · lower: {}
+Atribut	Attribute
+Atribut yang dilaporkan	Reported attributes
+Atribut, cut-off, domain, poligon, dan densitas mengikuti bagian Atribut dan Constraint	Attributes, cut-off, domain, polygon and density follow the Attribute and Constraint parts
+Awalan Hole ID, dipisah koma	Hole ID prefixes, separated by commas
+Azimuth	Azimuth
+Azimuth di luar 0–360	Azimuth outside 0–360
+Azurit	Azurite
+Bandingkan sayatan	Compare slices
+Bangun solid domain ini	Build this domain's solid
+Banyaknya titik variogram	Number of variogram points
+Batal	Cancel
+Batal pilih	Deselect
+Batalkan	Cancel
+Batalkan berkas ini	Remove this file
+Batalkan perubahan domain terakhir (Ctrl+Z)	Undo the last domain change (Ctrl+Z)
+Batalkan run terakhir	Undo last run
+Batas	Limits
+Batas DTM tambahan	Additional DTM limits
+Batas DTM tambahan tidak ditemukan. Hapus barisnya atau import ulang	An additional DTM limit was not found. Delete its row or import it again
+Batas area atau ukuran blok tidak valid	Area limits or block size are not valid
+Batas area tidak valid: maksimum harus lebih besar dari minimum	Area limits are not valid: the maximum must be greater than the minimum
+Batas atas, meter	Upper limit, metres
+Batas bawah digeser supaya blok sejajar dengan origin	The lower limit is moved so that blocks align with the origin
+Batas bawah, meter	Lower limit, metres
+Batas bench adalah kelipatan tinggi ini	Bench limits are multiples of this height
+Batas domain	Domain boundary
+Batas domain (soft atau hard)	Domain boundary (soft or hard)
+Batas domain persis wireframe ini, dan interval bor di dalamnya diberi flag	The domain boundary is exactly this wireframe, and drillhole intervals inside it are flagged
+Batas domain persis wireframe, dan interval di dalamnya diberi flag	The domain boundary is exactly the wireframe, and intervals inside it are flagged
+Batas kelas	Class limits
+Batas kelas GT	GT class limits
+Batas menyamping dari arah variogram	Sideways limit from the variogram direction
+Batas peluang	Probability limit
+Batasnya persis wireframe {}	The boundary is exactly wireframe {}
+Bawaan	Default
+Belum ada DTM atau wireframe di proyek	No DTM or wireframe in the project yet
+Belum ada block model. Buat kerangka blok baru, atau import yang sudah ada	No block model yet. Create a blank block model, or import an existing one
+Belum ada block model. Import di node Block Model, atau buat dari Model Estimation	No block model yet. Import one in Block Model, or build it from Model Estimation
+Belum ada di proyek ini	Not in this project yet
+Belum ada domain	No domains yet
+Belum ada domain lain yang berparameter	No other domain has parameters yet
+Belum ada domain yang siap. Setiap domain perlu solid dan parameter	No domain is ready yet. Each domain needs a solid and parameters
+Belum ada domain yang siap: perlu solid dan parameter estimasi	No domain is ready yet: a solid and estimation parameters are needed
+Belum ada domain, jadi semua sampel di sayatan ikut dipakai	No domains yet, so all samples in the slice are used
+Belum ada domain. Buat dari kode geologi, kadar, atau wireframe di bawah ini	No domains yet. Create them from geology codes, grades or a wireframe below
+Belum ada domain. Buat di Domain Estimasi	No domains yet. Create them in Estimation domains
+Belum ada hasil untuk divalidasi. Jalankan estimasi dulu	No results to validate yet. Run an estimation first
+Belum ada hasil. Jalankan estimasi dulu	No results yet. Run an estimation first
+Belum ada hasil. Klik Hitung kedua metode di panel kanan	No results yet. Click Run both methods in the right panel
+Belum ada hasil. Pilih atribut dan constraint di panel kanan, lalu klik Hitung reporting	No results yet. Choose attributes and constraints in the right panel, then click Run reporting
+Belum ada hasil. Pilih permukaannya di panel kanan, lalu klik tombol Hitung	No results yet. Choose the surfaces in the right panel, then click a Calculate button
+Belum ada lisensi di komputer ini	No licence on this computer yet
+Belum ada long section. Hitung intercept dulu	No long section yet. Calculate intercepts first
+Belum ada parameter	No parameters yet
+Belum ada parameter. Analisis variogram domain ini di Geostatistik lalu simpan ke domain, atau salin dari domain lain	No parameters yet. Analyse this domain's variogram in Geostatistics and save it to the domain, or copy from another domain
+Belum ada pasangan sampel	No sample pairs yet
+Belum ada pola yang bisa dihitung dari data ini. Selesaikan langkah 1 dulu	No pattern can be calculated from this data yet. Finish step 1 first
+Belum ada proyek	No project yet
+Belum ada run. Jalankan estimasi dulu	No runs yet. Run an estimation first
+Belum ada sumbu shoot. Gambar di long section, atau minta usulan dari kemenerusan GT	No shoot axes yet. Draw one on the long section, or ask for a proposal from GT continuity
+Belum ada yang bisa diekspor	Nothing to export yet
+Belum ada {}. Import dulu di bawah ini	No {} yet. Import it below first
+Belum ada. Berkas STR, DTM, DXF, CSV, atau XYZ	None yet. STR, DTM, DXF, CSV or XYZ files
+Belum dapat dipercaya	Not reliable yet
+Bench	Bench
+Berat jenis	Specific gravity
+Berat jenis, hanya untuk angka tonase	Specific gravity, for the tonnage figure only
+Berdiri sendiri	Stands alone
+Berhenti	Stop
+Berkas	File
+Berkas .mdl Surpac atau CSV. Warna blok memakai batas kelas yang sama dengan data bor	Surpac .mdl or CSV files. Block colours use the same grade classes as the drillholes
+Berkas .prj atau .dh3d, juga yang dibuat di GC-Ex Drill Hole yang biasa	prj or .dh3d files, including those made in the regular GC-Ex Drill Hole
+Berkas STR, DTM, DXF, CSV, atau XYZ. Versi sebelumnya tetap tersimpan di proyek	STR, DTM, DXF, CSV or XYZ files. Earlier versions stay in the project
+Berkas flag (CSV)	Flag file (CSV)
+Berkas kosong	The file is empty
+Berkas lisensi: {}	Licence file: {}
+Berkas tidak bisa ditulis: {}	The file could not be written: {}
+Berkas tidak terbaca. {}	The file could not be read. {}
+Berlaku sampai	Valid until
+Bidang	Plane
+Bidang vein	Vein plane
+Bidang vein belum diketahui. Bangun solid domainnya dulu, atau isi dip sendiri	Vein plane not known yet. Build the domain solid first, or enter the dip yourself
+Bidang vein domain aktif, lewat pusat sampelnya	Vein plane of the active domain, through its sample centre
+Block Model	Block Model
+Block model	Block model
+Block model MDL, CSV, TXT	Block model MDL, CSV, TXT
+Block model acuan	Reference block model
+Block model besar {} ({} blok) tidak ikut di dalam proyek. Import ulang dari berkas {}	The large block model {} ({} blocks) is not stored in the project. Import it again from file {}
+Block model ini tidak punya atribut proporsi dan tidak ada batas permukaan di Constraint, jadi kedua angkanya akan sama	This block model has no proportion attribute and Constraint has no surface limits, so both figures will be the same
+Block model kosong dibuat dari domain, dengan ukuran blok dan sub-blok yang bisa diatur	An empty block model is built from the domains, with adjustable block and sub-block sizes
+Block model yang ada diganti seluruhnya	The existing block model is replaced entirely
+Block model {}: {} blok, {}	Block model {}: {} blocks, {}
+Block model, {}	Block model, {}
+Blok	Block
+Blok (CSV)	Blocks (CSV)
+Blok di batas: {} · {}	Boundary blocks: {} · {}
+Blok di dalamnya	Blocks inside it
+Blok di luarnya	Blocks outside it
+Blok induk dipecah ke ukuran ini sebelum dinilai terhadap batas	Parent blocks are split to this size before being tested against the limits
+Blok kembali ke kadar asli dan blok tambahan dihapus. Bisa dibatalkan	Blocks go back to the original grade and added blocks are removed. This can be undone
+Blok kosong di area kerja, siap diestimasi	Empty blocks in the work area, ready to estimate
+Blok tambahan	Added blocks
+Blok tampil	Blocks shown
+Blok tanpa SG	Blocks without SG
+Blok terestimasi	Estimated blocks
+Blok terlalu banyak untuk digambar semua di 3D; hanya sebagian yang tampak. Naikkan batas tampil atau nyalakan Slicer	Too many blocks to draw them all in 3D; only some are shown. Raise the display limit or turn on the Slicer
+Blok yang terpotong permukaan	Blocks cut by a surface
+Blok {}	Block {}
+Blok {} m ({}×): SOR {}, KE {}	Block {} m ({}×): SOR {}, KE {}
+Bobot negatif	Negative weights
+Boundary alterasi	Alteration boundary
+Boundary litologi	Lithology boundary
+Buat domain	Create domains
+Buat domain dari data	Create domains from data
+Buat domain dari kode	Create domains from codes
+Buat domain dulu di Domain Estimasi	Create a domain in Estimation domains first
+Buat kerangka	Create blank model
+Buat kerangka blok	Create blank block model
+Buka	Open
+Buka Domain Estimasi	Open Estimation domains
+Buka Geostatistik	Open Geostatistics
+Buka berkas lisensi	Open licence file
+Buka data latihan	Open training data
+Buka di tab Log	Open in the Log tab
+Buka keterangan	Open description
+Buka proyek	Open project
+Buka tab Long section	Open the Long section tab
+Buka validasi di Studio Estimasi	Open validation in Estimation studio
+Bukan UTF-8, dibaca sebagai Windows-1252	Not UTF-8, read as Windows-1252
+Bulatan kosong: lubang tanpa intercept	Open circles: holes without intercepts
+CSV komposit di sayatan ini	CSV of composites in this slice
+CSV titik variogram semua arah	CSV of variogram points in all directions
+CV masih tinggi, mungkin sampel di dalam dan di luar vein tercampur. Pilih satu domain	CV is still high; samples inside and outside the vein may be mixed. Choose one domain
+Cabang dari	Branch of
+Cakupan	Scope
+Cara	Method
+Cara GC-Ex	GC-Ex way
+Cara GC-Ex ({})	GC-Ex way ({})
+Cara Surpac	Surpac way
+Cara Surpac (blok utuh, bawaan)	Surpac way (whole blocks, default)
+Cari Hole ID	Search Hole ID
+Cari jumlah sampel dan radius yang paling efisien	Find the most efficient sample count and radius
+Cari parameter baru untuk domain ini	Find new parameters for this domain
+Cari pengaturan terbaik	Find the best settings
+Catatan semua run	Record of all runs
+Centang dari pit terkecil ke terbesar. Baris tambahan hanya bermakna untuk pit yang bersarang	Tick from the smallest pit to the largest. The incremental rows only make sense for nested pits
+Centang minimal satu desain pit	Tick at least one pit design
+Cepat	Fast
+Cocokkan ke intercept	Fit to intercepts
+Collar	Collar
+Collar E	Collar E
+Collar N	Collar N
+Collar RL	Collar RL
+Collar ganda	Duplicate collar
+Collar tanpa assay	Collar without assay
+Collar tanpa koordinat	Collar without coordinates
+Constraint	Constraint
+Cut-off	Cut-off
+Cut-off {}	Cut-off {}
+DIBUANG	DROPPED
+DTM {} segitiga, {} titik	DTM {} triangles, {} points
+DXF 3DFACE, DTM beserta STR-nya, OBJ, atau MSH Leapfrog	DXF 3DFACE, DTM with its STR, OBJ, or Leapfrog MSH
+DXF binary belum didukung; simpan sebagai DXF ASCII	Binary DXF is not supported yet; save it as ASCII DXF
+DXF, DTM + STR, OBJ, MSH	DXF, DTM + STR, OBJ, MSH
+Daftar atribut .mdl tidak bisa dipastikan. Kirim file .mdl ini ke admin GC-Ex	The .mdl attribute list could not be determined. Send this .mdl file to the GC-Ex admin
+Daftar lubang	Hole list
+Dalam (m)	Depth (m)
+Dalam {} m, RL {} m	Depth {} m, RL {} m
+Dapat dipakai dengan catatan	Usable with notes
+Dari	From
+Dari atribut	From attribute
+Dari awal	From the beginning
+Dari domain lain ke domain aktif	From another domain to the active domain
+Dari kadar	From grades
+Dari kode geologi	From geology codes
+Dari mana proyek ini dimulai?	Where does this project start?
+Dari wireframe geologi	From geology wireframe
+Dasar (palet pertama Drill Hole)	Basic (the first Drill Hole palette)
+Data	Data
+Data GT belum cukup. Usulan perlu paling sedikit lima lubang ber-intercept	Not enough GT data. A proposal needs at least five holes with intercepts
+Data Spasial	Spatial data
+Data assay unsur ini belum cukup untuk grade shell	Not enough assay data of this element for a grade shell
+Data belum cukup	Not enough data
+Data bor	Drillholes
+Data bor ini tidak punya kolom kode geologi	This drillhole data has no geology code column
+Data bor, {}	Drillholes, {}
+Data collar belum dipilih	No collar data chosen yet
+Data cukup, masih sedikit	Sufficient data, still few
+Data latihan	Training data
+Data latihan tidak bisa disiapkan. {}	Training data could not be prepared. {}
+Data memadai	Enough data
+Database Bor	Drillhole database
+Delapan tahap estimasi berurutan, dengan status tiap domain. Validasi membandingkan kadar blok dengan komposit	Eight estimation steps in order, with the status of each domain. Validation compares block grades with composites
+Demo {}	Demo: {}
+Densitas	Density
+Desain pit	Pit design
+Desain pit belum ada. Import di Data Spasial	No pit design yet. Import it in Spatial data
+Desain pit tidak terbaca: {}	The pit design could not be read: {}
+Di 3D, Level plan, dan Penampang	In 3D, Level plan and Section
+Di antara topografi dan desain pit	Between topography and pit design
+Di bawah topografi (sisa)	Below topography (remaining)
+Di bidang vein, tegak lurus pitch	In the vein plane, across the pitch
+Di dalam irisan setebal {} m ada {} komposit dari {} lubang bor. Paling sedikit 30 komposit dari 5 lubang; lebih baik di atas 80	The {} m thick slice holds {} composites from {} drillholes. At least 30 composites from 5 holes are needed; above 80 is better
+Di dalam solid {}	Inside solid {}
+Di dalam {}	Inside {}
+Di dalamnya: {} sampel di atas cut-off, {} sampel di bawahnya	Inside: {} samples above cut-off, {} samples below it
+Di sayatan sekarang	In the current slice
+Dibatalkan, tidak ada perubahan	Cancelled, nothing changed
+Dibuat oleh	Created by
+Dibuat oleh {},	Created by {}
+Diisi manual	Entered manually
+Dikeluarkan: {}	Excluded: {}
+Dilusi internal maksimum	Maximum internal dilution
+Dip	Dip
+Dip bidang	Plane dip
+Dip dan arahnya	Dip and direction
+Dip direction	Dip direction
+Dipakai: {}	In use: {}
+Dipisah titik koma, contoh: 0,5; 1; 2	Separate with semicolons, for example: 0,5; 1; 2
+Dipisah titik koma, contoh: 0; 0,5; 1	Separate with semicolons, for example: 0; 0,5; 1
+Diskretisasi	Discretisation
+Domain	Domain
+Domain Estimasi	Estimation domains
+Domain aktif belum siap: perlu solid, block model, dan parameter	The active domain is not ready: it needs a solid, a block model and parameters
+Domain dari kode geologi	Domains from geology codes
+Domain estimasi	Estimation domain
+Domain ini selubung mineralisasi. Datanya tetap tersimpan, tetapi solidnya baru bisa dibangun di GC-Ex Drill Hole yang biasa	This domain is a mineralisation envelope. Its data is kept, but its solid can only be built in the regular GC-Ex Drill Hole for now
+Domain tidak ditemukan	Domain not found
+Domain, permukaan, elevasi, poligon, dan filter	Domain, surfaces, elevation, polygon and filter
+Domain, solid, dan block model dibuat di GC-Ex dari data bor	Domains, solids and the block model are built in GC-Ex from drillhole data
+Domain: {}	Domain: {}
+Dua	Two
+Easting	Easting
+Easting, Northing, atau RL kosong atau bukan angka; lubang ini tidak tampil	Easting, Northing or RL is empty or not a number; this hole is not shown
+Ekspor	Export
+Ekspor blok uji (CSV)	Export test blocks (CSV)
+Ekspor intercept (CSV)	Export intercepts (CSV)
+Ekspor perbandingan (CSV)	Export comparison (CSV)
+Ekspor solid yang tampil	Export shown solids
+Ekspor sumbu shoot (CSV)	Export shoot axes (CSV)
+Elevasi	Elevation
+Elevasi (RL)	Elevation (RL)
+Elevasi sayatan	Slice elevation
+Elips model	Model ellipse
+Elipsoid pass 1 (m)	Pass 1 ellipsoid (m)
+Elipsoid, semi-mayor	Ellipsoid, semi-major
+Elipsoid, sumbu mayor	Ellipsoid, major axis
+Esc	Esc
+Estimasi	Estimation
+Estimasi blok	Block estimation
+Estimasi blok sementara dengan parameter ini	Estimate temporary blocks with these parameters
+Estimasi memerlukan data assay	Estimation needs assay data
+Estimasi ulang semua blok	Re-estimate all blocks
+Estimasi {}% {} dari rata-rata komposit. Periksa batas domain, top-cut, dan sebaran lubangnya	The estimate is {}% {} than the composite average. Check the domain boundary, top-cut and hole spacing
+Excel, CSV, atau TXT	Excel, CSV or TXT
+Export CSV	Export CSV
+File .mdl terpotong atau rusak di akhir file	The .mdl file is cut off or damaged at its end
+File .str saja tidak membentuk solid: pilih juga file .dtm-nya	A .str file alone does not form a solid: choose its .dtm file too
+Filter atribut	Attribute filter
+Flag domain diimpor: {} interval di {} lubang	Domain flags imported: {} intervals in {} holes
+Flag lama di domain bernama sama diganti	Old flags in the domain of the same name are replaced
+Flag manual di {}	Manual flag in {}
+Flag tidak bisa diimpor: {}	Flags could not be imported: {}
+Flag, string, dan solidnya ikut terhapus. Bisa diurungkan	Its flags, strings and solid are deleted too. This can be undone
+Format kunci tidak dikenal. Kunci GC-Ex diawali "GCEX1."	Unknown key format. GC-Ex keys start with "GCEX1."
+GC-Ex (seperti Drill Hole)	GC-Ex (like Drill Hole)
+GC-Ex Block Model	GC-Ex Block Model
+GC-Ex native (bawaan)	GC-Ex native (default)
+GT tiap lubang digambar di bidang vein, untuk melihat arah ore shoot	The GT of each hole is drawn on the vein plane to show the direction of ore shoots
+GT {} m (semu {})	GT {} m (apparent {})
+Gambar PNG	PNG image
+Gambar sumbu	Draw axis
+Gambar tampilan	View image
+Ganti block model	Replace block model
+Ganti kunci	Change key
+Garis kontak hanging wall (penuh) dan footwall (putus-putus) di tiap penampang. Tidak wajib: solid bisa dibangun dari kontak bor saja	Hanging wall (solid) and footwall (dashed) contact lines on each section. Optional: the solid can be built from drillhole contacts alone
+Garis lain	Other lines
+Garis struktur	Structure lines
+Garnierit	Garnierite
+Garnierit-Malakit	Garnierite-Malachite
+Geologi	Geology
+Geostatistik	Geostatistics
+Geostatistik memerlukan data assay	Geostatistics needs assay data
+Geser	Offset
+Geser ke posisi terpadat {} m ({} komposit, {} lubang)	Move to the densest position {} m ({} composites, {} holes)
+Grade shell	Grade shell
+Grade shell selesai: {} cut-off, grid {} m	Grade shell done: {} cut-offs, grid {} m
+Grade shell tidak bisa dihitung karena galat di aplikasi	The grade shell could not be calculated because of an error in the app
+Grade shell {} ≥ {}	Grade shell {} ≥ {}
+Grid {} sel terlalu besar. Perbesar ukuran blok atau perkecil area	A grid of {} cells is too large. Increase the block size or reduce the area
+Halus	Smooth
+Hanya baris pertama yang dipakai	Only the first row is used
+Hanya blok di dalam sayatan	Only blocks in the slice
+Hanya blok terlapor yang tampil	Only reported blocks are shown
+Hanya lubang berawalan	Only holes starting with
+Hanya rasionya terhadap semi-mayor yang berpengaruh	Only its ratio to the semi-major matters
+Hanya sampel di dalam domain ini yang dipakai	Only samples inside this domain are used
+Hanya {} titik yang sah di arah utama	Only {} valid points in the main direction
+Hapus	Delete
+Hapus batas ini	Delete this limit
+Hapus berkas string ini dari proyek	Delete this string file from the project
+Hapus dari daftar	Remove from list
+Hapus domain {}	Delete domain {}
+Hapus flag domain di interval ini	Remove the domain flag from this interval
+Hapus hasil domain ini	Delete this domain's results
+Hapus pass terakhir	Delete the last pass
+Hapus semua string domain ini	Delete all strings of this domain
+Hapus string	Delete string
+Hapus sumbu {}	Delete axis {}
+Hapus top-cut	Remove top-cut
+Hapus {}	Delete {}
+Hapus {} dari proyek; berkas aslinya tidak berubah	Remove {} from the project; the original file is not changed
+Hard: sampel domain	Hard: domain samples
+Hasil	Results
+Hasil dapat dipakai	The result is usable
+Hasil estimasi di proyek tidak lengkap (kolom {})	The estimation results in the project are incomplete (column {})
+Hasil estimasi domain itu dihapus; bloknya kembali ke kadar asli	The estimation results of that domain were deleted; its blocks are back to the original grade
+Hasil: {}	Result: {}
+Header .mdl menyebut sub-blok minimum {} m, sedangkan blok terkecil di berkas {} m. Yang dipakai: header .mdl	The .mdl header states a minimum sub-block of {} m, while the smallest block in the file is {} m. The .mdl header is used
+Header .mdl tidak dikenali (jumlah atribut {})	mdl header not recognised (attribute count {})
+Header .mdl tidak dikenali (ukuran model)	mdl header not recognised (model size)
+Hitam-putih	Black and white
+Hitung KNA	Run KNA
+Hitung grade shell	Calculate grade shell
+Hitung intercept	Calculate intercepts
+Hitung kedua metode	Run both methods
+Hitung per pit	Calculate by pit
+Hitung progres	Calculate progress
+Hitung reporting	Run reporting
+Hitung reporting dulu	Run reporting first
+Hitung ulang grade shell	Recalculate grade shell
+Hitung variogramnya dulu	Compute the variogram first
+Hole ID beda huruf besar/kecil	Hole ID differs in upper/lower case
+Horizontal Z	Horizontal Z
+Horizontal Z {} m	Horizontal Z {} m
+ID komputer	Computer ID
+ID komputer disalin	Computer ID copied
+Ikut lekuk vein	Follow the vein shape
+Ikut run	Include in run
+Import	Import
+Import Wireframe Geologi	Import geology wireframe
+Import block model	Import block model
+Import desain pit	Import pit design
+Import string	Import string
+Import topografi	Import topography
+Import wireframe geologi	Import geology wireframe
+Import {}	Import {}
+Indikator (peluang)	Indicator (probability)
+Intercept	Intercepts
+Intercept yang lebih pendek dibuang	Shorter intercepts are dropped
+Intercept: {} di {} lubang, {} lubang GT 0	Intercepts: {} in {} holes, {} GT 0 holes
+Interval	Interval
+Interval assay	Assay intervals
+Interval di dalam solid	Intervals inside the solid
+Interval geologi	Geology intervals
+Interval ini menjadi milik domain aktif	This interval becomes part of the active domain
+Interval kode sama yang terputus tidak lebih dari ini dianggap menerus	Intervals of the same code broken by no more than this are treated as continuous
+Interval lubang diberi domain dari kolom kode, lalu solid vein dibentuk dengan RBF	Hole intervals get a domain from the code column, then vein solids are built with RBF
+Interval {}–{} m{}	Interval {}–{} m{}
+Isi kunci rusak (salah salin?)	The key is damaged (copied wrongly?)
+Isi paling sedikit satu cut-off	Enter at least one cut-off
+Isi peta	Map content
+Isi peta dan legenda mengikuti yang sedang tampil. Geser peta langsung di pratinjau	The map and legend follow what is currently shown. Drag the map in the preview
+JSON tidak terbaca ({})	The JSON could not be read ({})
+Jadikan domain	Make domain
+Jadikan domain: {}	Make domain: {}
+Jalankan	Run
+Jalankan domain aktif	Run active domain
+Jalankan estimasi {}	Run estimation of {}
+Jalankan estimasi {} domain	Run estimation of {} domains
+Jalur dipilih di versi native	Starting point chosen in the native version
+Jangan simpan	Do not save
+Jangan timpa domain lain	Do not overwrite other domains
+Jangkauan mayor	Major range
+Jangkauan minor	Minor range
+Jangkauan semi-mayor	Semi-major range
+Jangkauan sumbu panjang	Long axis range
+Jangkauan sumbu pendek	Short axis range
+Jarak	Distance
+Jarak (m)	Distance (m)
+Jarak antar titik variogram	Distance between variogram points
+Jarak dari pusat data, tegak lurus bidang	Distance from the data centre, perpendicular to the plane
+Jarak lubang GT 0	GT 0 hole distance
+Jarak pengaruh maksimum	Maximum influence distance
+Jarak penipisan sampai nol	Distance over which it thins to zero
+Jarak sepanjang strike (m), rata-rata tiap 10 m	Distance along strike (m), 10 m averages
+Jarak {}	Distance {}
+Jeda	Pause
+Judul	Title
+Jumlah blok	Block count
+Jumlah lag	Number of lags
+Jumlah nilai	Number of values
+KNA selesai di {} blok contoh	KNA done on {} sample blocks
+Kadar	Grade
+Kadar asli	Original grade
+Kadar di atas ini dipotong; 0 = tanpa top-cut	Grades above this are cut; 0 = no top-cut
+Kadar paling menerus ke arah {}°, menunjam {}°. Range {} m di arah itu dan {} m di arah tegak lurusnya	Grades are most continuous towards {}°, plunging {}°. The range is {} m that way and {} m across it
+Kadar paling rendah untuk disebut intercept	Lowest grade to count as an intercept
+Kadar paling rendah untuk masuk domain	Lowest grade to be in the domain
+Kadar rata-rata {}	Average grade {}
+Kadar {}	Grade {}
+Kadar {} ({})	Grade {} ({})
+Kadar {}, {}% komposit di bawahnya	Grade {}, {}% of composites below it
+Kadar, cut-off, densitas, dan pengelompokan	Grades, cut-off, density and grouping
+Kartu grafis hanya mendukung gambar sampai {} piksel	The graphics card only supports images up to {} pixels
+Kartu grafis tidak terbaca	The graphics card could not be read
+Kategori	Category
+Ke Geostatistik	Go to Geostatistics
+Keacakan pada jarak sangat dekat	Randomness at very short distance
+Keacakan pada jarak sangat dekat, persen dari sill. Sill totalnya tetap	Randomness at very short distance, percent of sill. The total sill stays the same
+Kecilkan	Minimise
+Kecilkan bilah sayatan	Minimise the slice bar
+Kecilkan kompas	Minimise compass
+Kecilkan skala	Minimise scale
+Kecilkan yang menghalangi	Minimise what is in the way
+Kecilkan {}	Minimise {}
+Kedalaman	Depth
+Kedalaman atas	Top depth
+Kedalaman bawah	Bottom depth
+Kedalaman, kode geologi, dan kadar satu lubang dari collar sampai dasar. Klik lubang di gambar juga memilihnya	Depth, geology codes and grades of one hole from collar to bottom. Clicking a hole in the view also selects it
+Kehalusan	Smoothness
+Kelipatan 5° dari strike di bidang sayatan. Bisa juga diklik di grafik range per arah	Multiples of 5° from strike in the slice plane. You can also click it on the range by direction chart
+Keluar	Quit
+Keluaran	Output
+Keluarga GC-Ex, aksen Drill Hole	GC-Ex family, Drill Hole accent
+Kembali ke bawaan	Back to defaults
+Kembali ke hasil sebelum run itu	Back to the results before that run
+Kembali ke nilai otomatis	Back to the automatic value
+Kembali ke otomatis	Back to automatic
+Kembali ke sayatan ini	Back to this slice
+Kembali ke tiga pass bawaan	Back to the three default passes
+Kembali ke ukuran otomatis	Back to the automatic size
+Kemiringan bidang	Plane dip
+Kemiringan bidang long section	Dip of the long section plane
+Kemiringan bidang sayatan; 0 = mendatar	Dip of the slice plane; 0 = horizontal
+Kemiringan sumbu panjang	Long axis inclination
+Kemiringan vein	Vein dip
+Kerangka AOI {} m	AOI blank model {} m
+Kerangka blok	Blank block model
+Kerangka blok baru	New blank block model
+Kertas	Paper
+Ketelitian	Precision
+Kirim ID komputer ini ke penerbit GC-Ex, lalu tempel kunci lisensi yang Anda terima atau buka berkas .gcexlic	Send this computer ID to the GC-Ex publisher, then paste the licence key you receive or open the .gcexlic file
+Klik dua titik di long section	Click two points on the long section
+Klik titik atas sumbu shoot. Esc untuk batal	Click the top point of the shoot axis. Esc to cancel
+Klik titik kedua, ke arah shoot menunjam. Esc untuk batal	Click the second point, in the plunge direction. Esc to cancel
+Kolom	Column
+Kolom HoleID, From, To, Domain. Flag lubang yang ada di berkas diganti	Columns HoleID, From, To, Domain. Flags of the holes in the file are replaced
+Kolom HoleID, From, To, dan Domain tidak dikenali	Columns HoleID, From, To and Domain not recognised
+Kolom {}	Column {}
+Kompas +	Compass +
+Komposit	Composite
+Komposit & top-cut	Composites & top-cut
+Komposit dan variogram	Composites and variogram
+Komposit domain kurang ({})	Too few domain composites ({})
+Komposit terlalu sedikit	Too few composites
+Kontak bor saja	Drillhole contacts only
+Koordinat / ukuran blok tidak valid pada sebagian besar baris: cek pemetaan kolom	Block coordinates or sizes are invalid in most rows: check the column mapping
+Koordinat jauh dari lubang lain	Coordinates far from other holes
+Koordinat sesuai data proyek	Coordinates as in the project data
+Kriging efficiency	Kriging efficiency
+Kuarsa-Emas	Quartz-Gold
+Kunci ini tidak berlaku untuk {} (berlaku: {})	This key is not valid for {} (valid for: {})
+Kunci ini untuk komputer lain (ID {}). ID komputer ini: {}	This key is for another computer (ID {}). This computer's ID: {}
+Kunci lisensi	Licence key
+Kurangi	Remove one
+Kurva belum mendatar sampai titik terakhir	The curve is not flat by the last point
+Kurva sudah mendatar di titik pertama; range sebenarnya lebih pendek dari lag	The curve is already flat at the first point; the true range is shorter than the lag
+Lag	Lag
+Lag {} m jauh lebih kecil dari spasi bor sekitar {} m	The {} m lag is much smaller than the drill spacing of about {} m
+Laju	Speed
+Lanjut	Continue
+Lanjutkan	Continue
+Lanjutkan dari Surpac / Leapfrog	Continue from Surpac / Leapfrog
+Lanjutkan dari Surpac atau Leapfrog	Continue from Surpac or Leapfrog
+Lapisan	Layers
+Laporan	Report
+Laporan yang sama dihitung dua kali. Cara Surpac menghitung blok utuh menurut titik pusatnya. Cara GC-Ex menimbang blok di perbatasan dengan bagian volumenya yang di dalam	The same report calculated twice. The Surpac way counts whole blocks by their centroid. The GC-Ex way weights boundary blocks by the share of their volume inside
+Laporkan semua atribut kadar	Report all grade attributes
+Layout & Ekspor	Layout & Export
+Layout peta	Map layout
+Leapfrog dan umum	Leapfrog and general use
+Lebar pita	Bandwidth
+Lebarkan toleransi sudut ke 45°	Widen the angle tolerance to 45°
+Lebih besar = lebih rata	Larger = smoother
+Lebih dari 4 juta blok baru. Perbesar ukuran blok atau perkecil area	More than 4 million new blocks. Increase the block size or reduce the area
+Lebih dari 4 juta blok. Perbesar ukuran blok, atau pakai blok di dalam irisan saja	More than 4 million blocks. Increase the block size, or use only the blocks in the slice
+Lebih kecil = lebih halus dan lebih lama	Smaller = finer and slower
+Lebih pendek dari ini dibuang, kecuali kadarnya cukup tinggi	Shorter intervals are dropped unless the grade is high enough
+Legenda	Legend
+Legenda, kompas, skala, dan log sesi punya tombol kecil untuk dikecilkan dan dibuka lagi. Skala dan kompas bisa digeser	The legend, compass, scale and session log have a small button to minimise and reopen them. The scale and compass can be dragged
+Lembar	Sheet
+Lembar A4 atau A3 dengan judul, legenda, skala, dan arah utara, disimpan sebagai PDF atau PNG	An A4 or A3 sheet with title, legend, scale and north arrow, saved as PDF or PNG
+Lembar yang sama sebagai gambar	The same sheet as an image
+Lepas	Release
+Letak sayatan	Slice position
+Letaknya lebih dari 2 km dari lubang bor; periksa sistem koordinatnya	It lies more than 2 km from the drillholes; check its coordinate system
+Level plan	Level plan
+Lewati	Skip
+Lisensi GC-Ex	GC-Ex licence
+Lisensi GC-Ex aktif	GC-Ex licence active
+Lisensi GC-Ex berakhir dalam {} hari ({}). Minta kunci perpanjangan ke penerbit GC-Ex, lalu pasang lewat menu Berkas, Lisensi GC-Ex	The GC-Ex licence ends in {} days ({}). Ask the GC-Ex publisher for a renewal key, then install it from the File menu, GC-Ex licence
+Lisensi kedaluwarsa ({}); tanggal komputer lebih awal dari pemakaian terakhir ({}). Minta kunci baru ke penerbit GC-Ex	The licence has expired ({}); the computer date is earlier than the last use ({}). Ask the GC-Ex publisher for a new key
+Lisensi kedaluwarsa sejak {}. Minta kunci baru ke penerbit GC-Ex	The licence expired on {}. Ask the GC-Ex publisher for a new key
+Lisensi sah tetapi tidak dapat disimpan: {}	The licence is valid but could not be saved: {}
+Lisensi tidak diperiksa di exe pengembang	The licence is not checked in a developer build
+Log	Log
+Log satu lubang	Log of one hole
+Logam ({})	Metal ({})
+Logam: g/t dan ppm menjadi gram, % menjadi ton	Metal: g/t and ppm give grams, % gives tonnes
+Logaritma	Logarithm
+Lokasi	Location
+Long section	Long section
+Long section belum dihitung	Long section not calculated yet
+Long section memerlukan data assay	The long section needs assay data
+Long section {}, cut-off {}, {} lubang ber-intercept	Long section {}, cut-off {}, {} holes with intercepts
+Lubang	Holes
+Lubang GT 0	GT 0 holes
+Lubang ber-intercept	Holes with intercepts
+Lubang berikutnya	Next hole
+Lubang di luar jangkauan	Holes out of reach
+Lubang sebelumnya	Previous hole
+Lubang tanpa intercept dihitung GT 0 bila sedekat ini dari bidang vein	Holes without intercepts count as GT 0 when this close to the vein plane
+Lubang yang menembus vein kurang dari tiga. Turunkan cut-off atau panjang minimum di panel Ore Geometry	Fewer than three holes cross the vein. Lower the cut-off or minimum length in the Ore Geometry panel
+Lubang {} dipilih	Hole {} selected
+Major	Major
+Maju sejauh tebal sayatan (PageUp)	Forward by one slice thickness (PageUp)
+Maks	Max
+Maksimum	Maximum
+Malakit	Malachite
+Masih ada pekerjaan berkas yang berjalan. Tunggu sebentar, lalu coba lagi	Another file task is still running. Wait a moment, then try again
+Masukkan ke domain	Add to domain
+Memakai bobot kriging unsur utama. Mengubah pilihan ini mengestimasi ulang semua blok	Uses the kriging weights of the main element. Changing this choice re-estimates all blocks
+Memakai wireframe atau block model yang sudah ada sebagai acuan	Uses an existing wireframe or block model as the reference
+Membaca berkas	Reading files
+Membaca block model	Reading block model
+Membaca data latihan	Reading training data
+Membaca permukaan	Reading surface
+Membaca string	Reading string
+Membaca wireframe	Reading wireframe
+Membangun solid	Building solid
+Membuat kerangka blok	Creating blank block model
+Membuka data latihan, lalu menunjukkan setiap bagian	Opens the training data, then shows each part
+Membuka proyek	Opening project
+Mencari pengaturan terbaik	Searching for the best settings
+Mendatar	Horizontal
+Mendatar RL	Horizontal RL
+Menghitung	Computing
+Menghitung grade shell	Computing grade shell
+Menghitung intercept dan long section	Computing intercepts and long section
+Menghitung jumlah blok	Counting blocks
+Menghitung variogram	Computing variogram
+Menipis di lubang tanpa vein	Thin out at holes without vein
+Menjadi versi yang dipakai di Data Spasial	Becomes the version in use in Spatial data
+Menjadi versi yang dipakai; versi sebelumnya tetap tersimpan di proyek	Becomes the version in use; the earlier versions stay in the project
+Menurut proporsi volume, cara GC-Ex	By volume proportion, the GC-Ex way
+Menurut titik pusat, cara Surpac	By centroid, the Surpac way
+Menurut {}	By {}
+Menurut {}: {} blok seluruhnya di dalam solid, {} di perbatasan, {} di luar	By {}: {} blocks fully inside the solid, {} on the boundary, {} outside
+Menyimpan proyek	Saving project
+Menyusun data	Preparing data
+Metode	Method
+Min	Min
+Minimum	Minimum
+Minor	Minor
+Misalnya di bawah batas oksidasi, atau di atas survei akhir bulan	For example below the oxidation limit, or above the month-end survey
+Mode gelap	Dark mode
+Model .mdl ini memakai rotasi; rotasi dari file .mdl belum dibaca (posisi blok belum diputar). Sementara: ekspor model dari Surpac ke CSV lalu import CSV dengan isian Rotasi model	This .mdl model is rotated; rotation is not read from .mdl files yet (block positions are not rotated). For now, export the model from Surpac to CSV and import the CSV with the Model rotation entry
+Model Estimation	Model Estimation
+Model referensi	Reference model
+Model terlalu besar untuk dimuat sekaligus: {} blok lolos filter, batasnya {}. Bagian teratas yang muat: isi RL bawah {}	The model is too large to load at once: {} blocks pass the filter, the limit is {}. Topmost part that fits: set lower RL to {}
+Model variogram	Variogram model
+Mulai dari bagian	Start from section
+Mulai dari nol	Start from scratch
+Mundur sejauh tebal sayatan (PageDown)	Back by one slice thickness (PageDown)
+Naik-dip	Up-dip
+Nama	Name
+Nama domain "{}" sudah dipakai	The domain name "{}" is already used
+Nama domain baru	New domain name
+Nama domain. Beberapa kode dengan nama sama menjadi satu domain	Domain name. Several codes with the same name form one domain
+Nama proyek	Project name
+Negatif	Negative
+Nilai	Value
+Nilai asli	Original values
+Nilai asli membuat variogram emas berisik	Original values make gold variograms noisy
+Nilai bawaan di .mdl{}	Default value in .mdl{}
+Nilai bukan angka {}	Not a number {}
+Nilai di atas {} (persentil {}) sebaiknya dipotong. Logam yang hilang {}%{}	Values above {} (percentile {}) should be cut. Metal lost {}%{}
+Nilai negatif {}	Negative value {}
+Nomor lisensi	Licence number
+Normal score	Normal score
+Northing	Northing
+Nugget	Nugget
+Nugget {}%: {}	Nugget {}%: {}
+OBJ	OBJ
+Oksida	Oxide
+Ordinary Kriging	Ordinary Kriging
+Ordinary Kriging sementara di sekitar data, untuk menilai parameter. Block model proyek tidak berubah	Temporary Ordinary Kriging around the data, to judge the parameters. The project block model does not change
+Ore Geometry	Ore Geometry
+Ore Geometry memerlukan data assay	Ore Geometry needs assay data
+Ore shoot	Ore shoot
+Orientasi	Orientation
+Orientasi variogram	Variogram orientation
+Orientasi vein	Vein orientation
+Otomatis	Automatic
+Otomatis = panjang sampel yang paling umum; 0 = sampel asli	Automatic = the most common sample length; 0 = original samples
+Otomatis dari data	Automatic from data
+PERINGATAN	WARNING
+Pakai	Use
+Pakai Normal score	Use Normal score
+Pakai blok terkecil di berkas	Use the smallest block in the file
+Pakai di semua	Use for all
+Pakai range minor {} m dari sayatan tegak lurus	Use the {} m minor range from the perpendicular slice
+Pakai usulan di pass 1	Use the proposal in pass 1
+Pakai versi ini	Use this version
+Paling banyak enam batas, dipisah titik koma. Contoh: 0,5; 1; 3	At most six limits, separated by semicolons. Example: 0,5; 1; 3
+Paling banyak lima	Five at most
+Pandangan 3D	3D view
+Pandangan 3D, {}	3D view, {}
+Panduan	Guide
+Panjang	Length
+Panjang komposit	Composite length
+Panjang minimum	Minimum length
+Parameter	Parameters
+Parameter berubah sejak run terakhir. Centang estimasi ulang semua blok supaya hasilnya seragam	The parameters changed since the last run. Tick re-estimate all blocks for consistent results
+Parameter disimpan per domain, lalu semua domain yang siap dihitung sekali jalan	Parameters are stored per domain, then all domains that are ready are estimated in one run
+Parameter domain yang sekarang disimpan dengan nama ini	The current domain parameters are saved under this name
+Parameter estimasi disimpan ke domain {}	Estimation parameters saved to domain {}
+Parameter skenario tidak lengkap	The scenario parameters are incomplete
+Parameter {}	Parameters of {}
+Parameter {} disalin: {}	Parameters of {} copied: {}
+Pasangan minimum	Minimum pairs
+Pasangan sampel yang arahnya menyimpang sampai sudut ini ikut dihitung	Sample pairs deviating up to this angle are included
+Pass	Pass
+Pass 1 / 2 / 3	Pass 1 / 2 / 3
+Pekerjaan berkas berhenti karena galat di aplikasi. Laporkan berkasnya	The file task stopped because of an error in the app. Please report the file
+Pelan	Slow
+Peluang kumulatif	Cumulative probability
+Pembacaan berhenti karena galat di aplikasi. Laporkan berkasnya	Reading stopped because of an error in the app. Please report the file
+Pembacaan dibatalkan	Reading cancelled
+Pembanding, dan nilai akhir blok yang tidak terestimasi	For comparison, and the final value of blocks that were not estimated
+Pembuka	Opening
+Pemegang	Holder
+Pemodelan	Modelling
+Penampang	Section
+Penampang barat ke timur, dilihat ke utara	West to east section, looking north
+Penampang ini	This section
+Penampang utara ke selatan, dilihat ke barat	North to south section, looking west
+Pencarian dan jumlah sampel	Search and sample counts
+Pencarian sampel	Sample search
+Pencarian terakhir: skor {} menjadi {} dari 100	Last search: score {} to {} out of 100
+Pengali elipsoid pencarian	Search ellipsoid multiplier
+Pengaturan awal untuk domain ini	Initial settings for this domain
+Pengaturan solid	Solid settings
+Pengaturan variogram terbaik dipakai: lag {} m, {} lag, toleransi sudut {}°. Skor {} menjadi {}	Best variogram settings applied: lag {} m, {} lags, angle tolerance {}°. Score {} to {}
+Pengelompokan	Grouping
+Penutup	Closing
+Per atribut kategori	By category attribute
+Per bench	By bench
+Per desain pit	By pit design
+Per desain pit, dan progres dari topografi ke topografi	By pit design, and progress from topography to topography
+Per domain	By domain
+Per domain estimasi	By estimation domain
+Per kategori	By category
+Per kelompok	By group
+Per lubang	Per hole
+Per pass	By pass
+Perbatasan solid memakai atribut {}	The solid boundary uses attribute {}
+Perbesar	Zoom in
+Periksa di berkas sumbernya, lalu import lagi. Berkas Anda tidak diubah	Check them in the source files, then import again. Your files are not changed
+Periode	Period
+Perkecil	Zoom out
+Perkecil lag ke {} m	Reduce the lag to {} m
+Permukaan	Surface
+Permukaan DTM	DTM surface
+Permukaan tidak bisa dihitung: titiknya segaris atau terlalu sedikit	The surface could not be calculated: its points are collinear or too few
+Persetujuan tidak bisa dicatat, akan ditanyakan lagi lain kali. {}	Your agreement could not be recorded and will be asked again next time. {}
+Pertahankan blok yang ada, isi kekosongannya	Keep existing blocks and fill the gaps
+Pertebal irisan ke {} m ({} komposit, {} lubang)	Thicken the slice to {} m ({} composites, {} holes)
+Perubahan di proyek {} belum disimpan	Changes in project {} are not saved yet
+Peta Geologi	Geology Map
+Peta: {} ({})	Map: {} ({})
+Pilih atribut kadar untuk cut-off	Choose the grade attribute for the cut-off
+Pilih berkas Excel, CSV, atau TXT, atau jatuhkan semuanya sekaligus ke jendela ini. Satu berkas Excel boleh berisi keempat tabel. Hanya collar yang wajib	Choose Excel, CSV or TXT files, or drop them all onto this window at once. One Excel file may hold all four tables. Only collar is required
+Pilih berkas collar dulu	Choose a collar file first
+Pilih folder tujuan	Choose a destination folder
+Pilih satu jalan masuk. Project Tree menyesuaikan	Choose one starting point. The Project Tree adapts to it
+Pilih topografi atas (lama) dan bawah (baru)	Choose the upper (old) and lower (new) topography
+Pilih topografi dulu (permukaan atas untuk semua pit)	Choose a topography first (the upper surface for all pits)
+Pilih {}	Choose {}
+Pinch-out	Pinch-out
+Pinch-out searah dip	Down-dip pinch-out
+Pit	Pit
+Pitch sumbu major	Major axis pitch
+Pitch sumbu mayor	Major axis pitch
+Pitch {}°, azimuth {}° menunjam {}°: range {} m\nKlik untuk menjadikannya arah major	Pitch {}°, azimuth {}° plunging {}°: range {} m\nClick to make it the major direction
+Plunge {}, pitch {}°, panjang {} m	Plunge {}, pitch {}°, length {} m
+Pola belum terbaca	No readable pattern yet
+Pola di langkah 3 masih berantakan, jadi angka ini belum bisa dipercaya	The pattern in step 3 is still messy, so these figures cannot be trusted yet
+Pola {} (skor {}/100)	Pattern {} (score {}/100)
+Poligon area	Area polygon
+Poligon area tidak ditemukan	Area polygon not found
+Potong di topografi	Cut at topography
+Progres antara dua survei	Progress between two surveys
+Progres topografi ke topografi	Topography to topography progress
+Progres topografi selesai dihitung	Topography progress calculated
+Project Tree	Project Tree
+Properti	Properties
+Properti berisi pengaturan baris yang dipilih di Project Tree. Data berisi statistik kadar	Properties holds the settings of the row selected in the Project Tree. Data holds grade statistics
+Properti dan Data	Properties and Data
+Proyek GC-Ex Drill Hole	GC-Ex Drill Hole project
+Proyek dimulai dari data bor. Domain, solid, dan kerangka blok dibuat di GC-Ex. Datanya data latihan	The project starts from drillhole data. Domains, solids and the blank block model are built in GC-Ex. This is training data
+Proyek ini tidak memuat data bor. Versi native tahap ini hanya membuka proyek yang punya collar	This project holds no drillhole data. This version only opens projects that have collars
+Proyek latihan ini tetap terbuka untuk dicoba. Data Anda sendiri dimulai dari menu Berkas	This training project stays open for you to try. Start your own data from the File menu
+Proyek melanjutkan model yang sudah ada. Wireframe dan block model diimpor. Datanya data latihan	The project continues from an existing model. Wireframes and a block model are imported. This is training data
+Proyek tersimpan	Saved project
+Proyek tersimpan di {}	Project saved in {}
+Proyek tidak tersimpan: {}	The project was not saved: {}
+Putar 90° terhadap sayatan sekarang, untuk mencari range minor	Rotate 90° from the current slice, to find the minor range
+Radius	Radius
+Radius searah strike	Radius along strike
+Range belum pasti; anggap sebagai perkiraan	The range is uncertain; treat it as an approximation
+Range dari data	Range from data
+Range hanya sedikit lebih panjang dari spasi bor {} m	The range is only slightly longer than the {} m drill spacing
+Range jauh lebih panjang dari spasi bor {} m, jadi bor tetangga saling mendukung	The range is much longer than the {} m drill spacing, so neighbouring holes support each other
+Range lebih pendek dari spasi bor {} m, jadi bor tetangga tidak saling mendukung. Rapatkan bor, atau periksa arah sayatan	The range is shorter than the {} m drill spacing, so neighbouring holes do not support each other. Drill closer, or check the slice direction
+Range major, meter	Major range, metres
+Range minor	Minor range
+Range minor, meter	Minor range, metres
+Range per arah	Range by direction
+Range searah lubang bor, meter. Bila diubah, dipakai sebagai range minor	Downhole range, metres. If changed, it is used as the minor range
+Range searah semi-major, meter	Range along the semi-major, metres
+Range searah sumbu major, meter	Range along the major axis, metres
+Range semi-major, meter	Semi-major range, metres
+Rapikan ke kelipatan ukuran blok	Snap to multiples of the block size
+Rata-rata	Average
+Rata-rata berbobot panjang	Length-weighted average
+Rata-rata di {} blok contoh. SOR mendekati 1 paling baik	Average over {} sample blocks. SOR closest to 1 is best
+Rata-rata estimasi	Estimate average
+Rata-rata kadar asli	Original grade average
+Rata-rata komposit	Composite average
+Rata-rata {}, tertinggi {}, keragaman (CV) {}. CV di bawah 1,5 tergolong wajar	Average {}, highest {}, variability (CV) {}. A CV below 1.5 is considered normal
+Regresi	Regression
+Reporting BM	BM reporting
+Reporting block model	Block model reporting
+Reporting per pit selesai: {} pit	Reporting by pit done: {} pits
+Reporting selesai: {} dari {} blok memenuhi constraint	Reporting done: {} of {} blocks meet the constraints
+Resolusi mesh	Mesh resolution
+Ringkasan	Summary
+Riwayat run	Run history
+Riwayat run (CSV)	Run history (CSV)
+Run	Run
+Run terakhir	Last run
+Run terakhir dibatalkan	The last run was undone
+Run {} selesai. {}	Run {} done. {}
+SG tetap	Fixed SG
+SG untuk tonase	SG for tonnage
+STR + DTM	STR + DTM
+STR atau DXF. Tiap garis dianggap tertutup	STR or DXF. Each line is treated as closed
+STR, DTM, DXF, CSV, XYZ	STR, DTM, DXF, CSV, XYZ
+STR, DXF	STR, DXF
+Salin	Copy
+Salin dari	Copy from
+Salin parameter	Copy parameters
+Salin parameter ke {}	Copy parameters to {}
+Sama dengan Surpac. Tanpa nilai bawaan di .mdl, tonasenya 0	Same as Surpac. Without a default value in the .mdl, their tonnage is 0
+Sama dengan mayor = sama menerus ke segala arah	Equal to major = equally continuous in all directions
+Samakan dengan range variogram	Match the variogram ranges
+Sambung ke {}	Join to {}
+Sambung sela sampai	Join gaps up to
+Sampel	Samples
+Sampel di dalam dan di luar vein masih tercampur. Bila kadarnya sangat acak, pilih satu domain	Samples inside and outside the vein are still mixed. If the grades are very random, choose one domain
+Sampel di luar domain ikut dipakai, seperti Surpac	Samples outside the domain are used too, as in Surpac
+Sampel paling banyak	Most samples
+Sampel paling banyak dari satu lubang; 0 = bebas	Most samples from one hole; 0 = no limit
+Sampel paling sedikit supaya blok diestimasi	Fewest samples for a block to be estimated
+Sampel setebal ini ikut dihitung	Samples within this thickness are included
+Sampel yang lebih jauh dari pusat blok tidak dipakai; 0 = tanpa batas	Samples farther than this from the block centre are not used; 0 = no limit
+Sample ID ganda	Duplicate sample ID
+Sample ID kosong	Empty sample ID
+Sangat halus	Very smooth
+Satu	One
+Sayatan	Slice
+Sayatan ini tidak bisa dianalisis karena galat di aplikasi	This slice could not be analysed because of an error in the app
+Sayatan mendatar pada elevasi sekarang	Horizontal slice at the current elevation
+Searah lubang	Downhole
+Searah pitch	Along the pitch
+Sebaran kadar wajar	Normal grade distribution
+Sebaran {} komposit {}	Distribution of {} composites {}
+Sedang	Medium
+Sejajar vein	Along vein
+Sela waste sampai panjang ini ikut masuk selama rata-ratanya tetap di atas cut-off	Waste gaps up to this length are included while the average stays above cut-off
+Selesai	Finish
+Selisih	Difference
+Selisih antar skenario kecil; putuskan dengan pertimbangan geologi	The scenarios differ little; decide on geological grounds
+Selisih ke kontak bor (RMS)	Misfit to drillhole contacts (RMS)
+Selisih mean	Mean difference
+Semi	Semi
+Semi-major	Semi-major
+Semua	All
+Semua berkas	All files
+Semua blok	All blocks
+Semua blok domain beserta kadar, pass, dan kualitas kriging	All domain blocks with grade, pass and kriging quality
+Semua domain dalam satu run harus memakai unsur yang sama ({}). Periksa parameter {}	All domains in one run must use the same element ({}). Check the parameters of {}
+Semua flag interval domain	All domain interval flags
+Semua lubang	All holes
+Semua penampang	All sections
+Semua pengaturan di atas	All settings above
+Semua sampel	All samples
+Sertakan permukaan HW dan FW	Include HW and FW surfaces
+Setelan atau datanya sudah berubah sejak hasil ini. Hitung lagi untuk memperbaruinya	The settings or data have changed since this result. Run it again to update
+Setuju	Agree
+Shoot {}	Shoot {}
+Sill	Sill
+Sill struktur	Structure sill
+Sill struktur ini	Sill of this structure
+Simpan	Save
+Simpan PDF	Save PDF
+Simpan PNG	Save PNG
+Simpan ke parameter domain	Save to domain parameters
+Simpan parameter ke {}	Save parameters to {}
+Simpan parameter sekarang	Save current parameters
+Simpan proyek dulu?	Save the project first?
+Simpan sayatan ini	Save this slice
+Simpan sayatan sejajar vein, lalu sayatan tegak lurusnya. Range minor elipsoid diambil dari sayatan tegak lurus itu	Save the slice along the vein, then the one perpendicular to it. The ellipsoid minor range is taken from that perpendicular slice
+Simpan, uji, dan bandingkan beberapa parameter	Save, test and compare several parameter sets
+Simpan, uji, dan bandingkan parameter domain aktif; block model tidak berubah	Save, test and compare parameters of the active domain; the block model does not change
+Skala	Scale
+Skala +	Scale
+Skala 1 : {}	Scale 1 : {}
+Skala tepat bila dicetak pada ukuran kertas yang sama, tanpa penyesuaian ke halaman	The scale is exact when printed at the same paper size, without fit to page
+Skala ≈ 1 : {}	Scale ≈ 1 : {}
+Skenario	Scenario
+Skenario adalah salinan parameter yang bisa diuji tanpa mengubah block model. Uji = setiap komposit diduga dari tetangganya, lalu grade dan tonase di dalam solid	A scenario is a copy of the parameters that can be tested without changing the block model. Test = each composite is predicted from its neighbours, then grade and tonnage inside the solid
+Skenario parameter {}	Parameter scenarios of {}
+Skenario {}	Scenario {}
+Slicer	Slicer
+Slicer hanya menampilkan isi irisan setebal yang diatur di bilah Sayatan, lalu irisannya bisa digeser	The Slicer shows only what lies within a slice of the thickness set in the Slice bar, and the slice can be moved
+Slope of regression	Slope of regression
+Soft: semua sampel	Soft: all samples
+Solid dari Leapfrog, Surpac, atau Ore Works dipakai langsung sebagai batas domain	Solids from Leapfrog, Surpac or Ore Works are used directly as the domain boundary
+Solid diperpanjang sejauh ini dari data terluar, lalu dipotong tegas	The solid extends this far from the outermost data, then ends abruptly
+Solid domain	Domain solids
+Solid domain belum jadi	The domain solid is not ready yet
+Solid tidak bisa dihitung karena galat di aplikasi	The solid could not be calculated because of an error in the app
+Solid tidak pernah lebih tipis dari ini di zona data	The solid is never thinner than this in the data zone
+Solid vein	Vein solid
+Solid {} belum dibangun. Buka Domain Estimasi	Solid {} is not built yet. Open Estimation domains
+Split	Split
+Split menampilkan 3D dan penampang berdampingan. Tab lain menampilkan satu gambar penuh	Split shows 3D and the section side by side. The other tabs show one full view
+Split, Level plan, Penampang, 3D	Split, Level plan, Section, 3D
+Status	Status
+Strike {}° Dip {}° offset {} m	Strike {}° Dip {}° offset {} m
+String dan kontak bor	Strings and drillhole contacts
+String dig block	Dig block strings
+String kontrol HW dan FW	HW and FW control strings
+String saja	Strings only
+String {} dimasukkan: {} segmen	String {} added: {} segments
+String {} · nomor {} ({} segmen)	String {} · number {} ({} segments)
+String {} · {} segmen	String {} · {} segments
+Struktur model	Model structures
+Studio Estimasi	Estimation studio
+Sub-blok minimum untuk Reporting	Minimum sub-block for Reporting
+Sub-blok minimum {} m ({}) terlalu kecil untuk model ini. Isi "Sub-blok minimum" di panel Block Model	The minimum sub-block {} m ({}) is too small for this model. Enter "Minimum sub-block" in the Block Model panel
+Sumber	Source
+Sumber parameter	Parameter source
+Sumber titik	Point source
+Sumber: {}, {}	Source: {}, {}
+Sumbu {}: plunge {}° ke {}°, pitch {}°	Axis {}: plunge {}° to {}°, pitch {}°
+Surpac	Surpac
+Surpac .mdl, atau CSV berisi pusat blok dan ukurannya	Surpac .mdl, or a CSV with block centroids and sizes
+Survey	Survey
+Survey kedalaman ganda	Duplicate survey depth
+Survey lebih dalam dari total depth	Survey deeper than total depth
+Survey tanpa collar	Survey without collar
+Survey tidak valid	Invalid survey
+Syarat penggunaan dan penafian GC-Ex	GC-Ex terms of use and disclaimer
+Tambah	Add
+Tambah batas DTM	Add DTM limit
+Tambah blok di solid yang belum ada bloknya	Add blocks in the solid that has no blocks yet
+Tambah jumlah lag ke {}	Increase the number of lags to {}
+Tambah pass	Add pass
+Tampilan	View
+Tampilkan	Show
+Tampilkan GT di 3D	Show GT in 3D
+Tampilkan atau lipat status tiap domain	Show or fold the status of each domain
+Tampilkan block model proyek	Show project block model
+Tampilkan blok	Show blocks
+Tampilkan blok uji di 3D	Show test blocks in 3D
+Tampilkan domain ini	Show this domain
+Tampilkan grade shell	Show grade shell
+Tampilkan hanya blok terlapor	Show reported blocks only
+Tampilkan hasil di 3D	Show results in 3D
+Tampilkan kompas	Show compass
+Tampilkan semua blok	Show all blocks
+Tampilkan skala	Show scale
+Tampilkan {}	Show {}
+Tanda tangan kunci tidak sah (kunci diubah, terpotong, atau bukan dari penerbit GC-Ex)	The key signature is not valid (key changed, cut off, or not from the GC-Ex publisher)
+Tanggal (UTC)	Date (UTC)
+Tanpa assay	No assays
+Tanpa batas permukaan	No surface limits
+Tanpa filter	No filter
+Tanpa grup	No group
+Tanpa ini hanya blok di sekitar lubang baru atau berubah yang dihitung ulang	Without this, only blocks near new or changed holes are recalculated
+Tanpa nama	Untitled
+Tanpa nilai	No value
+Tanpa poligon	No polygon
+Tanpa sampel cukup	Too few samples
+Tarik string di posisi sayatan sekarang	Draw strings at the current slice position
+Tarik string di semua penampang sejajar, jaraknya = tebal sayatan	Draw strings on all parallel sections, spaced by the slice thickness
+Tebal	Thickness
+Tebal minimum	Minimum thickness
+Tebal rata-rata	Average thickness
+Tebal sayatan	Slice thickness
+Tebal terkecil, terbesar	Smallest, largest thickness
+Tegak lurus	Perpendicular
+Tegak lurus bidang sayatan. Otomatis = sama dengan semi-major; lebih baik diambil dari sayatan tegak lurus	Perpendicular to the slice plane. Automatic = same as semi-major; better taken from a perpendicular slice
+Tegak lurus vein	Perpendicular to the vein
+Teks parameter variogram, elipsoid, dan pencarian	Text of variogram, ellipsoid and search parameters
+Tempel kunci lisensi dulu	Paste the licence key first
+Tepat di data	Exact at data
+Terapkan pengaturan ini ke semua domain	Apply these settings to all domains
+Terapkan top-cut {}	Apply top-cut {}
+Terestimasi	Estimated
+Terlalu besar untuk ikut di dalam proyek, jadi berkas aslinya disertakan saat disimpan	Too large to be stored in the project, so the original file is included when saving
+Tersimpan sebagai versi baru di Data Spasial	Saved as a new version in Spatial data
+Tetap	Fixed
+Tidak ada blok yang lolos filter ({}). Dari {} blok: {} di luar RL	No blocks pass the filter ({}). Of {} blocks: {} outside the RL range
+Tidak ada blok yang mendapat cukup sampel. Perbesar radius atau kurangi jumlah minimum	No blocks have enough samples. Increase the radius or lower the minimum count
+Tidak ada blok yang terbentuk: periksa batas area, elevasi, dan topografi	No blocks were formed: check the area limits, elevation and topography
+Tidak ada collar yang sah. Periksa kolom Easting, Northing, dan RL	No valid collars. Check the Easting, Northing and RL columns
+Tidak ada data assay	No assay data
+Tidak ada data assay. Hanya garis jejak lubang yang digambar	No assay data. Only hole traces are drawn
+Tidak ada data bor di sayatan ini. Geser posisinya atau tambah tebalnya	No drillholes in this slice. Move it or make it thicker
+Tidak ada intercept	No intercept
+Tidak ada interval yang terbaca di berkas ini	No intervals could be read from this file
+Tidak ada lubang dengan nama itu	No hole with that name
+Tidak ada masalah yang ditemukan di berkas data bor	No problems found in the drillhole files
+Tidak ada model terbaca. {}	No model could be read. {}
+Tidak ada nilai	No values
+Tidak ada pengaturan yang menghasilkan variogram. Tambah datanya dulu	No settings produce a variogram. Add data first
+Tidak ada sampel di sayatan ini. Pertebal atau geser sayatannya di panel kanan	No samples in this slice. Thicken or move the slice in the right panel
+Tidak ada string: perlu dua lubang ber-flag domain ini di sayatan yang sama. Tambah tebal sayatan atau geser posisinya	No strings: two holes flagged in this domain are needed in the same slice. Thicken or move the slice
+Tidak berhasil	It did not work
+Tidak berskala	Not to scale
+Tidak bisa dihitung karena galat di aplikasi	Could not be calculated because of an error in the app
+Tidak setuju, keluar	Disagree and quit
+Timpa skenario ini	Overwrite this scenario
+Timur (E)	East (E)
+Timur-barat	East-west
+Tinggi	Height
+Tinggi bench	Bench height
+Titik dengan pasangan lebih sedikit tidak dipakai mencocokkan model	Points with fewer pairs are not used to fit the model
+Titik desain pit	Pit design points
+Titik hitung di dalam satu blok	Calculation points inside one block
+Titik kontak kurang: perlu paling sedikit 3 HW dan 3 FW, baru ada {} HW dan {} FW	Too few contact points: at least 3 HW and 3 FW are needed, there are only {} HW and {} FW
+Titik topografi	Topography points
+Titik variogram mengikuti model dengan baik	The variogram points follow the model well
+Toleransi sudut	Angle tolerance
+Tombol panah kanan	Right arrow key
+Tombol spasi	Space bar
+Tonase	Tonnage
+Tonase (kt)	Tonnage (kt)
+Tonase (t)	Tonnage (t)
+Tonase cara Surpac dan cara GC-Ex	Tonnage by the Surpac and GC-Ex methods
+Tonase cara Surpac dibandingkan cara GC-Ex	Surpac tonnage compared with the GC-Ex method
+Tonase dan kadar di dalam solid, menurut cut-off	Tonnage and grade inside the solid, by cut-off
+Tonase dan kadar per cut-off	Tonnage and grade by cut-off
+Tonase dan kadar per cut-off di dalam domain, permukaan, elevasi, atau poligon yang dipilih	Tonnage and grade by cut-off inside the chosen domain, surfaces, elevations or polygon
+Tonase dan kadar per desain pit	Tonnage and grade by pit design
+Tonase di antara topografi akhir Juni dan akhir Juli	Tonnage between the end-of-June and end-of-July topography
+Tonase kedua metode selesai dihitung	Tonnage by both methods calculated
+Top-cut	Top-cut
+Top-cut {} aktif	Top-cut {} active
+Topografi	Topography
+Topografi akhir	Ending topography
+Topografi atas dan bawah sama: tidak ada material di antaranya	The upper and lower topography are the same: there is no material between them
+Topografi awal	Starting topography
+Topografi belum ada. Import di Data Spasial	No topography yet. Import it in Spatial data
+Topografi belum ada: matikan potong topografi atau impor topografi dulu	No topography yet: turn off the topography cut or import topography first
+Topografi, wireframe, data bor, dan block model dinyalakan atau dimatikan dengan satu klik	Topography, wireframes, drillholes and the block model are turned on or off with one click
+Topografi: {}	Topography: {}
+Total	Total
+Tutup pesan	Close message
+Ubah lag ke {} m	Change the lag to {} m
+Uji	Test
+Uji estimasi	Estimation test
+Uji estimasi dan KNA	Estimation test and KNA
+Uji estimasi dibatalkan	Estimation test cancelled
+Uji estimasi selesai: {} dari {} blok terestimasi	Estimation test done: {} of {} blocks estimated
+Uji estimasi {}	Estimation test {}
+Uji semua	Test all
+Uji skenario	Scenario test
+Uji skenario dibatalkan	Scenario test cancelled
+Uji skenario memerlukan block model	Scenario tests need a block model
+Ujung atas	Top end
+Ukuran	Size
+Ukuran blok	Block size
+Ukuran blok (m)	Block size (m)
+Ukuran blok dan paling sedikit satu pass harus diisi	Enter a block size and at least one pass
+Ukuran blok dikoreksi dari {} m menjadi {} m: versi sebelum 0.24.126 salah membaca CSV tanpa kolom ukuran. Hitung ulang laporan volume dan tonase yang dibuat dari model ini	Block size corrected from {} m to {} m: versions before 0.24.126 misread CSV files without size columns. Recalculate volume and tonnage reports made from this model
+Ukuran blok harus lebih besar dari nol	The block size must be greater than zero
+Ukuran grid	Grid size
+Ukuran sub-blok minimum di berkas tidak diketahui; dipakai blok terkecil yang dimuat. Bila model dimuat sebagian, isi ukurannya di panel Block Model	The minimum sub-block size in the file is unknown; the smallest loaded block is used. If the model is partly loaded, enter the size in the Block Model panel
+Unsur	Element
+Unsur tambahan	Additional elements
+Unsur {} tidak ada di data bor	Element {} is not in the drillhole data
+Urungkan	Undo
+Usulan otomatis	Automatic proposal
+Usulan: GT {} kali lebih menerus di sumbu ini daripada tegak lurusnya.{}	Proposal: GT is {} times more continuous along this axis than across it.{}
+Usulan: maksimum {} sampel, radius {}×	Proposal: maximum {} samples, radius {}×
+Usulkan ke domain baru	Propose to a new domain
+Usulkan ke {}	Propose to {}
+Usulkan otomatis	Propose automatically
+Utara (N)	North (N)
+Utara-selatan	North-south
+Validasi	Validation
+Validasi data	Data validation
+Variogram	Variogram
+Variogram (nugget, sill, range)	Variogram (nugget, sill, range)
+Variogram (sill relatif = 1)	Variogram (relative sill = 1)
+Variogram di bidang sayatan	Variogram in the slice plane
+Variogram eksperimen dan modelnya, dengan arah pencarian sejajar vein	Experimental variogram and its model, with the search aligned to the vein
+Variogram ini memakai semua sampel, bukan hanya sampel domainnya	This variogram uses all samples, not only those of its domain
+Variogram searah lubang	Downhole variogram
+Variogram, elipsoid, pass, top-cut, dan panjang komposit dipakai Model Estimation	The variogram, ellipsoid, passes, top-cut and composite length are used by Model Estimation
+Variogramnya belum terbentuk	The variogram is not formed yet
+Versi awal	First version
+Versi yang dipakai	Version in use
+Vertikal	Vertical
+Volume	Volume
+Volume (m³)	Volume (m³)
+Volume bersama cabang	Volume shared with branch
+Warna	Colour
+Warna data bor	Drillhole colour
+Warna memakai batas kelas yang sama dengan data bor	Colours use the same grade classes as the drillholes
+Wireframe	Wireframe
+Wireframe geologi	Geology wireframes
+Wireframe menjadi domain	Wireframe to domain
+Wireframe tidak ditemukan	Wireframe not found
+Wireframe tidak terbaca, tetap disimpan di proyek: {}	Wireframe could not be read but is kept in the project: {}
+Wireframe {} tidak ada lagi di proyek	Wireframe {} is no longer in the project
+Wireframe {}: {} segitiga{}	Wireframe {}: {} triangles{}
+Yang dilaporkan: blok di bawah topografi awal dan di atas topografi akhir, yaitu material yang sudah tergali	Reports the blocks below the starting topography and above the ending topography, that is, the material already mined
+Yang tampil sekarang blok uji estimasi, bukan block model proyek	The blocks shown now are estimation test blocks, not the project block model
+aktif	active
+arsip lebih dari 4 GB	the archive is over 4 GB
+atribut {}	attribute {}
+baris header tidak ditemukan	header row not found
+batas sampel	sample boundary
+belum	not yet
+belum layak	not usable yet
+berantakan	messy
+block model	block model
+block model di project tidak lengkap	the block model in the project is incomplete
+block model proyek	project block model
+blok tambahan	added blocks
+blok terkecil di berkas	smallest block in the file
+blok terkecil yang dimuat	smallest loaded block
+bukan arsip .prj / zip yang valid	not a valid .prj / zip archive
+bukan file proyek GC-Ex (.dh3d)	not a GC-Ex project file (.dh3d)
+bukan file proyek GC-Ex (.prj)	not a GC-Ex project file (.prj)
+cara GC-Ex: proporsi volume terhadap permukaan, kolom {}×{} ({} blok sebagian)	GC-Ex way: volume proportion against the surfaces, columns {}×{} ({} partial blocks)
+cukup	fair
+cukup besar, jadi periksa dulu apakah domainnya tercampur	fairly large, so first check whether the domain is mixed
+dan	and
+dan {} kode lain	and {} other codes
+dan {} lagi	and {} more
+dan {} lainnya	and {} others
+dari {}	from {}
+desain pit	pit design
+di atas	above
+di bawah	below
+di bawah topografi {} (sisa)	below topography {} (remaining)
+di dalam	inside
+di dalam desain pit & di bawah topografi ({} / pit {})	inside pit design & below topography ({} / pit {})
+di dalam sayatan	within the slice
+di dalam solid {}	inside solid {}
+di dalam wireframe {}	inside wireframe {}
+di luar	outside
+di luar jangkauan DTM	outside the DTM extent
+di pusat pandangan	at view centre
+diabaikan	ignored
+dibuang	dropped
+dip {}° ke {}°	dip {}° to {}°
+direktori arsip rusak	the archive directory is damaged
+ditimbang proporsi {}	weighted by proportion {}
+ekspresi terpotong	expression cut off
+ekspresi tidak sah	invalid expression
+ekspresi: '{}' diharapkan	expression: '{}' expected
+elevasi	elevation
+file ini proyek {}. Buka dengan aplikasi {}	this file is a {} project. Open it with {}
+file tidak terbaca ({})	file could not be read ({})
+file yang dipilih ({}) bukan pasangannya	the chosen file ({}) is not its pair
+filter	filter
+format STR tidak dikenali	STR format not recognised
+gagal menulis ({})	writing failed ({})
+grafik	chart
+header .mdl	mdl header
+header file rusak: {}	damaged file header: {}
+indeks segitiga di luar jumlah titik	triangle index beyond the number of points
+indeks titik DTM biner tidak valid (record di byte {})	invalid binary DTM point index (record at byte {})
+info	info
+interval kosong (gap)	empty interval (gap)
+isi arsip rusak: {}	damaged archive content: {}
+isi proyek (proyek.dh3d) tidak ada di arsip	the project content (proyek.dh3d) is not in the archive
+isi proyek lebih dari 1 GB	the project content is over 1 GB
+isian pemakai	user entry
+jenis larik tidak dikenal	unknown array type
+jumlah blok tidak cocok	the block count does not match
+kadar kosong	blank grade
+kadar menerus antar sampel	grades are continuous between samples
+kadar sulit ditebak dari bor tetangga, estimasi akan sangat merata	grades are hard to predict from neighbouring holes, so estimates will be very smooth
+karakter tidak dikenal: {}	unknown character: {}
+keacakan sedang, wajar untuk emas	moderate randomness, normal for gold
+kedalaman {}	depth {}
+kedalaman {} m, {} interval assay	depth {} m, {} assay intervals
+kedalaman {}, dip {}, azimuth {}	depth {}, dip {}, azimuth {}
+kolom X, Y, Z tidak ditemukan	columns X, Y, Z not found
+kolom X/Y/Z tidak dikenali (periksa pemetaan kolom)	X/Y/Z columns not recognised (check the column mapping)
+komposit kurang ({})	too few composites ({})
+kosong	blank
+kurang dari tiga lubang	fewer than three holes
+larik block model tidak dikenal	unknown block model array
+larik tidak dikenal	unknown array
+lebih rendah	lower
+lebih tinggi	higher
+lokal	local
+melewati total depth	beyond total depth
+metode kompresi tidak didukung ({}) untuk {}	unsupported compression method ({}) for {}
+miring {}° ke {}°	dipping {}° to {}°
+mis. Vein A	e.g. Vein A
+nama proyek tidak ada di file	the project name is missing from the file
+nama tidak dikenal: {}	unknown name: {}
+nilai	value
+nugget {}%	nugget {}%
+nugget {}, {} m	nugget {}, {} m
+nugget {}, {} pass, {}	nugget {}, {} passes, {}
+opsional	optional
+otomatis	automatic
+parameter	parameters
+peluang	probability
+per desain pit (topografi sama: {})	by pit design (same topography: {})
+peringatan	warning
+perlu perhatian	needs attention
+perlu {}	needs {}
+permukaan	surface
+poligon	polygon
+poligon {}	polygon {}
+progres topo-ke-topo ({} → {})	topo-to-topo progress ({} → {})
+proporsi 0	proportion 0
+proporsi GC-Ex	GC-Ex proportion
+proporsi permukaan {}×{}	surface proportion {}×{}
+pusat sub-blok minimum	minimum sub-block centroid
+rapi	tidy
+rata-rata {}, CV {}	average {}, CV {}
+record DTM biner tidak dikenali (tipe {} di byte {})	binary DTM record not recognised (type {} at byte {})
+riwayat	history
+run pertama	first run
+run pertama, semua blok di dalam solid	first run, all blocks inside the solid
+run {}, {} blok	run {}, {} blocks
+sampai	to
+sampel asli	original samples
+seluruh	all
+semua aplikasi	all apps
+semua blok	all blocks
+semua data	all data
+semua lubang	all holes
+siap	ready
+solid	solid
+solid domain	domain solid
+strike	strike
+string tidak tertutup	unclosed string
+string {}	string {}
+string {} #{}	string {} #{}
+struktur record segitiga DTM biner tidak dikenali	binary DTM triangle record structure not recognised
+sub-blok minimum {} m ({})	minimum sub-block {} m ({})
+tampil	on
+tampil sebagai garis jejak	shown as a trace line
+tanpa batas waktu	no expiry
+tanpa filter	no filter
+tanpa ini hanya garis jejak	without it only traces are shown
+tanpa ini lubang dianggap tegak	without it holes are assumed vertical
+tidak ada	none
+tidak ada baris data	no data rows
+tidak ada garis dengan tiga titik atau lebih	no line with three or more points
+tidak ada lubang yang berubah	no changed holes
+tidak ada titik terbaca	no points could be read
+tidak ada, dianggap tegak	none, assumed vertical
+tidak terbaca ({})	could not be read ({})
+timbang {}	weighted {}
+top-cut {}	top-cut {}
+tumpang tindih	overlap
+vertikal, azimuth {}°	vertical, azimuth {}°
+wajib	required
+{} "{}", Collar "{}": dianggap lubang lain	{} "{}", Collar "{}": treated as another hole
+{} (Skenario: {})	{} (Scenario: {})
+{} (acuan)	{} (reference)
+{} (diedit)	{} (edited)
+{} (disalin dari {})	{} (copied from {})
+{} (kalkulasi)	{} (calculated)
+{} (semua nomor)	{} (all numbers)
+{} (sub-blok)	{} (sub-block)
+{} (tegak lurus)	{} (perpendicular)
+{} + {} blok tambahan	{} + {} added blocks
+{} From >= To / negatif	{} From >= To / negative
+{} baris	{} rows
+{} baris survey (dipakai apa adanya)	{} survey rows (used as is)
+{} belum berparameter, jadi seluruhnya disalin, termasuk orientasi	{} has no parameters yet, so everything is copied, including the orientation
+{} berada lebih dari 2 km dari lubang bor, jadi tidak dimasukkan. Periksa sistem koordinat atau urutan kolomnya	{} lies more than 2 km from the drillholes, so it was not added. Check the coordinate system or the column order
+{} berkas ditulis: {}	{} files written: {}
+{} berupa garis atau titik, jadi segitiganya disusun di sini. Untuk angka yang sama persis dengan Surpac, import DTM-nya	{} holds lines or points, so its triangles are built here. For figures identical to Surpac, import the DTM
+{} blok	{} blocks
+{} blok baru, grid {} × {} × {}	{} new blocks, grid {} × {} × {}
+{} blok di batas permukaan dihitung sebagian. Blok yang pusatnya di luar batas tetapi sebagian volumenya di dalam ikut terhitung, jadi jumlah bloknya bisa bertambah	{} blocks on the surface boundary are partly counted. Blocks with a centroid outside the limit but some volume inside are included, so the block count can rise
+{} blok hasil tersimpan tidak ada di block model ini. Jalankan lagi dengan semua blok	{} stored result blocks are not in this block model. Run again with all blocks
+{} blok induk dipecah ke sub-blok minimum {} m	{} parent blocks split to minimum sub-blocks {} m
+{} blok tampil	{} blocks shown
+{} blok terisi	{} blocks filled
+{} blok, {} t	{} blocks, {} t
+{} bukan teks UTF-8	{} is not UTF-8 text
+{} celah, {} m (tidak diisi nilai)	{} gaps, {} m (no values filled in)
+{} dan {} m	{} and {} m
+{} dari {}	{} of {}
+{} dari {} blok memenuhi constraint	{} of {} blocks meet the constraints
+{} dari {} titik berkoordinat tidak masuk akal, jadi file ini tidak terbaca benar. Bila ini STR biner Surpac, simpan ulang sebagai STR teks (ASCII) atau DXF lalu import lagi	{} of {} points have unreasonable coordinates, so this file was not read correctly. If it is a Surpac binary STR, save it again as a text (ASCII) STR or DXF and import it again
+{} di atas topografi dilewati	{} above the topography skipped
+{} disimpan: {}	{} saved: {}
+{} domain	{} domains
+{} domain, {} solid	{} domains, {} solids
+{} intercept	{} intercepts
+{} intercept, {} m semu, {} m tebal sebenarnya	{} intercepts, {} m apparent, {} m true thickness
+{} interval > TD {} m (dasar lubang = To terdalam)	{} intervals > TD {} m (hole bottom = deepest To)
+{} interval assay	{} assay intervals
+{} interval berada di atas topografi (sudah ditambang)	{} intervals are above the topography (already mined)
+{} interval di {} lubang, {} m	{} intervals in {} holes, {} m
+{} interval tidak tampil	{} intervals not shown
+{} juga di {} @ {}	{} also in {} @ {}
+{} kali, {} m (panjangnya terhitung dua kali)	{} times, {} m (their length is counted twice)
+{} komposit dipotong. Keragaman (CV) turun dari {} menjadi {}	{} composites cut. Variability (CV) fell from {} to {}
+{} lebih baik dipakai: selisih mean {}%, kemiringan regresi {}, {}% komposit terestimasi (pembanding terdekat {}: {}%, {}, {}%).{} Opini ini hanya dari angka validasi silang	{} is the better choice: mean difference {}%, regression slope {}, {}% of composites estimated (nearest alternative {}: {}%, {}, {}%).{} This opinion rests on cross-validation figures only
+{} lubang	{} holes
+{} lubang baru atau berubah: {}	{} new or changed holes: {}
+{} lubang berubah	{} holes changed
+{} lubang, {} m	{} holes, {} m
+{} m (sub-blok, {} ukuran)	{} m (sub-blocks, {} sizes)
+{} m, rerata {}	{} m, average {}
+{} pass, {}	{} passes, {}
+{} permukaan	{} surfaces
+{} sampai {}: {} komposit	{} to {}: {} composites
+{} sampel (min {}): kode di bawah batas deteksi? Dipakai apa adanya	{} samples (min {}): below-detection code? Used as is
+{} sampel (mis. {}) dianggap kosong	{} samples (e.g. {}) treated as empty
+{} sampel: cek satuan (ppb atau ppm) atau salah ketik	{} samples: check the unit (ppb or ppm) or a typing error
+{} segitiga	{} triangles
+{} selesai diuji	{} tested
+{} sisi solid terbuka; volumenya bisa keliru	{} open edges in the solid; its volume may be wrong
+{} solid domain siap, volume {} m³	{} domain solids ready, volume {} m³
+{} string baru, {} diperbarui, {} sudah diedit dan tidak diubah	{} new strings, {} updated, {} edited ones left unchanged
+{} sudah ada bloknya	{} already have blocks
+{} tanpa From / To	{} without From / To
+{} tanpa collar	{} without collar
+{} tanpa sampel cukup	{} without enough samples
+{} temuan	{} findings
+{} tidak ada di arsip	{} is not in the archive
+{} tidak tersimpan. {}	{} was not saved. {}
+{} titik	{} points
+{} titik → {}	{} points → {}
+{} titik, dip {}°, az {}°	{} points, dip {}°, az {}°
+{} titik. String yang disembunyikan tidak dipakai membentuk solid	{} points. Hidden strings are not used to build the solid
+{} {} (median {}): salah ketik?	{} {} (median {}): typing error?
+{} {} blok terestimasi{}	{} {} blocks estimated{}
+{} {} dimasukkan: {}	{} {} added: {}
+{} {} pada {} m	{} {} at {} m
+{} · {} komposit · nugget {}% · range {} × {} m · skor {}	{} · {} composites · nugget {}% · range {} × {} m · score {}
+{} × {} kolom	{} × {} columns
+{}% volume lebih dari 15 m dari kontak bor. Kecilkan radius strike atau pinch-out bila datanya jarang	{}% of the volume is more than 15 m from a drillhole contact. Reduce the strike radius or pinch-out if data is sparse
+{}, disarankan	{}, suggested
+{}, run {}	{}, run {}
+{}, skala logaritma	{}, log scale
+{}, tebal {} m, {} komposit dari {} lubang	{}, {} m thick, {} composites from {} holes
+{}, terpakai	{}, in use
+{}, {} baris	{}, {} rows
+{}: Access belum dibaca di versi native. Ekspor tabelnya ke Excel atau CSV dulu	{}: Access is not supported in the native version yet. Export its tables to Excel or CSV first
+{}: DTM merujuk titik ke-{} tetapi {} hanya berisi {} titik ({} record termasuk pemisah string): file string tidak cocok	{}: the DTM refers to point {} but {} holds only {} points ({} records including string separators): the string file does not match
+{}: blok [binary] tidak ditemukan	{}: [binary] block not found
+{}: bukan file block model Surpac (.mdl)	{}: not a Surpac block model file (.mdl)
+{}: bukan mesh Leapfrog (ARANZ)	{}: not a Leapfrog (ARANZ) mesh
+{}: bukan teks CSV	{}: not CSV text
+{}: bukan workbook Excel	{}: not an Excel workbook
+{}: bukan workbook Excel yang sah (.xlsx). Bila filenya berpassword, simpan ulang tanpa password	{}: not a valid Excel workbook (.xlsx). If the file has a password, save it again without one
+{}: data Location / Tri tidak ditemukan	{}: Location / Tri data not found
+{}: format Excel lama. Simpan ulang sebagai .xlsx atau CSV	{}: old Excel format. Save it again as .xlsx or CSV
+{}: format biner mesh tidak dikenali	{}: binary mesh format not recognised
+{}: format tidak dikenali	{}: format not recognised
+{}: header .mdl terpotong	{}: the .mdl header is cut off
+{}: indeks segitiga di luar jumlah titik	{}: triangle index beyond the number of points
+{}: isinya tidak dikenali sebagai collar, survey, assay, atau geologi	{}: contents not recognised as collar, survey, assay or geology
+{}: jarak {} m, gamma {}, {} pasangan	{}: distance {} m, gamma {}, {} pairs
+{}: kadar sepanjang strike	{}: grade along strike
+{}: kolom khas {} tidak ditemukan	{}: identifying columns for {} not found
+{}: pitch {}°, {}	{}: pitch {}°, {}
+{}: sudah menjadi domain	{}: already a domain
+{}: tidak ada 3DFACE / polyface mesh di DXF	{}: no 3DFACE / polyface mesh in the DXF
+{}: tidak ada baris kepala kolom	{}: no column header row
+{}: tidak ada face di file OBJ	{}: no faces in the OBJ file
+{}: tidak ada lembar yang berisi tabel	{}: no sheet contains a table
+{}: tidak ada segitiga di file DTM	{}: no triangles in the DTM file
+{}: tidak terbaca ({})	{}: could not be read ({})
+{}: titik DTM ini tersimpan di file string "{}"{}. Pilih file "{}" bersama file .dtm ini (nama file jangan diubah)	{}: the points of this DTM are stored in string file "{}"{}. Choose file "{}" together with this .dtm file (do not rename them)
+{}: versi {} belum didukung (yang didukung: Version 4.0)	{}: version {} is not supported yet (supported: Version 4.0)
+{}: {} blok baru{}	{}: {} new blocks{}
+↳ tambahan	↳ incremental
+{} di pusat pandangan	{} at the view centre
+{}° ke {}°	{}° to {}°
+Bidang mendatar RL {} m, tebal {} m	Horizontal plane RL {} m, thickness {} m
+Strike {}°, dip {}° ke {}°, geser {} m, tebal {} m	Strike {}°, dip {}° to {}°, offset {} m, thickness {} m
+{} · {} ({} lubang)	{} · {} ({} holes)
+Belum terklasifikasi	Unclassified
+Block model ini belum punya hasil estimasi. Jalankan Model Estimation dulu	This block model has no estimation results yet. Run Model Estimation first
+kadar kosong {}	empty grade {}
+permukaan {}	surface {}
+di luar jangkauan DTM {}	outside the DTM extent {}
+ke	to
+Hitung klasifikasi	Calculate classification
+Inferred: blok terestimasi lainnya	Inferred: all other estimated blocks
+Ini usulan geostatistik, bukan keputusan klasifikasi. Penetapan kelas tetap wewenang Competent Person (KCMI, JORC), yang juga menimbang kemenerusan geologi, QA/QC, densitas, dan kelayakan tambang	This is a geostatistical proposal, not a classification decision. Assigning classes remains with the Competent Person (KCMI, JORC), who also weighs geological continuity, QA/QC, density, and mineability
+Komposit minimum	Minimum composites
+Lubang bor minimum	Minimum drill holes
+Spasi bor maksimum	Maximum drill spacing
+Pass maksimum	Maximum pass
+SOR minimum	Minimum SOR
+KE minimum	Minimum KE
+Pass pencarian terjauh yang masih diterima	Highest search pass still accepted
+Komposit yang dipakai mengestimasi satu blok	Composites used to estimate one block
+Ukuran keyakinan yang dipilih di atas	The confidence measure chosen above
+Lubang berbeda yang kompositnya dipakai blok itu	Different holes whose composites inform the block
+Jarak rata-rata tiap lubang ke lubang terdekat di sekitar blok	Average distance from each hole to its nearest hole around the block
+Klasifikasi keyakinan	Confidence classification
+Ukuran keyakinan	Confidence measure
+Usulan kelas dari hasil estimasi. Blok di luar semua solid tidak diberi kelas	Proposed classes from the estimation results. Blocks outside every solid get no class
+Atribut {} tidak ada, jadi syaratnya diabaikan	Attribute {} is missing, so its condition is ignored
+Hasilnya menjadi atribut kategori klasifikasi, dan dipakai sebagai pengelompokan laporan	The result becomes the category attribute klasifikasi and is used to group the report
+Tonase dan kadar per kelas keyakinan	Tonnes and grade per confidence class
+Pemeriksaan data: {} temuan, {} di antaranya baris yang dibuang. Lihat Validasi data	Data check: {} findings, {} of them rows that were dropped. See Data validation
+{}: Strike {}° Dip {}° geser {} m, tebal {} m, {} komposit dari {} lubang, rata-rata {}, CV {}	{}: Strike {}° Dip {}° offset {} m, thickness {} m, {} composites from {} holes, mean {}, CV {}
+{}: Strike {}° Dip {}° geser {} m, tebal {} m, {} komposit dari {} lubang	{}: Strike {}° Dip {}° offset {} m, thickness {} m, {} composites from {} holes
+Run {} selesai. {} blok terestimasi	Run {} finished. {} blocks estimated
+Run {} selesai	Run {} finished
+Usulan: GT {} kali lebih menerus di sumbu ini daripada tegak lurusnya	Suggestion: GT is {} times more continuous along this axis than across it
+{} (aktif)	{} (active)
+Topografi {}	Topography {}
+Block model {}: {} blok, {} m	Block model {}: {} blocks, {} m
+di dalam string {}	inside string {}
+tanpa	none
+Ekspor .mdl	Export .mdl
+Block model (.mdl)	Block model (.mdl)
+Untuk Surpac: semua blok beserta atributnya	For Surpac: all blocks with their attributes
+Untuk Surpac: semua blok beserta atribut aslinya dan hasil estimasi	For Surpac: all blocks with their original attributes and the estimation results
+{} blok berukuran tidak standar di berkas .mdl	{} blocks with a non-standard size in the .mdl file
+Atribut baru di .mdl: {}	New attributes in the .mdl: {}
+Klik untuk menjadikannya arah major	Click to make it the major direction
+Pitch {}°, azimuth {}° menunjam {}°: range {} m	Pitch {}°, azimuth {}° plunging {}°: range {} m
+0 blok	0 blocks
+di luar {}	outside {}
+di dalam {}	inside {}
+poligon di dalam {}	polygon inside {}
+poligon di luar {}	polygon outside {}
+Belum ada block model	No block model yet
+Block model kosong	The block model is empty
+Area block model terlalu besar untuk berkas .mdl ({} tingkat, paling banyak 19)	The block model area is too large for a .mdl file ({} levels, at most 19)
+{} blok tidak sejajar dengan kisi octree Surpac, jadi .mdl tidak bisa ditulis. Pakai ekspor CSV	{} blocks are not aligned with the Surpac octree grid, so the .mdl cannot be written. Use the CSV export
+Waste (di luar solid)	Waste (outside solids)
+demo hanya berjalan di proyek latihan	the demo only runs in the training project
+Belum pernah dipakai untuk pekerjaan nyata. Cocokkan hasilnya dengan GC-Ex Drill Hole yang biasa dulu	Not yet used for real work. Check its results against the regular GC-Ex Drill Hole first
+Proyeknya (.prj) bisa dibuka di kedua versi	Projects (.prj) open in both versions
+Skala ≈	Scale ≈
+{} +	{} +
+Strike {}° Dip {}° geser {} m, tebal {} m, {} komposit dari {} lubang, rata-rata {}, CV {}	Strike {}° Dip {}° offset {} m, thickness {} m, {} composites from {} holes, mean {}, CV {}
+Strike {}° Dip {}° geser {} m, tebal {} m, {} komposit dari {} lubang	Strike {}° Dip {}° offset {} m, thickness {} m, {} composites from {} holes
+Mendatar RL {}, tebal {} m, {} komposit dari {} lubang	Horizontal RL {}, thickness {} m, {} composites from {} holes
+Mendatar RL {}, tebal {} m, {} komposit dari {} lubang, rata-rata {}, CV {}	Horizontal RL {}, thickness {} m, {} composites from {} holes, mean {}, CV {}
+Demo Mulai dari nol	Demo: Start from scratch
+Log sesi	Session log
+{} terbuka: {} lubang, {} interval assay	{} opened: {} holes, {} assay intervals
+Tampilan Split	Split view
+Tampilan Level plan	Level plan view
+Tampilan Penampang	Section view
+Tampilan Long section	Long section view
+Tampilan Log	Log view
+Tampilan Geostatistik	Geostatistics view
+Tampilan Studio Estimasi	Estimation studio view
+Tampilan Reporting	Reporting view
+Tampilan Layout	Layout view
+Tampilan 3D	3D view
+baik	good
+teratas	top
+Usulan otomatis {}	Automatic proposal {}
+Desain pit {}	Pit design {}
+sembunyi	hidden
+B–T	W–E
+U–S	N–S
+Desain pit {} dimasukkan: {}	Pit design {} added: {}

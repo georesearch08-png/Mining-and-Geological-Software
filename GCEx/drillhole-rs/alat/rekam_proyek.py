@@ -34,8 +34,9 @@ def masukan():
     f = [(1, 3, 2), (1, 4, 3), (5, 6, 7), (5, 7, 8), (1, 2, 6), (1, 6, 5), (2, 3, 7), (2, 7, 6), (3, 4, 8), (3, 8, 7), (4, 1, 5), (4, 5, 8)]
     (H / 'mini_wf.obj').write_text('# wireframe rekaan\n' + ''.join('v %.3f %.3f %.3f\n' % p for p in v) + ''.join('f %d %d %d\n' % p for p in f))
 class Halaman:
+    def __init__(s, ubah=lambda t: t): s.ubah = ubah
     def __enter__(s):
-        T = Path(tempfile.mkdtemp()); (T / 'index.html').write_bytes((G / 'app-dh/index.html').read_bytes()); P = random.randint(9400, 9899)
+        T = Path(tempfile.mkdtemp()); (T / 'index.html').write_text(s.ubah((G / 'app-dh/index.html').read_text(encoding='utf-8')), encoding='utf-8'); P = random.randint(9400, 9899)
         s.srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(P), '--bind', '127.0.0.1'], cwd=T, stdout=-3, stderr=-3); time.sleep(1)
         s.pw = sync_playwright().start(); b = s.pw.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
         s.pg = pg = b.new_page(viewport={'width': 1200, 'height': 700}); pg.on('dialog', lambda x: x.accept())

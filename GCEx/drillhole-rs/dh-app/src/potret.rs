@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, channel};
 
 type Adegan = (&'static str, fn(&mut App));
-const ADEGAN: [Adegan; 36] = [
+const ADEGAN: [Adegan; 56] = [
     ("1-mulai", |_| {}),
     ("2-3d", |a| a.buka(crate::awal::baca_latihan(Jalur::Nol).unwrap())),
     ("3-penampang", |a| {
@@ -151,7 +151,110 @@ const ADEGAN: [Adegan; 36] = [
         k.buka_skenario();
         k.uji_skenario(None, &Default::default());
     }),
+    ("37-reporting", |a| {
+        a.meja.tanya = None;
+        a.buka(crate::awal::baca_latihan(Jalur::Lanjut).unwrap());
+        a.impor_blok(contoh("SIM_BM_GC_kadar.csv").remove(0), &Default::default());
+        a.ke_tab(Tab::Lapor);
+    }),
+    ("38-reporting-constraint", |a| {
+        a.kerja.as_mut().unwrap().pilih = "rep";
+        a.impor_lapangan(Peran::Topo, contoh("SIM_topo_akhir_juni.dxf"), &Default::default());
+        let k = a.kerja.as_mut().unwrap();
+        k.lapor.bagian = crate::lapor::Bagian::Batas;
+        k.hitung_lapor(&Default::default());
+    }),
+    ("39-reporting-hasil", |a| {
+        let k = a.kerja.as_mut().unwrap();
+        k.hitung_lapor(&Default::default());
+        a.impor_lapangan(Peran::Topo, contoh("SIM_topo_akhir_juli.dxf"), &Default::default());
+    }),
+    ("40-reporting-progres", |a| {
+        let k = a.kerja.as_mut().unwrap();
+        k.lapor.bagian = crate::lapor::Bagian::Progres;
+        k.lapor.prog.topo_ke_topo = true;
+        k.hitung_lapor(&Default::default());
+    }),
+    ("41-blok-terlapor", |a| {
+        let k = a.kerja.as_mut().unwrap();
+        (k.lapor.bagian, k.lapor.hanya) = (crate::lapor::Bagian::Batas, true);
+        k.bm.as_mut().unwrap().mulai = 0;
+        a.ke_tab(Tab::TigaD);
+        a.arah([-1.0, -1.0, 0.9]);
+    }),
+    ("42-layout-3d", |a| {
+        let k = a.kerja.as_mut().unwrap();
+        k.lapor.hanya = false;
+        a.ke_tab(Tab::Lembar);
+        simpan_lembar(a, "layout-3d");
+    }),
+    ("43-layout-denah", |a| {
+        a.ke_tab(Tab::Denah);
+        let k = a.kerja.as_mut().unwrap();
+        k.elevasi = 190.0;
+        let w = std::sync::Arc::make_mut(&mut k.proyek.work);
+        w["map"] = serde_json::json!({"title": "Block model GC, RL 190", "sub": "Data latihan", "auth": "Geologis latihan", "paper": "A3L"});
+    }),
+    ("44-layout-denah-lembar", |a| {
+        a.ke_tab(Tab::Lembar);
+        simpan_lembar(a, "layout-denah");
+    }),
+    ("45-penampang", |a| {
+        a.ke_tab(Tab::Penampang);
+        std::sync::Arc::make_mut(&mut a.kerja.as_mut().unwrap().proyek.work)["map"]["paper"] = "A4P".into();
+    }),
+    ("46-layout-penampang", |a| {
+        a.ke_tab(Tab::Lembar);
+        a.kerja.as_mut().unwrap().lembar.skala = Some(1000.0);
+        simpan_lembar(a, "layout-penampang");
+    }),
+    ("47-terang-3d", |a| {
+        a.uji_tema = Some((0, false));
+        a.ke_tab(Tab::TigaD);
+    }),
+    ("48-terang-studio", |a| a.ke_tab(Tab::Studio)),
+    ("49-oksida-split", |a| {
+        a.uji_tema = Some((3, false));
+        a.ke_tab(Tab::Split);
+    }),
+    ("50-malakit-gelap-reporting", |a| {
+        a.uji_tema = Some((2, true));
+        a.ke_tab(Tab::Lapor);
+    }),
+    ("51-demo-pembuka", |a| {
+        a.uji_tema = Some((0, true));
+        a.demo_mulai(Jalur::Nol, 0);
+    }),
+    ("52-demo-kriging", |a| a.demo_mulai(Jalur::Nol, 11)),
+    ("53-klasifikasi", |a| {
+        a.demo_henti();
+        a.kerja.as_mut().unwrap().pilih = "rep";
+        a.ke_tab(Tab::Lapor);
+    }),
+    ("54-klasifikasi-inggris", |a| {
+        crate::bahasa::setel(1);
+        let k = a.kerja.as_mut().unwrap();
+        let mut o = dh_core::kelas::Ambang::default();
+        (o.s[0].ukuran, o.s[1].ukuran) = (0.6, 0.2);
+        k.pasang_kelas(o);
+        let r = k.lapor.atur.as_mut().unwrap();
+        (r.grup, r.kat_attr) = (dh_core::reporting::Kelompok::Kategori, dh_core::kelas::ATRIBUT.into());
+        r.cutoff = "0, 0.5, 1, 2, 3".into();
+        k.hitung_lapor(&Default::default());
+    }),
+    ("55-inggris-3d", |a| a.ke_tab(Tab::Split)),
+    ("56-demo-reporting", |a| {
+        crate::bahasa::setel(0);
+        a.demo_mulai(Jalur::Lanjut, 10)
+    }),
 ];
+/// Berkas PDF dan PNG yang akan diterima pengguna, untuk dilihat di samping potretnya.
+fn simpan_lembar(a: &mut App, n: &str) {
+    let d = std::env::temp_dir();
+    a.simpan_lembar(&d.join(format!("{n}.pdf")), true);
+    a.simpan_lembar(&d.join(format!("{n}.png")), false);
+    assert!(a.meja.galat.is_none(), "{:?}", a.meja.galat);
+}
 fn contoh(n: &str) -> Vec<PathBuf> {
     vec![PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/tutorial-gcex/data")).join(n)]
 }
@@ -168,7 +271,7 @@ impl Potret {
         let i = a.iter().position(|x| x == "--potret")?;
         let folder = PathBuf::from(a.get(i + 1)?);
         std::fs::create_dir_all(&folder).unwrap();
-        Some(Potret { folder, ke: 0, bingkai: 0, rx: None })
+        Some(Potret { folder, ke: std::env::var("POTRET_MULAI").ok().and_then(|n| n.parse().ok()).unwrap_or(0), bingkai: 0, rx: None })
     }
     pub fn detak(&mut self, a: &mut App, ctx: &egui::Context) {
         ctx.request_repaint();
@@ -180,12 +283,15 @@ impl Potret {
             }
             return;
         }
-        if self.bingkai > 0 && (a.ket_sibuk().is_some() || a.kerja.as_ref().is_some_and(crate::Kerja::model_sibuk)) {
+        if self.bingkai > 0 && (a.ket_sibuk().is_some() || a.kerja.as_ref().is_some_and(crate::Kerja::model_sibuk) || a.demo_jalan()) {
             return;
         }
         self.bingkai += 1;
         if self.bingkai == 1 {
             f(a);
+            if let Some((i, g)) = a.uji_tema.take() {
+                crate::tema::setel(ctx, i, g);
+            }
         } else if self.bingkai == 8 {
             let (tx, rx) = channel();
             self.rx = Some(rx);
