@@ -330,3 +330,19 @@ fn impor_header_tidak_baku() {
     assert_eq!(d["gcat"], json!({"Batuan": "lith", "Ubahan": "alt"}));
     assert_eq!(d["raw"]["t"]["collar"]["map"], json!(["id", "x", "y", "z", "dep", "dip", "az", "pu"]));
 }
+
+/// Kadar negatif ditandai: di atas kadar positif terkecil kolomnya (atau ≤ −90) = tanpa assay, selain itu = batas deteksi.
+#[test]
+fn kadar_negatif_ditandai() {
+    let hd0: Vec<String> = ["Hole_ID", "From", "To", "Au"].iter().map(|s| s.to_string()).collect();
+    let rows: Vec<Vec<String>> = [["K1", "0", "2", "0.01"], ["K1", "2", "4", "-1"], ["K1", "4", "6", "-0.005"], ["K1", "6", "8", "-99"], ["K1", "8", "10", "1.5"]]
+        .iter()
+        .map(|r| r.iter().map(|s| s.to_string()).collect())
+        .collect();
+    let tb = Csv { sep: '.', hd: hd0.iter().map(|h| h.to_lowercase()).collect(), hd0, rows };
+    let map = vg_guess("assay", &tb, &HashMap::new());
+    let tp: HashMap<&str, TabelPeta> = [("assay", TabelPeta { tb: &tb, map: &map })].into_iter().collect();
+    let r = vg_check(&tp, &HashSet::new());
+    let iss: Vec<(usize, usize, &str)> = r["assay"].iss.iter().filter(|q| q.c == 3).map(|q| (q.r, q.c, q.rule)).collect();
+    assert_eq!(iss, [(1, 3, "Nilai negatif: dibaca tanpa assay"), (2, 3, "Nilai negatif: dibaca batas deteksi"), (3, 3, "Nilai negatif: dibaca tanpa assay")]);
+}

@@ -14,6 +14,8 @@ Kasus (data sintetis dibuat di folder sementara; tidak ada data nyata):
   9. Layar mulai: tampil saat project kosong, impor lewat tombolnya, lalu hilang; ikut bahasa (0.40.5).
   10. Tampilan ringkas: pita kadar di toolbar, kelompok kosong satu baris, status tanpa isian kosong, penampang tanpa data, tanpa garis tebal di sisi kiri kartu (0.40.6).
   11. Bahasa Inggris: semua teks, petunjuk, dialog project dan kanvas bebas kata Indonesia; kompas N / E / S / W (0.40.6).
+  12. Kadar negatif di atas kadar terkecil kolomnya (-1, -2 di kolom Au berisi 0,01) = kode tanpa assay, bukan batas
+      deteksi 1 g/t; -0,005 dan -1 di kolom Cu_ppm berisi >= 3 tetap nilai DL                    (bug 0.40.6).
 
 Pakai : python tools/uji/uji_regresi_ow.py [--html path/ke/index.html]
 Perlu : playwright + chromium (python -m playwright install chromium).
@@ -323,6 +325,19 @@ async def k11_inggris(br, GC):
     return ok, {'sisa': sisa[:25], 'jumlah sisa': len(sisa), 'teks': len(teks), 'kompas': kompas, 'nama': nama, 'galat': g[:3]}
 
 
+async def k12_kode_negatif(br):
+    c = tulis('neg_collar.csv', [['Hole_ID', 'Easting', 'Northing', 'RL', 'Total_depth'], ['GC_90', 1000, 2000, 250, 10]])
+    a = tulis('neg_assay.csv', [['Hole_ID', 'From', 'To', 'Au', 'Cu_ppm'], ['GC_90', 0, 2, 0.01, 5], ['GC_90', 2, 4, -1, -1],
+                                ['GC_90', 4, 6, -2, 12], ['GC_90', 6, 8, -0.005, 3], ['GC_90', 8, 10, 1.5, 8]])
+    ctx = await br.new_context(viewport={'width': 1400, 'height': 900}); pg, er = await buka(ctx)
+    await impor(pg, {'collar': c, 'assay': a}, 'Negatif')
+    r = await pg.evaluate("()=>({v:DS[0].ael.GC_90.map(q=>q.v),au:[...DS[0].holes[0].au],dlx:DS[0].dlx,log:document.body.textContent.includes('dibaca sebagai kode tanpa assay: Au 2')})")
+    g = await galat(pg, er); await ctx.close()
+    harap = [{'Au': 0.01, 'Cu_ppm': 5}, {'Cu_ppm': 1}, {'Cu_ppm': 12}, {'Au': 0.005, 'Cu_ppm': 3}, {'Au': 1.5, 'Cu_ppm': 8}]
+    ok = r['v'] == harap and r['au'] == [0.01, 0, 0, 0.005, 1.5] and r['dlx'] == {'Au': 0.005, 'Cu_ppm': 1} and r['log'] and not g
+    return ok, {**r, 'galat': g}
+
+
 async def main():
     print(f'Uji regresi Ore Works: {HTML}')
     GC, EK = data_kampanye(); DR = data_drape(); BK = data_bukit()
@@ -339,7 +354,8 @@ async def main():
                  ('8 tema GC-Ex native bawaan, warna penampang asli', lambda: k8_tema(br, GC)),
                  ('9 layar mulai project kosong', lambda: k9_mulai(br, GC)),
                  ('10 tampilan ringkas', lambda: k10_ringkas(br, GC)),
-                 ('11 bahasa Inggris lengkap', lambda: k11_inggris(br, GC))]
+                 ('11 bahasa Inggris lengkap', lambda: k11_inggris(br, GC)),
+                 ('12 kadar negatif di atas kadar terkecil = kode tanpa assay', lambda: k12_kode_negatif(br))]
         for nm, fn in jalur:
             try:
                 r = await fn()

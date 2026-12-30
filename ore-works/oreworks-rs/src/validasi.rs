@@ -675,6 +675,11 @@ pub fn vg_check(t: &HashMap<&str, TabelPeta>, prev: &HashSet<String>) -> HashMap
             let isid = ix(tp, "sid");
             let el: Vec<usize> = tp.map.iter().enumerate().filter(|(_, r)| *r == "el" || *r == "au").map(|(i, _)| i).collect();
             let mut sids: HashMap<String, usize> = HashMap::new();
+            // kadar positif terkecil per kolom: negatif yang lebih besar dari itu = kode tanpa assay (lihat `bor::dl_num`)
+            let mp: HashMap<usize, f64> = el
+                .iter()
+                .map(|&c| (c, tb.rows.iter().map(|r| vg_num(sel(r, c), sp)).filter(|v| *v > 0.0).fold(f64::INFINITY, f64::min)))
+                .collect();
             for (i, r) in tb.rows.iter().enumerate() {
                 for &c in &el {
                     let Some(s) = sel(r, c) else { continue };
@@ -690,6 +695,9 @@ pub fn vg_check(t: &HashMap<&str, TabelPeta>, prev: &HashSet<String>) -> HashMap
                         o.add(i, c, 'W', "Nilai bukan angka", format!("\"{x}\" bukan angka"));
                     } else if Some(c) == iau && v > 500.0 {
                         o.add(i, c, 'W', "Au sangat tinggi", format!("Au {} sangat tinggi: cek satuan / salah ketik", js_angka(v)));
+                    } else if v < 0.0 {
+                        let m = if v <= -90.0 || -v > mp[&c] { "Nilai negatif: dibaca tanpa assay" } else { "Nilai negatif: dibaca batas deteksi" };
+                        o.add(i, c, 'W', m, m.into());
                     }
                 }
                 if let Some(c) = isid {

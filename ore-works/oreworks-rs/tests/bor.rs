@@ -379,3 +379,19 @@ fn project_baru_membawa_unsur_bawaan() {
     let ch = rapikan(d, &mut kp_bawaan(None, vec![]), &fm).kanal.unwrap();
     assert_eq!(ch.els, ["Au_ppm", "Ag_ppm", "Cu_ppm", "Pb_ppm", "Zn_ppm", "Au_g/t", "Cu_pct"]);
 }
+
+/// −1 / −2 di kolom Au yang kadar positif terkecilnya 0,01 = kode tanpa assay, bukan batas deteksi 1 g/t;
+/// −0,005 (di bawah kadar terkecil) dan −1 di kolom Cu_ppm berisi ≥ 3 tetap dibaca sebagai nilai DL.
+#[test]
+fn negatif_di_atas_kadar_terkecil_adalah_kode_tanpa_assay() {
+    let collar = "Hole_ID,East,North,RL,Depth\nK1,500000,9100000,100,10\n";
+    let assay = "Hole_ID,From,To,Au,Cu_ppm\nK1,0,2,0.01,5\nK1,2,4,-1,-1\nK1,4,6,-2,12\nK1,6,8,-0.005,3\nK1,8,10,1.5,8\n";
+    let f = [b("collar.csv", collar, "collar"), b("assay.csv", assay, "assay")];
+    let (d, _) = ds_build(&f, "uji", "upsert", "auto", None, &HashMap::new());
+    // tanpa assay diperlakukan seperti −99: kadar tampilan 0 dan tidak ada nilai unsur pada interval itu
+    assert_eq!(au(hole(&d, "K1")), vec![Some(0.01_f64), Some(0.0_f64), Some(0.0_f64), Some(0.005_f64), Some(1.5_f64)]);
+    let v: Vec<&J> = d["ael"]["K1"].as_array().unwrap().iter().map(|x| &x["v"]).collect();
+    assert_eq!(v, [&serde_json::json!({"Au": 0.01, "Cu_ppm": 5.0}), &serde_json::json!({"Cu_ppm": 1.0}), &serde_json::json!({"Cu_ppm": 12.0}), &serde_json::json!({"Au": 0.005, "Cu_ppm": 3.0}), &serde_json::json!({"Au": 1.5, "Cu_ppm": 8.0})]);
+    assert_eq!(d["dlx"], serde_json::json!({"Au": 0.005, "Cu_ppm": 1.0}));
+    assert_eq!(d["warn"], serde_json::json!(["1 lubang tanpa survey → dianggap vertikal", "2 nilai negatif di atas kadar terkecil kolomnya dibaca sebagai kode tanpa assay: Au 2"]));
+}

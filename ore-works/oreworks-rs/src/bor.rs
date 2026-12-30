@@ -448,6 +448,9 @@ pub fn desurvey(c: &Collar, st: &[Survey], max_d: f64) -> Vec<Titik> {
 struct Dls {
     n: usize,
     dl: JsObj<f64>,
+    /// nilai negatif yang dibaca sebagai kode tanpa assay (jumlah, dan jumlah per kolom)
+    nk: usize,
+    kode: JsObj<usize>,
 }
 
 fn num(s: Option<&str>, sep: char) -> f64 {
@@ -462,7 +465,8 @@ fn num(s: Option<&str>, sep: char) -> f64 {
 }
 
 /// `dlNum`: "<x" / "≤x" / nilai negatif = di bawah batas deteksi → x (dicatat), ">x" → x, ≤ −90 → kosong.
-fn dl_num(v: Option<&str>, sep: char, st: Option<&mut Dls>, col: Option<&str>) -> f64 {
+/// Negatif yang besarnya melebihi kadar positif terkecil kolom (`mp`), mis. −1 di kolom Au berisi 0,01 = kode tanpa assay.
+fn dl_num(v: Option<&str>, sep: char, st: Option<&mut Dls>, col: Option<&str>, mp: f64) -> f64 {
     let s0 = js_trim(v.unwrap_or(""));
     if s0.is_empty() {
         return f64::NAN;
@@ -482,6 +486,16 @@ fn dl_num(v: Option<&str>, sep: char, st: Option<&mut Dls>, col: Option<&str>) -
     }
     if x < 0.0 {
         if x <= -90.0 {
+            return f64::NAN;
+        }
+        if -x > mp {
+            if let Some(st) = st {
+                st.nk += 1;
+                if let Some(col) = col {
+                    let lama = st.kode.get(col).copied().unwrap_or(0);
+                    st.kode.set(col, lama + 1);
+                }
+            }
             return f64::NAN;
         }
         x = -x;
@@ -685,7 +699,7 @@ pub fn ds_build(files: &[Berkas], nm: &str, mode: &str, kind: &str, origin: Opti
                             continue;
                         }
                         kk += 1;
-                        if dl_num(Some(v), sep, None, None).is_finite() {
+                        if dl_num(Some(v), sep, None, None, f64::INFINITY).is_finite() {
                             nn += 1;
                         }
                         if kk >= 400 {
@@ -697,6 +711,20 @@ pub fn ds_build(files: &[Berkas], nm: &str, mode: &str, kind: &str, origin: Opti
                 .collect();
             acols = ec.iter().map(|&i| hd0[i].clone()).collect();
             let nama_au = hd0.get(iau).cloned();
+            let mp: Vec<f64> = (0..hd.len())
+                .map(|i| {
+                    let mut m = f64::INFINITY;
+                    if i == iau || ec.contains(&i) {
+                        for r in &rows {
+                            let x = num(r.get(i).map(|s| s.as_str()), sep);
+                            if x > 0.0 && x < m {
+                                m = x;
+                            }
+                        }
+                    }
+                    m
+                })
+                .collect();
             for r in &rows {
                 let Some(id) = id_of(r) else { continue };
                 let (a, b) = (n(r, ifr), n(r, ito));
@@ -704,11 +732,11 @@ pub fn ds_build(files: &[Berkas], nm: &str, mode: &str, kind: &str, origin: Opti
                     continue;
                 }
                 let st = if ec.contains(&iau) { None } else { Some(&mut dls) };
-                let au = dl_num(r.get(iau).map(|s| s.as_str()), sep, st, nama_au.as_deref());
+                let au = dl_num(r.get(iau).map(|s| s.as_str()), sep, st, nama_au.as_deref(), mp.get(iau).copied().unwrap_or(f64::INFINITY));
                 a_.atau_baru(&id, Vec::new).push(Interval { f: a, t: b, au });
                 let mut v = JsObj::new();
                 for &i in &ec {
-                    let x = dl_num(r.get(i).map(|s| s.as_str()), sep, Some(&mut dls), Some(&hd0[i]));
+                    let x = dl_num(r.get(i).map(|s| s.as_str()), sep, Some(&mut dls), Some(&hd0[i]), mp[i]);
                     if x.is_finite() {
                         v.set(&hd0[i], x);
                     }
@@ -906,6 +934,13 @@ pub fn ds_build(files: &[Berkas], nm: &str, mode: &str, kind: &str, origin: Opti
     if dls.n > 0 {
         let rinci = if dls.dl.is_empty() { String::new() } else { format!(": {}", dls.dl.iter().map(|(k, v)| format!("{k} {}", js_angka(*v))).collect::<Vec<_>>().join(", ")) };
         used.push(format!("{} nilai di bawah batas deteksi (\"<x\" atau negatif) dibaca sebagai nilai DL{rinci}", crate::fmt_ribu(dls.n)));
+    }
+    if dls.nk > 0 {
+        warn.push(format!(
+            "{} nilai negatif di atas kadar terkecil kolomnya dibaca sebagai kode tanpa assay: {}",
+            crate::fmt_ribu(dls.nk),
+            dls.kode.iter().map(|(k, v)| format!("{k} {}", crate::fmt_ribu(*v))).collect::<Vec<_>>().join(", ")
+        ));
     }
     let info = format!("{}{} lubang ber-assay", if merged > 0 { format!("{merged} lubang lama diperbarui assay-nya · ") } else { String::new() }, a_.len());
     for v in ge.values_mut() {
