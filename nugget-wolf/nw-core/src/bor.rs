@@ -17,6 +17,8 @@ pub enum JenisBor {
     Assay,
     /// interval litologi di tabel terpisah dari assay
     Geologi,
+    /// interval pengukuran density di tabel terpisah dari assay
+    Density,
 }
 impl JenisBor {
     pub fn nama(self) -> &'static str {
@@ -25,6 +27,7 @@ impl JenisBor {
             JenisBor::Survey => "Survey",
             JenisBor::Assay => "Assay",
             JenisBor::Geologi => "Geologi",
+            JenisBor::Density => "Density",
         }
     }
 }
@@ -45,10 +48,16 @@ pub struct PetaBor {
     pub kadar: Option<usize>,
     /// kolom litologi / domain di tabel assay
     pub domain: Option<usize>,
+    pub density: Option<usize>,
+    /// kolom kadar unsur lain di tabel assay
+    pub lain: Vec<usize>,
 }
 impl PetaBor {
     pub fn tebak(t: &Tabel) -> PetaBor {
+        let kadar = crate::data::Peta::komposit(t).kadar;
         PetaBor {
+            density: t.cari(crate::data::DENSITY),
+            lain: crate::data::kolom_lain(t, kadar),
             id: t.cari(ID),
             x: t.cari(X),
             y: t.cari(Y),
@@ -58,7 +67,7 @@ impl PetaBor {
             az: t.cari(AZ),
             dari: t.cari(DARI),
             sampai: t.cari(SAMPAI),
-            kadar: crate::data::Peta::komposit(t).kadar,
+            kadar,
             domain: t.cari(DOMAIN).or_else(|| t.cari(&["LITH", "LITHO", "LITHOLOGY", "LITOLOGI", "ROCK", "BATUAN", "CODE", "KODE", "LAYER", "LAPISAN"])),
         }
     }
@@ -67,7 +76,13 @@ impl PetaBor {
         if self.id.is_none() {
             None
         } else if self.dari.is_some() && self.sampai.is_some() && self.x.is_none() {
-            if self.kadar.is_none() && self.domain.is_some() { Some(JenisBor::Geologi) } else { Some(JenisBor::Assay) }
+            if self.kadar.is_none() && self.density.is_some() {
+                Some(JenisBor::Density)
+            } else if self.kadar.is_none() && self.domain.is_some() {
+                Some(JenisBor::Geologi)
+            } else {
+                Some(JenisBor::Assay)
+            }
         } else if self.dip.is_some() && self.az.is_some() && self.x.is_none() {
             Some(JenisBor::Survey)
         } else if self.x.is_some() && self.y.is_some() && self.z.is_some() && self.kadar.is_none() && self.dari.is_none() {
@@ -83,6 +98,7 @@ impl PetaBor {
                 JenisBor::Survey => self.dalam.is_some() && self.dip.is_some() && self.az.is_some(),
                 JenisBor::Assay => self.dari.is_some() && self.sampai.is_some() && self.kadar.is_some(),
                 JenisBor::Geologi => self.dari.is_some() && self.sampai.is_some() && self.domain.is_some(),
+                JenisBor::Density => self.dari.is_some() && self.sampai.is_some() && self.density.is_some(),
             }
     }
 }
@@ -109,6 +125,14 @@ pub struct Sampel {
     pub domain: String,
 }
 
+/// Assay satu unsur tambahan, dari tabel yang sama dengan `DataBor::assay`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct AssayLain {
+    pub kolom_kadar: String,
+    pub assay: Vec<Sampel>,
+    pub di_bawah_deteksi: usize,
+    pub tanpa_kadar: usize,
+}
 /// Tiga tabel bor yang sudah dibaca.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct DataBor {
@@ -123,8 +147,33 @@ pub struct DataBor {
     pub ada_domain: bool,
     pub di_bawah_deteksi: usize,
     pub tanpa_kadar: usize,
+    pub lain: Vec<AssayLain>,
+    /// pengukuran density (di `kadar`), dari kolom di tabel assay atau tabel sendiri
+    pub density: Vec<Sampel>,
 }
 impl DataBor {
+    /// Data bor yang sama dengan assay unsur tambahan ke-`i`.
+    pub fn unsur_lain(&self, i: usize) -> DataBor {
+        let l = self.lain[i].clone();
+        DataBor { assay: l.assay, kolom_kadar: l.kolom_kadar, di_bawah_deteksi: l.di_bawah_deteksi, tanpa_kadar: l.tanpa_kadar, lain: vec![], density: vec![], ..self.clone() }
+    }
+    /// Komposit density, dengan domain seperti komposit kadar. Kosong bila tidak ada pengukuran.
+    pub fn komposit_density(&self, w: &[Padat], o: &OpsiKomposit) -> Vec<Komposit> {
+        if self.density.is_empty() {
+            return vec![];
+        }
+        let mut assay = self.density.clone();
+        if self.ada_domain {
+            // tabel density tidak punya litologi: ikut interval assay yang memuat titik tengahnya
+            let mut per: HashMap<&str, Vec<&Sampel>> = HashMap::new();
+            self.assay.iter().for_each(|s| per.entry(&s.id).or_default().push(s));
+            for s in assay.iter_mut().filter(|s| s.domain.is_empty()) {
+                let t = (s.dari + s.sampai) / 2.0;
+                s.domain = per.get(s.id.as_str()).and_then(|l| l.iter().find(|l| l.dari <= t && t < l.sampai)).map_or(String::new(), |l| l.domain.clone());
+            }
+        }
+        komposit(&DataBor { assay, lain: vec![], density: vec![], ..self.clone() }, w, o).map_or(vec![], |x| x.0)
+    }
     /// Spasi bor: median jarak mendatar tiap collar ke collar terdekatnya.
     pub fn spasi(&self) -> Option<f64> {
         let c = &self.collar;
@@ -165,34 +214,44 @@ impl DataBor {
                 self.survey.len()
             }
             JenisBor::Assay => {
-                (self.di_bawah_deteksi, self.tanpa_kadar) = (0, 0);
-                let mut o = vec![];
-                for r in t.baris.iter().filter(|r| !id(r).is_empty()) {
-                    let (Some(a), Some(b)) = (angka(isi(r, m.dari)), angka(isi(r, m.sampai))) else { continue };
-                    if b <= a {
-                        continue;
+                let baca = |kolom: Option<usize>| {
+                    let mut o = AssayLain { kolom_kadar: kolom.map(|k| t.kolom[k].clone()).unwrap_or_default(), ..Default::default() };
+                    for r in t.baris.iter().filter(|r| !id(r).is_empty()) {
+                        let (Some(a), Some(b)) = (angka(isi(r, m.dari)), angka(isi(r, m.sampai))) else { continue };
+                        if b <= a {
+                            continue;
+                        }
+                        let k = match kadar(isi(r, kolom)) {
+                            Kadar::Ada(v) => Some(v),
+                            Kadar::Bdl(v) => {
+                                o.di_bawah_deteksi += 1;
+                                Some(v)
+                            }
+                            Kadar::Kosong => {
+                                o.tanpa_kadar += 1;
+                                None
+                            }
+                        };
+                        o.assay.push(Sampel { id: id(r), dari: a, sampai: b, kadar: k, domain: kode(isi(r, m.domain)) });
                     }
-                    let k = match kadar(isi(r, m.kadar)) {
-                        Kadar::Ada(v) => Some(v),
-                        Kadar::Bdl(v) => {
-                            self.di_bawah_deteksi += 1;
-                            Some(v)
-                        }
-                        Kadar::Kosong => {
-                            self.tanpa_kadar += 1;
-                            None
-                        }
-                    };
-                    o.push(Sampel { id: id(r), dari: a, sampai: b, kadar: k, domain: kode(isi(r, m.domain)) });
+                    o
+                };
+                let u = baca(m.kadar);
+                (self.kolom_kadar, self.assay, self.di_bawah_deteksi, self.tanpa_kadar) = (u.kolom_kadar, u.assay, u.di_bawah_deteksi, u.tanpa_kadar);
+                self.lain = m.lain.iter().map(|k| baca(Some(*k))).collect();
+                if m.density.is_some() {
+                    self.density = baca(m.density).assay.into_iter().filter(|s| s.kadar.is_some_and(|v| v > 0.0)).collect();
                 }
-                self.kolom_kadar = m.kadar.map(|k| t.kolom[k].clone()).unwrap_or_default();
                 self.ada_domain = m.domain.is_some();
-                self.assay = o;
                 self.assay.len()
             }
             JenisBor::Geologi => {
                 self.geo = t.baris.iter().filter(|r| !id(r).is_empty()).filter_map(|r| Some(Sampel { id: id(r), dari: angka(isi(r, m.dari))?, sampai: angka(isi(r, m.sampai))?, kadar: None, domain: kode(isi(r, m.domain)) })).filter(|s| s.sampai > s.dari).collect();
                 self.geo.len()
+            }
+            JenisBor::Density => {
+                self.density = t.baris.iter().filter(|r| !id(r).is_empty()).filter_map(|r| Some(Sampel { id: id(r), dari: angka(isi(r, m.dari))?, sampai: angka(isi(r, m.sampai))?, kadar: Some(angka(isi(r, m.density)).filter(|v| *v > 0.0)?), domain: String::new() })).filter(|s| s.sampai > s.dari).collect();
+                self.density.len()
             }
         };
         if n == 0 { Err(format!("tidak ada baris {} yang terbaca; periksa pilihan kolom", j.nama())) } else { Ok(n) }
@@ -414,6 +473,22 @@ mod uji {
         b.collar = (0..12).map(|i| Collar { id: i.to_string(), p: [(i % 4) as f64 * 25.0, (i / 4) as f64 * 25.0, 0.0] }).collect();
         b.collar.push(Collar { id: "kembar".into(), p: [0.0, 0.0, 5.0] });
         assert_eq!(b.spasi(), Some(25.0));
+    }
+    #[test]
+    fn unsur_lain_dan_density() {
+        let mut b = DataBor::default();
+        let muat = |b: &mut DataBor, s: &str| { let t = tabel(s); let m = PetaBor::tebak(&t); let j = m.jenis().unwrap(); b.muat(&t, &m, j).unwrap(); j };
+        muat(&mut b, "Hole_ID,X,Y,Z\nA,0,0,100");
+        muat(&mut b, "Hole_ID,From,To,Au,Ag,Lith,SampleNo\nA,0,1,1,10,OX,1\nA,1,2,3,-99,OX,2\nA,2,4,5,30,FR,3");
+        assert_eq!(b.lain.iter().map(|l| (l.kolom_kadar.as_str(), l.tanpa_kadar)).collect::<Vec<_>>(), [("Ag", 1)]);
+        let o = OpsiKomposit { panjang: 2.0, domain: SumberDomain::Kolom, ..Default::default() };
+        let ag: Vec<(f64, f64)> = komposit(&b.unsur_lain(0), &[], &o).unwrap().0.iter().map(|k| (k.p[2], k.kadar)).collect();
+        assert_eq!(ag, [(99.0, 10.0), (97.0, 30.0)]);
+        assert!(b.komposit_density(&[], &o).is_empty());
+        // tabel density terpisah: litologinya ikut interval assay
+        assert_eq!(muat(&mut b, "Hole_ID,From,To,SG\nA,0.5,0.7,2.1\nA,3,3.2,2.7\nA,3.5,3.6,0"), JenisBor::Density);
+        let d: Vec<(f64, String)> = b.komposit_density(&[], &o).into_iter().map(|k| (k.kadar, k.domain)).collect();
+        assert_eq!(d, [(2.1, "OX".to_string()), (2.7, "FR".to_string())]);
     }
     #[test]
     fn jenis_tabel_ditebak() {

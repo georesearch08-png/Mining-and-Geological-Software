@@ -49,20 +49,20 @@ const contoh = ['komposit.csv', 'block_model.csv', 'VN_01.obj', 'VN_02.obj', 'pa
   await klik(p, 488, 496);
   await cocok(p, 'data contoh');
   // kriging dengan setel otomatis, lalu simulasi; bilah kemajuan bergerak terus, jadi layar diam = selesai
-  await klik(p, 43, 364);
+  await klik(p, 43, 401);
   await klik(p, 1175, 775, 120);
   await foto(p, 'kriging');
-  await klik(p, 45, 492);
+  await klik(p, 45, 593);
   await klik(p, 1185, 217, 600);
   await foto(p, 'simulasi');
-  await cocok(p, 'kriging dan simulasi', 101, acuanSim);
+  await cocok(p, 'kriging dan simulasi', 109, acuanSim);
   p = await buka();
   const [f] = await Promise.all([p.waitForEvent('filechooser', { timeout: 30000 }), klik(p, 180, 19)]);
   const kosong = await tenang(p);
   await f.setFiles(contoh);
   await tenang(p, kosong);
   await foto(p, 'impor1');
-  await klik(p, 541, 629);
+  await klik(p, 541, 645);
   await foto(p, 'impor2');
   await klik(p, 541, 691);
   await klik(p, 258, 19);

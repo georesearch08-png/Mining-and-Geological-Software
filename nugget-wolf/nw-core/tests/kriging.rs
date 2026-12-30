@@ -114,8 +114,29 @@ fn acuan_simulasi() {
         std::fs::write(jalur, &isi).unwrap();
     }
     assert_eq!(isi, std::fs::read_to_string(jalur).unwrap().replace("\r\n", "\n"));
-    let l = nw_core::lapor::blok(&b, &t, &h, Some(&s));
-    assert!(l.lines().all(|l| l.split(',').count() == 14) && l.lines().count() == b.len() + 1);
+    let kelas: Vec<_> = b.iter().zip(&x.mutu).map(|(b, m)| m.as_ref().map(|m| x.par().ambang.nilai(b.pas.parse().unwrap(), m))).collect();
+    let density = vec![2.5; b.len()];
+    let u = [nw_core::lapor::Lembar { unsur: "Au", persen: false, kadar: b.iter().map(|b| b.kadar).collect(), pas: b.iter().map(|b| b.pas.as_str()).collect(), nn: &h.nn, mutu: &x.mutu, sim: Some(&s) }];
+    let a = nw_core::lapor::atribut(&b, &t, &u, &density, &kelas);
+    let l = nw_core::lapor::blok(&b, &a);
+    assert!(l.lines().all(|l| l.split(',').count() == 6 + 12 + 5) && l.lines().count() == b.len() + 1);
+    // CSV-nya bisa dibuka lagi: kadar, pass, dan domain sama
+    let c = Tabel::baca(l.as_bytes()).unwrap();
+    let p = Peta::blok(&c);
+    assert!(p.lain.is_empty(), "{:?}", p.lain.iter().map(|i| &c.kolom[*i]).collect::<Vec<_>>());
+    let lagi = data::blok(&c, &p, None).unwrap().0;
+    assert!(lagi.iter().zip(&b).all(|(a, b)| a.kadar == b.kadar && a.pas == b.pas && a.domain == b.domain && a.uk == b.uk && a.density == Some(2.5)));
+    nw_core::mdl::tulis("a.mdl", &b, &a).unwrap();
+    // tonase per kelas pada cut-off 0 dan 1 berjumlah sama dengan grade-tonase
+    let r = nw_core::lapor::tonase(&b, &t, &u, &density, &kelas, 0, 0.0);
+    assert!(r.len() >= 4 && r.iter().all(|r| r.kelas.is_some()));
+    for (c, no) in [(0.0, 0), (1.0, 4)] {
+        let r = nw_core::lapor::tonase(&b, &t, &u, &density, &kelas, 0, c);
+        let (ton, metal) = (r.iter().map(|r| r.ton).sum::<f64>(), r.iter().map(|r| r.unsur[0].metal).sum::<f64>());
+        assert_eq!(h.cutoff[no], c);
+        assert!((ton / h.total.kriging[no].ton - 1.0).abs() < 1e-9 && (metal / h.total.kriging[no].metal - 1.0).abs() < 1e-9);
+    }
+    assert!(nw_core::lapor::sumber_daya(&b, &t, &u, &density, &kelas, 0, &[0.0, 1.0], &x.par().ambang).contains("Indicated,2,7,0.45,2,50"));
 }
 
 /// Sesudah Setel otomatis, pass yang masih terlalu beragam tidak lagi disuruh menambah maksimum komposit: itu sudah dicoba semua.
@@ -125,4 +146,126 @@ fn saran_sesudah_setel() {
     assert!(s.contains("per lubang") && s.contains("radius") && !s.starts_with("Tambah jumlah maksimum"));
     assert_eq!(Putusan::TerlaluBeragam.saran_sesudah(false), Putusan::TerlaluBeragam.saran());
     assert_eq!(Putusan::TerlaluHalus.saran_sesudah(true), Putusan::TerlaluHalus.saran());
+}
+
+/// Mutu kriging dibandingkan dengan sistem ordinary kriging yang diselesaikan utuh (eliminasi Gauss, dengan pengali Lagrange).
+#[test]
+fn mutu_sama_dengan_sistem_penuh() {
+    let k: Vec<Komposit> = (0..9).map(|i| Komposit { p: [(i % 3) as f64 * 17.0, (i % 2) as f64 * 11.0, (i / 3) as f64 * 3.0], kadar: 1.0 + (i * i % 7) as f64, domain: String::new(), lubang: format!("L{}", i % 3) }).collect();
+    let (p, uk) = ([14.0, 6.0, 4.0], [10.0, 8.0, 5.0]);
+    let b = vec![Blok { p, uk, kadar: None, domain: String::new(), pas: String::new(), density: None }];
+    let t = tandai(&k, &b, &[], false);
+    let mut par = Par::default();
+    let d = par.domain.entry("Semua".into()).or_default();
+    (d.vario.nugget, d.vario.dip, d.vario.dip_dir) = (0.4, 30.0, 70.0);
+    d.vario.struktur[0].sill = 1.6;
+    d.vario.struktur[0].range = [60.0, 40.0, 25.0];
+    d.pas = vec![Pas { radius: 5.0, min: 1, maks: 40, per_lubang: 0 }];
+    let v = d.vario.clone();
+    let m = jalan(Kriging::siapkan(&k, &b, &t, &par, false).unwrap(), 1);
+    let (e, q) = (m.hasil[0].unwrap().0, m.mutu[0].unwrap());
+
+    let s = v.sumbu();
+    let c = |a: [f64; 3], b: [f64; 3]| v.kovarians([a[0] - b[0], a[1] - b[1], a[2] - b[2]], &s);
+    let titik: Vec<[f64; 3]> = (0..64).map(|i| [i % 4, i / 4 % 4, i / 16]).map(|g| [0, 1, 2].map(|j| p[j] + ((g[j] as f64 + 0.5) / 4.0 - 0.5) * uk[j])).collect();
+    let n = k.len();
+    let mut a = vec![vec![0.0; n + 2]; n + 1];
+    for i in 0..n {
+        for j in 0..n {
+            a[i][j] = c(k[i].p, k[j].p) + if i == j { v.nugget } else { 0.0 };
+        }
+        (a[i][n], a[n][i]) = (1.0, 1.0);
+        a[i][n + 1] = titik.iter().map(|t| c(*t, k[i].p)).sum::<f64>() / 64.0;
+    }
+    a[n][n + 1] = 1.0;
+    let cb: Vec<f64> = (0..n).map(|i| a[i][n + 1]).collect();
+    for i in 0..=n {
+        let r = (i..=n).max_by(|x, y| a[*x][i].abs().total_cmp(&a[*y][i].abs())).unwrap();
+        a.swap(i, r);
+        for r in 0..=n {
+            if r != i {
+                let f = a[r][i] / a[i][i];
+                for j in i..n + 2 {
+                    a[r][j] -= f * a[i][j];
+                }
+            }
+        }
+    }
+    let w: Vec<f64> = (0..=n).map(|i| a[i][n + 1] / a[i][i]).collect();
+    let cbb = titik.iter().flat_map(|a| titik.iter().map(move |b| (*a, *b))).map(|(a, b)| c(a, b)).sum::<f64>() / 4096.0;
+    // definisi: slope = Cov(Z, Z*) / Var(Z*)
+    let kov = (0..n).map(|i| w[i] * cb[i]).sum::<f64>();
+    let var = (0..n).flat_map(|i| (0..n).map(move |j| (i, j))).map(|(i, j)| w[i] * w[j] * (c(k[i].p, k[j].p) + if i == j { v.nugget } else { 0.0 })).sum::<f64>();
+    let kv = cbb - 2.0 * kov + var;
+    assert!((e - (0..n).map(|i| w[i] * k[i].kadar).sum::<f64>()).abs() < 1e-6);
+    assert!((q.sor as f64 - kov / var).abs() < 1e-6 && (q.kv as f64 - kv).abs() < 1e-6 && (q.ke as f64 - (cbb - kv) / cbb).abs() < 1e-6, "{q:?} {} {kv}", kov / var);
+    assert_eq!((q.komposit, q.lubang), (9, 3));
+}
+
+/// Sub-blok mendapat kadar blok induknya, dan volumenya mendekati wireframe.
+#[test]
+fn sub_blok_ikut_induk() {
+    use nw_core::kerangka::{Kerangka, bangun};
+    let (k, _, w, par) = contoh();
+    let o = |sub| Kerangka { asal: [0.0; 3], blok: [10.0; 3], sub, aoi: None, batas: &[] };
+    let volume: f64 = w.iter().map(|w| w.volume).sum();
+    let galat = |sub| (bangun(&w, None, &o(sub)).unwrap().0.iter().map(|b| b.uk[0] * b.uk[1] * b.uk[2]).sum::<f64>() / volume - 1.0).abs();
+    println!("galat volume tanpa sub-blok {:.4}, dibagi 4 {:.4}", galat(0), galat(2));
+    assert!(galat(2) < 0.005 && galat(2) <= galat(0));
+    let b = bangun(&w, None, &o(2)).unwrap().0;
+    let t = tandai(&k, &b, &w, true);
+    let x = jalan(Kriging::siapkan_induk(&k, &b, &t, &par, false, Some(([0.0; 3], [10.0; 3]))).unwrap(), 333);
+    let mut per = std::collections::HashMap::new();
+    for (i, b) in b.iter().enumerate() {
+        let e = per.entry((b.domain.clone(), b.p.map(|v| (v / 10.0).floor() as i64))).or_insert(x.hasil[i]);
+        assert_eq!(*e, x.hasil[i]);
+    }
+    assert!(per.len() < b.len());
+    // blok utuh ditaksir sama seperti tanpa induk
+    let y = jalan(Kriging::siapkan(&k, &b, &t, &par, false).unwrap(), 5000);
+    assert!(b.iter().enumerate().filter(|(_, b)| b.uk == [10.0; 3]).all(|(i, _)| (x.hasil[i].unwrap().0 - y.hasil[i].unwrap().0).abs() < 1e-9));
+}
+
+/// Validasi silang = kriging titik dengan komposit itu (atau lubangnya) dibuang dari data.
+#[test]
+fn silang_sama_dengan_membuang_data() {
+    use nw_core::kriging::{Sembunyi, Silang};
+    let (k, _, w, par) = contoh();
+    let t = tandai(&k, &[], &w, true);
+    for cara in [Sembunyi::Komposit, Sembunyi::Lubang] {
+        let mut s = Silang::siapkan(&k, &t, &par, cara).unwrap();
+        while !s.jalan(77) {}
+        assert_eq!((s.kemajuan(), s.hasil.len()), (1.0, t.komposit.iter().flatten().count()));
+        for d in s.hasil.iter().step_by(97) {
+            let sisa: Vec<Komposit> = k.iter().enumerate().filter(|(i, x)| *i != d.i && (cara == Sembunyi::Komposit || x.lubang != k[d.i].lubang)).map(|x| x.1.clone()).collect();
+            // blok yang sangat kecil = titik
+            let b = vec![Blok { p: k[d.i].p, uk: [1e-9; 3], kadar: None, domain: String::new(), pas: String::new(), density: None }];
+            let ts = tandai(&sisa, &b, &w, true);
+            let x = jalan(Kriging::siapkan(&sisa, &b, &ts, &par, false).unwrap(), 1);
+            match (d.taksir, x.hasil[0]) {
+                (Some(a), Some(b)) => assert!((a - b.0).abs() < 1e-5, "{a} {b:?}"),
+                (a, b) => assert_eq!(a.is_none(), b.is_none()),
+            }
+        }
+        let r = nw_core::validasi::ringkas(s.hasil.iter()).unwrap();
+        println!("{cara:?}: {r:?}");
+        assert!(r.r > 0.0 && r.bias().abs() < 0.15);
+    }
+}
+
+/// Swath: rata-rata berbobot volume seluruh irisan = rata-rata domain di tabel kalibrasi.
+#[test]
+fn swath_sepakat_dengan_kalibrasi() {
+    let (k, b, w, par) = contoh();
+    let t = tandai(&k, &b, &w, true);
+    let h = hitung(&k, &b, &t, &par).unwrap();
+    for (i, d) in h.domain.iter().enumerate() {
+        for sumbu in 0..3 {
+            let s = nw_core::validasi::swath(&k, &b, &t, &h.nn, &par, Some(i), sumbu, 20.0);
+            let v: f64 = s.iter().map(|s| s.volume).sum();
+            let m = s.iter().map(|s| s.volume * s.kriging.unwrap_or(0.0)).sum::<f64>() / v;
+            assert!((v / d.volume_blok - 1.0).abs() < 1e-12 && (m / d.kal[0].rata_est - 1.0).abs() < 1e-9);
+            assert_eq!(s.iter().map(|s| s.n_komposit).sum::<usize>(), t.komposit.iter().filter(|x| **x == Some(i as u16)).count());
+        }
+    }
 }

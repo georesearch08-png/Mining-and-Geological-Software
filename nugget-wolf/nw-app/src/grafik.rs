@@ -10,7 +10,7 @@ pub struct Garis<'a> {
 }
 
 /// Langkah bulat (1, 2, 5) supaya ada sekitar `n` tanda.
-fn langkah(rentang: f64, n: f64) -> f64 {
+pub fn langkah(rentang: f64, n: f64) -> f64 {
     let k = 10f64.powf((rentang / n).log10().floor());
     [1.0, 2.0, 5.0, 10.0].into_iter().map(|m| m * k).find(|s| rentang / s <= n).unwrap_or(10.0 * k)
 }

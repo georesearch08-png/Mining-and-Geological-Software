@@ -2,9 +2,11 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 mod app;
 mod berkas_io;
+mod estimasi;
 mod grafik;
 mod kamera;
 mod panel;
+mod panel_blok;
 mod panel_bor;
 mod tema;
 mod tiga;

@@ -3,8 +3,6 @@
 //! kisi octree dengan paling sedikit 10 dan paling banyak 19 tingkat, akar = ukuran blok terkecil x 2^tingkat, origin = sudut bawah
 //! model, rekaman urut octree, atribut angka kosong = -99, atribut teks memakai kamus kode, nama model = nama berkas.
 use crate::data::Blok;
-use crate::hitung::{Hasil, Tanda};
-use crate::simulasi::HasilSim;
 use std::collections::HashMap;
 
 /// Nilai per blok; angka yang bukan bilangan (NaN) ditulis sebagai nilai bawaan -99.
@@ -48,6 +46,13 @@ pub fn tulis(nama: &str, b: &[Blok], atribut: &[Atribut]) -> Result<Vec<u8>, Str
     if !mn[0].is_finite() {
         return Err("Block model kosong.".into());
     }
+    // dengan sub-blok, blok paling pinggir bisa sub-blok: origin digeser ke tepi kisi blok terbesar supaya blok itu tetap sejajar
+    let besar = b.iter().filter(|b| b.uk[0] > 0.0).max_by(|a, b| a.uk[0].total_cmp(&b.uk[0])).unwrap();
+    if besar.uk[0] > mn[0] * 1.000001 {
+        let a = sudut(besar);
+        lo = [0, 1, 2].map(|k| a[k] - libm::ceil((a[k] - lo[k]) / besar.uk[k] - 1e-6) * besar.uk[k]);
+    }
+    let sub = libm::round(libm::log2(besar.uk[0] / mn[0])).max(0.0) as u32;
     let l = (0..3).map(|k| libm::ceil(libm::log2(((hi[k] - lo[k]) / mn[k]).max(1.0)) - 1e-9).max(0.0) as u32).max().unwrap();
     if l > 19 {
         return Err(format!("Area block model terlalu besar untuk berkas .mdl ({l} tingkat, paling banyak 19)."));
@@ -72,7 +77,8 @@ pub fn tulis(nama: &str, b: &[Blok], atribut: &[Atribut]) -> Result<Vec<u8>, Str
     let mut o = b"### Block Model ###\nVersion 4.0\n\0".to_vec();
     o.extend(rapi(dasar).bytes().chain(*b".mdl"));
     o.extend([0, 0]);
-    [1, l, l].iter().for_each(|v| o.extend(v.to_be_bytes()));
+    // tingkat blok induk, lalu tingkat sub-blok minimum
+    [1, l - sub, l].iter().for_each(|v| o.extend(v.to_be_bytes()));
     lo.into_iter().chain(akar).chain([0, 1, 2].map(|k| hi[k] - lo[k])).for_each(|v| o.extend(v.to_be_bytes()));
     [0, kolom.len() as u32].iter().for_each(|v| o.extend(v.to_be_bytes()));
     for (n, a) in &kolom {
@@ -141,22 +147,6 @@ pub fn tulis(nama: &str, b: &[Blok], atribut: &[Atribut]) -> Result<Vec<u8>, Str
     Ok(o)
 }
 
-/// Block model hasil hitung: `<unsur>_est`, `<unsur>_nn`, kolom simulasi bila ada, lalu `domain` dan `pass`.
-pub fn dari_hasil(nama: &str, b: &[Blok], t: &Tanda, h: &Hasil, s: Option<&HasilSim>, unsur: &str) -> Result<Vec<u8>, String> {
-    let mut a = vec![
-        Atribut::Angka(format!("{unsur}_est"), b.iter().map(|b| b.kadar.unwrap_or(f64::NAN)).collect()),
-        Atribut::Angka(format!("{unsur}_nn"), (0..b.len()).map(|i| h.nn.get(i).map_or(f64::NAN, |v| *v as f64)).collect()),
-    ];
-    if let Some(s) = s {
-        for (j, n) in ["sim_rata", "sim_p10", "sim_p50", "sim_p90"].iter().enumerate() {
-            a.push(Atribut::Angka(n.to_string(), s.blok.iter().map(|v| v[j] as f64).collect()));
-        }
-    }
-    a.push(Atribut::Teks("domain".into(), (0..b.len()).map(|i| t.blok.get(i).copied().flatten().map_or("", |d| t.nama[d as usize].as_str())).collect()));
-    a.push(Atribut::Teks("pass".into(), b.iter().map(|b| b.pas.as_str()).collect()));
-    tulis(nama, b, &a)
-}
-
 #[cfg(test)]
 mod uji {
     use super::*;
@@ -193,14 +183,25 @@ mod uji {
         assert_eq!(u32::from_be_bytes(o[p + 4..p + 8].try_into().unwrap()), 12);
     }
 
+    /// Sub-blok: tingkat induk dan tingkat minimum berbeda, dan origin ikut kisi induk walaupun blok paling pinggir sub-blok.
+    #[test]
+    fn sub_blok() {
+        let b = [blok([7.5, 2.5, 2.5], 5.0), blok([15.0, 5.0, 5.0], 10.0)];
+        let o = tulis("a", &b, &[]).unwrap();
+        let p = b"### Block Model ###\nVersion 4.0\n\0a.mdl\0\0".len();
+        let i = |q: usize| u32::from_be_bytes(o[q..q + 4].try_into().unwrap());
+        let f = |q: usize| f64::from_be_bytes(o[q..q + 8].try_into().unwrap());
+        assert_eq!([i(p), i(p + 4), i(p + 8)], [1, 9, 10]);
+        assert_eq!([f(p + 12), f(p + 20), f(p + 28), f(p + 36)], [0.0, 0.0, 0.0, 5120.0]);
+    }
     #[test]
     fn blok_tidak_sejajar_ditolak() {
         // ukuran 3 bukan 2^n kali ukuran terkecil
         let e = tulis("a", &[blok([0.5, 0.5, 0.5], 1.0), blok([2.5, 2.5, 2.5], 3.0)], &[]).unwrap_err();
         assert!(e.contains("tidak sejajar"), "{e}");
-        // blok 2 m yang sudutnya tidak di kelipatan 2 m
-        let e = tulis("a", &[blok([0.5, 0.5, 0.5], 1.0), blok([2.0, 1.0, 1.0], 2.0)], &[]).unwrap_err();
-        assert!(e.contains("1 blok tidak sejajar"), "{e}");
+        // dua blok 2 m yang bergeser 1 m satu sama lain: tidak ada origin yang cocok untuk keduanya
+        let e = tulis("a", &[blok([0.5, 0.5, 0.5], 1.0), blok([2.0, 1.0, 1.0], 2.0), blok([5.0, 1.0, 1.0], 2.0), blok([1.0, 5.0, 1.0], 2.0)], &[]).unwrap_err();
+        assert!(e.contains("blok tidak sejajar"), "{e}");
         assert!(tulis("a", &[], &[]).is_err());
     }
 }

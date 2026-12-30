@@ -1,6 +1,7 @@
 //! Alur utama: domain, nearest neighbour, kalibrasi pass, change of support, grade-tonase.
 use crate::data::{Blok, Komposit};
 use crate::dukungan::{self, rata_var};
+use crate::kelas::Ambang;
 use crate::kriging::{Pas, pas_bawaan};
 use crate::padat::Padat;
 use crate::pohon::Pohon;
@@ -44,11 +45,69 @@ pub struct Par {
     /// kadar dalam persen, bukan g/t: metal dilaporkan dalam ton
     #[serde(default)]
     pub persen: bool,
+    /// parameter unsur lain; unsur yang sedang dikerjakan ada di `unsur`, `persen`, `cutoff` dan `domain`
+    #[serde(default)]
+    pub lain: Vec<ParUnsur>,
+    /// ukuran blok induk; kosong = sama dengan SMU
+    #[serde(default)]
+    pub blok: Option<[f64; 3]>,
+    /// tingkat sub-blok: induk dibagi 2^sub
+    #[serde(default)]
+    pub sub: u8,
+    /// x min, x maks, y min, y maks, z min, z maks; kosong = sebaran bor ditambah margin
+    #[serde(default)]
+    pub aoi: Option<[f64; 6]>,
+    /// poligon AOI (x, y); kosong = kotak `aoi` saja
+    #[serde(default)]
+    pub poligon: Vec<Vec<[f64; 2]>>,
+    /// titik asal kisi blok
+    #[serde(default)]
+    pub asal: [f64; 3],
+    #[serde(default)]
+    pub ambang: Ambang,
+    /// unsur yang mutu krigingnya menentukan kelas; kosong = unsur yang sedang dikerjakan
+    #[serde(default)]
+    pub unsur_kelas: String,
+    /// abaikan pengukuran density, pakai angka density domain
+    #[serde(default)]
+    pub tanpa_density_data: bool,
+}
+/// Parameter satu unsur yang tidak sedang dikerjakan.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ParUnsur {
+    pub unsur: String,
+    pub persen: bool,
+    pub cutoff: Vec<f64>,
+    pub domain: BTreeMap<String, ParDomain>,
 }
 fn unsur_bawaan() -> String {
     "Au".into()
 }
 impl Par {
+    pub fn blok(&self) -> [f64; 3] {
+        self.blok.unwrap_or(self.smu)
+    }
+    /// Menjadikan `unsur` yang dikerjakan; parameter unsur sekarang disimpan ke `lain`. Unsur yang belum punya parameter mulai
+    /// dari arah dan pencarian unsur sekarang, dengan variogram kosong. Density milik domain, jadi ikut unsur yang dikerjakan.
+    pub fn ganti_unsur(&mut self, unsur: &str, persen: bool) {
+        if self.unsur == unsur {
+            return;
+        }
+        let mut baru = match self.lain.iter().position(|l| l.unsur == unsur) {
+            Some(i) => self.lain.remove(i),
+            None => {
+                let kosong = |d: &ParDomain| ParDomain { vario: Variogram { dip_dir: d.vario.dip_dir, dip: d.vario.dip, pitch: d.vario.pitch, ..Default::default() }, top_cut: None, ..d.clone() };
+                ParUnsur { unsur: unsur.into(), persen, cutoff: Par::default().cutoff, domain: self.domain.iter().map(|(n, d)| (n.clone(), kosong(d))).collect() }
+            }
+        };
+        for (n, d) in &mut baru.domain {
+            if let Some(l) = self.domain.get(n) {
+                d.density = l.density;
+            }
+        }
+        let lalu = ParUnsur { unsur: std::mem::replace(&mut self.unsur, baru.unsur), persen: std::mem::replace(&mut self.persen, baru.persen), cutoff: std::mem::replace(&mut self.cutoff, baru.cutoff), domain: std::mem::replace(&mut self.domain, baru.domain) };
+        self.lain.push(lalu);
+    }
     pub fn satuan(&self) -> &'static str {
         if self.persen { "%" } else { "g/t" }
     }
@@ -59,7 +118,7 @@ impl Par {
 }
 impl Default for Par {
     fn default() -> Self {
-        Par { dari_wireframe: false, smu: [5.0; 3], toleransi: 0.10, cutoff: (0..=20).map(|i| i as f64 / 4.0).collect(), domain: BTreeMap::new(), simulasi: ParSim::default(), unsur: unsur_bawaan(), persen: false }
+        Par { dari_wireframe: false, smu: [5.0; 3], toleransi: 0.10, cutoff: (0..=20).map(|i| i as f64 / 4.0).collect(), domain: BTreeMap::new(), simulasi: ParSim::default(), unsur: unsur_bawaan(), persen: false, lain: vec![], blok: None, sub: 1, aoi: None, poligon: vec![], asal: [0.0; 3], ambang: Ambang::default(), unsur_kelas: String::new(), tanpa_density_data: false }
     }
 }
 
@@ -131,6 +190,8 @@ impl Putusan {
             Putusan::DataKurang => "Blok atau komposit terlalu sedikit untuk dinilai.",
         }
     }
+    /// Pass yang masih terlalu halus walaupun `maks` sudah di `min`: mengurangi maksimum tidak mungkin lagi.
+    pub const SARAN_MIN: &str = "Jumlah maksimum komposit sudah sama dengan minimumnya. Perbesar ukuran blok (dan SMU), turunkan minimum komposit pass ini, atau periksa nugget dan range variogram.";
     /// Saran sesudah kriging. `disetel` = Setel otomatis sudah mencoba semua jumlah maksimum komposit, jadi menambahnya tidak menolong.
     pub fn saran_sesudah(self, disetel: bool) -> &'static str {
         match self {

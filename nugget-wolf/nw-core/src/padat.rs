@@ -78,27 +78,33 @@ impl Padat {
     pub fn arah(&self) -> Option<(f64, f64, f64)> {
         crate::vario::arah_titik(&self.v)
     }
-    /// Sinar tegak ke atas, dihitung ganjil / genap.
-    pub fn memuat(&self, p: [f64; 3]) -> bool {
-        if (0..3).any(|d| p[d] < self.kotak[0][d] || p[d] > self.kotak[1][d]) {
-            return false;
+    /// Ketinggian permukaan di garis tegak (x, y), dari bawah ke atas.
+    pub fn potong(&self, x: f64, y: f64, o: &mut Vec<f64>) {
+        o.clear();
+        if x < self.kotak[0][0] || x > self.kotak[1][0] || y < self.kotak[0][1] || y > self.kotak[1][1] {
+            return;
         }
         // digeser sangat sedikit supaya sinar tidak tepat mengenai tepi segitiga
-        let q = [p[0] + 1.37e-6, p[1] + 2.11e-6];
+        let q = [x + 1.37e-6, y + 2.11e-6];
         let g = |d: usize| (((q[d] - self.kotak[0][d]) / self.uk[d]) as usize).min(self.n[d] - 1);
-        let mut dalam = false;
         for &i in &self.sel[g(1) * self.n[0] + g(0)] {
             let [a, b, c] = self.t[i as usize].map(|j| self.v[j as usize]);
             let s = |a: [f64; 3], b: [f64; 3]| (b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]);
             let (u, v, w) = (s(b, c), s(c, a), s(a, b));
             if (u > 0.0 && v > 0.0 && w > 0.0) || (u < 0.0 && v < 0.0 && w < 0.0) {
-                let z = (u * a[2] + v * b[2] + w * c[2]) / (u + v + w);
-                if z > p[2] {
-                    dalam = !dalam;
-                }
+                o.push((u * a[2] + v * b[2] + w * c[2]) / (u + v + w));
             }
         }
-        dalam
+        o.sort_by(f64::total_cmp);
+    }
+    /// Sinar tegak ke atas, dihitung ganjil / genap.
+    pub fn memuat(&self, p: [f64; 3]) -> bool {
+        if (0..3).any(|d| p[d] < self.kotak[0][d] || p[d] > self.kotak[1][d]) {
+            return false;
+        }
+        let mut z = vec![];
+        self.potong(p[0], p[1], &mut z);
+        z.iter().filter(|z| **z > p[2]).count() % 2 == 1
     }
 }
 

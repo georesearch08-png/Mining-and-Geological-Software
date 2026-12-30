@@ -57,6 +57,7 @@ pub fn unsur_satuan(judul: &str) -> Option<(String, bool)> {
     Some((nama.to_string(), persen))
 }
 
+pub(crate) const DENSITY: &[&str] = &["DENSITY", "DENS", "SG", "BD", "DENSITAS", "BULK_DENSITY", "DRY_DENSITY", "SG_CORE"];
 pub(crate) const X: &[&str] = &["X", "EAST", "EASTING", "XC", "XCENTRE", "X_CENTRE", "XCENTER", "X_CENTER", "CENTROID_X", "XCEN", "XMID", "MID_X", "E", "TIMUR"];
 pub(crate) const Y: &[&str] = &["Y", "NORTH", "NORTHING", "YC", "YCENTRE", "Y_CENTRE", "YCENTER", "Y_CENTER", "CENTROID_Y", "YCEN", "YMID", "MID_Y", "N", "UTARA"];
 pub(crate) const Z: &[&str] = &["Z", "RL", "ELEV", "ELEVATION", "ZC", "ZCENTRE", "Z_CENTRE", "ZCENTER", "Z_CENTER", "CENTROID_Z", "ZCEN", "ZMID", "MID_Z", "ELEVASI"];
@@ -74,28 +75,48 @@ pub struct Peta {
     pub label: Option<usize>,
     pub ukuran: [Option<usize>; 3],
     pub density: Option<usize>,
+    /// kolom kadar unsur lain, dihitung terpisah dengan parameternya sendiri
+    pub lain: Vec<usize>,
+}
+/// Kolom lain yang judulnya menyebut unsur yang belum ada; satu kolom per unsur.
+pub(crate) fn kolom_lain(t: &Tabel, kadar: Option<usize>) -> Vec<usize> {
+    let mut ada: Vec<String> = kadar.and_then(|k| unsur_satuan(&t.kolom[k])).map(|u| u.0).into_iter().collect();
+    let mut o = vec![];
+    for (i, k) in t.kolom.iter().enumerate().filter(|(i, _)| Some(*i) != kadar) {
+        // NN, simulasi, pass dan mutu kriging unsur itu bukan kadarnya
+        let bukan = k.to_uppercase().split(|c: char| !c.is_ascii_alphanumeric()).skip(1).any(|k| matches!(k, "NN" | "PASS" | "PS" | "SIM" | "KV" | "KE" | "SOR" | "VAR" | "P10" | "P50" | "P90" | "REC"));
+        if let Some((u, _)) = unsur_satuan(k).filter(|u| !bukan && !ada.contains(&u.0)) {
+            ada.push(u);
+            o.push(i);
+        }
+    }
+    o
 }
 impl Peta {
     pub fn komposit(t: &Tabel) -> Peta {
-        Peta {
+        let mut p = Peta {
             x: t.cari(X),
             y: t.cari(Y),
             z: t.cari(Z),
             kadar: t.cari(&["AU_CUT", "AU_TC", "AU_CAP", "AU", "AU_PPM", "AU_GPT", "AU_G_T", "GRADE", "KADAR"]).or_else(|| t.awalan(&["AU"])).or_else(|| t.kolom_unsur()),
             domain: t.cari(DOMAIN),
             label: t.cari(&["HOLE_ID", "HOLEID", "BHID", "HOLE", "DHID", "HOLENAME", "LUBANG"]),
+            density: t.cari(DENSITY),
             ..Default::default()
-        }
+        };
+        p.lain = kolom_lain(t, p.kadar);
+        p
     }
     pub fn blok(t: &Tabel) -> Peta {
         let u = |a: &str| t.cari(&[&format!("D{a}"), &format!("{a}INC"), &format!("{a}_INC"), &format!("DIM_{a}"), &format!("{a}SIZE"), &format!("{a}_SIZE"), &format!("SIZE_{a}"), &format!("{a}_EXTENT")]);
-        Peta {
+        let mut p = Peta {
             kadar: t.cari(&["AU_OK", "AU_FINAL", "EST_AU", "OK_AU", "AU_EST", "AU", "AU_PPM", "AU_GPT", "GRADE", "KADAR", "EST"]).or_else(|| t.awalan(&["AU"])).or_else(|| t.kolom_unsur()),
             label: t.cari(&["PASS", "EST_PASS", "PASS_NO", "PS", "RUN", "EST_PS", "AU_PASS"]),
             ukuran: [u("X"), u("Y"), u("Z")],
-            density: t.cari(&["DENSITY", "DENS", "SG", "BD", "DENSITAS"]),
             ..Self::komposit(t)
-        }
+        };
+        p.lain = kolom_lain(t, p.kadar);
+        p
     }
     pub fn lengkap(&self) -> bool {
         self.x.is_some() && self.y.is_some() && self.z.is_some() && self.kadar.is_some()
@@ -200,6 +221,14 @@ pub fn komposit(t: &Tabel, m: &Peta) -> Result<(Vec<Komposit>, Catatan), String>
         o.push(Komposit { p, kadar: k, domain: kode(isi(r, m.domain)), lubang: isi(r, m.label).into() });
     }
     if o.is_empty() { Err("tidak ada baris komposit yang terbaca; periksa pilihan kolom".into()) } else { Ok((o, c)) }
+}
+
+/// Sampel density: `kadar` = density (t/m3). Kosong bila tabel tidak punya kolomnya.
+pub fn density(t: &Tabel, m: &Peta) -> Vec<Komposit> {
+    let Some(d) = m.density else { return vec![] };
+    let mut k = komposit(t, &Peta { kadar: Some(d), ..m.clone() }).map_or(vec![], |x| x.0);
+    k.retain(|k| k.kadar > 0.0);
+    k
 }
 
 /// Jarak antar pusat blok yang paling sering muncul.
