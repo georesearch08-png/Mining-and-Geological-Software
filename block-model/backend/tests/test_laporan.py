@@ -288,3 +288,24 @@ def test_batas_permukaan_p08(no):
     assert sum(g["s"]["au"]["tw"] for g in G.values()) / T["t"] == pytest.approx(h["au"], rel=1e-12)
     if "bench" in h:
         assert {q: g["v"] for q, g in G.items()} == pytest.approx(h["bench"], rel=1e-12)
+
+
+def test_blok_berotasi_sub_blok_diputar():
+    """Blok miring: sub-blok dibagi di sumbu blok lalu pusatnya diputar. Jawaban dari tools/uji/mdl_rotasi.py (tanpa kode GC-Ex)."""
+    import sys as _s
+    _s.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "uji"))
+    import mdl_rotasi as R
+    B = R.blok()
+    mt = R.matriks(120.0, 40.0)
+    P = [R.pusat(mt, l, i) for l, i, _, _ in B]
+    kolom = lambda k: [mt[i][k] for i in range(3)]
+    muat = {"blocks": {**{c: [p[0][k] for p in P] for k, c in enumerate("xyz")}, **{"s" + c: [p[1][k] for p in P] for k, c in enumerate("xyz")}},
+            "num": {"au": [None if a == R.KOSONG else a for _, _, a, _ in B]}, "rot": {"ex": kolom(0), "ey": kolom(1), "ez": kolom(2)}}
+    muat["num"]["au"] = [float("nan") if v is None else v for v in muat["num"]["au"]]
+    kotak = [[[4950, 7950], [5200, 7950], [5200, 8300], [4950, 8300], [4950, 7950]]]
+    for opsi, uji in (({}, None), ({"z1": 350}, lambda x, y, z: z <= 350), ({"poly": kotak}, lambda x, y, z: 4950 < x < 5200 and 7950 < y < 8300)):
+        h = R.harapan(uji=uji)
+        r = laporan.run({**muat, "opsi": {"gr": "au", "atts": ["au"], "cuts": [0], "grp": "bench", "bh": 5, "bref": 0, "sg": 2.5, "subMin": [25, 25, 4], **opsi}})
+        G = r["rows"][0]["G"]
+        assert abs(sum(g["v"] for g in G.values()) - h["volume"]) < 1e-6 * h["volume"]
+        assert {int(k): round(g["v"], 3) for k, g in G.items()} == {k: round(v, 3) for k, v in h["bench"].items()}

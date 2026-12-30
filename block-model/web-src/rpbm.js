@@ -108,11 +108,13 @@ function rpRun(){var m=BX.m,o=rpO();if(!m||!o)return;RP.note='';var t0=performan
     /* sb_frac = proporsi volume blok yang benar-benar di dalam solid (sub-blocking GC-Ex Drill Hole).
        TANPA pembobotan ini, blok perbatasan dihitung 100% sehingga tonase di Block Model berbeda dari
        laporan Drill Hole untuk block model yang sama -- justru dilusi batas yang sudah diukur jadi hilang. */
+    if(SF&&m.rot)throw new Error('Proporsi volume terhadap permukaan belum mendukung block model berotasi. Matikan pilihan proporsi: laporan memakai pusat sub-blok (cara Surpac).');
     var FRA=(o.frac===true&&m.num['sb_frac'])?m.num['sb_frac']:null,FR=[],nPart=0;
     var n=m.n,mask=new Uint8Array(n),T=[],I=[],Kg=[],NB=[],nb=0,nOut={dom:0,surf:0,ext:0,z:0,poly:0,f:0,nan:0,sg:0},pOut=!!o.polyOut;
     /* nilai permukaan per kolom XY [topo, pit, DTM tambahan...]. 0.24.129 (P08 4b): kuncinya koordinat pusat yang sebenarnya; dulu
        dibulatkan 0,5 m sehingga sub-blok di bawah 0,5 m memakai ketinggian kolom tetangganya */
-    var KOL=new Map(),nKol=0,kolom=function(x,y,xw,yw){var M=KOL.get(x);if(!M)KOL.set(x,M=new Map());var c=M.get(y);if(c)return c;
+    var KOL=new Map(),nKol=0,kolom=function(x,y,xw,yw){if(m.rot){var cr=[tz?tz(x,y):null,tz&&pz?pz(x,y):null];for(var sr=0;sr<SX.length;sr++)cr.push(SX[sr].fn(xw,yw));return cr;}/* kolom blok miring tidak berulang */
+      var M=KOL.get(x);if(!M)KOL.set(x,M=new Map());var c=M.get(y);if(c)return c;
       c=[tz?tz(x,y):null,tz&&pz?pz(x,y):null];for(var s=0;s<SX.length;s++)c.push(SX[s].fn(xw,yw));
       if(++nKol>4e6){KOL.clear();KOL.set(x,M=new Map());nKol=1;}M.set(y,c);return c;};
     /* uji satu titik (pusat blok, atau pusat sub-blok blok induk): hasil = alasan terbuang (string) atau proporsi permukaan fs > 0.
@@ -148,10 +150,14 @@ function rpRun(){var m=BX.m,o=rpO();if(!m||!o)return;RP.note='';var t0=performan
         mask[i]=1;T.push(m.sx[i]*m.sy[i]*m.sz[i]*sg*fr);I.push(i);FR.push(fr);NB.push(1);Kg.push(key(i,z));nb++;continue;}
       /* blok induk: tiap sub-blok dinilai dari pusatnya; bench dari pusat sub-blok; SG / kadar / kategori milik blok induk.
          Bila tidak ada sub-blok yang lolos, blok dicatat dengan alasan sub-blok PERTAMA. Jumlah blok dihitung sekali per blok. */
-      nPar++;if(!SF&&!perXY&&!solid)N=[1,1,N[2]];/* hanya letak tegaknya yang menentukan */
+      nPar++;if(!SF&&!perXY&&!solid&&!m.rot)N=[1,1,N[2]];/* hanya letak tegaknya yang menentukan */
       var nx=N[0],ny=N[1],nz=N[2],bx=m.sx[i],by=m.sy[i],bz=m.sz[i],dx=bx/nx,dy=by/ny,dz=bz/nz,
         X0=m.x[i]-bx/2+dx/2,Y0=m.y[i]-by/2+dy/2,Z0=m.z[i]-bz/2+dz/2,first=null,P2=null,acc={},ks=[],sf=false;
-      if(!SF){
+      if(m.rot){/* blok berotasi: sub-blok dibagi di sumbu blok, pusatnya diputar ke lapangan, lalu dinilai satu per satu */
+        rpSubJaga(nKolom+=nx*ny*nz,SUBm);P2=post(i);
+        BMR.pecah(m,i,N,function(xq,yq,zq){var rq=why(i,xq-offx,yq-offy,zq,xq,yq,dx,dy,dz);if(typeof rq==='string'){if(first===null)first=rq;return;}
+          if(typeof P2==='string'){if(first===null)first=P2;return;}var kq=key(i,zq);if(acc[kq]===undefined){acc[kq]=0;ks.push(kq);}acc[kq]++;});
+      }else if(!SF){
         /* 0.24.129 (P08 4d): per kolom XY. Batas RL dan permukaan menjadi satu rentang Z, banyaknya pusat sub-blok di dalamnya dihitung
            langsung; tanpa batas 65.536 sub-blok yang dulu membuat pecahannya bukan lagi sub-blok minimum */
         rpSubJaga(nKolom+=nx*ny,SUBm);if(nz===1)Z0=m.z[i];var xa=nx>1?X0:m.x[i],ya=ny>1?Y0:m.y[i];

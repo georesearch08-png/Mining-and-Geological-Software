@@ -50,7 +50,7 @@ function bmImgRGBA(c,op){var k=c+'|'+op;if(BMRGBA[k]!==undefined)return BMRGBA[k
     var T=bxTraces2Dr.apply(this,arguments);C2.k=key;C2.T=T&&T.slice();C2.img=BMIMG.cur;return T;};
   var bxTraces2Dr=function(o,F){var T=_bt.apply(this,arguments);BMIMG.cur=null;if(!BMIMG.on||!T||!T.length)return T;
     /* BM 0.24.112: denah blok terotasi = poligon miring; raster ini hanya untuk kotak sejajar sumbu -> tetap vektor */
-    if(BX.m&&BX.m.rot&&o&&o.g&&o.g.m==='H')return T;
+    if(BX.m&&BX.m.rot&&(BX.m.rot.miring||o&&o.g&&o.g.m==='H'))return T;
     var R=T.filter(function(t){return t&&t.fill==='toself'&&Array.isArray(t.x);});if(!R.length)return T;var img=null;try{img=bmImgRaster(R);}catch(e){console.error(e);}if(!img)return T;
     BMIMG.cur=img;BMIMG.t=Date.now();
     var bb={type:'scatter',mode:'markers',x:[img.x,img.x+img.sizex],y:[img.y-img.sizey,img.y],marker:{size:1,opacity:0},hoverinfo:'skip',showlegend:false,name:'bmimg-bb'};
