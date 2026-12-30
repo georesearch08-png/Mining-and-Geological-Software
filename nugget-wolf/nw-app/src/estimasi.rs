@@ -217,9 +217,10 @@ impl App {
         }
         Ok(())
     }
-    /// Kalimat tentang wireframe yang tidak dibuatkan blok; `None` bila semuanya terisi.
+    /// Kalimat tentang wireframe yang tidak dibuatkan blok; `None` bila semuanya terisi. Pada model yang dibuka, bagian itu bisa saja
+    /// sudah punya blok lama, jadi tidak disebut.
     pub fn teks_terpotong(&self) -> Option<String> {
-        let c = self.cat_kerangka.as_ref()?;
+        let c = self.cat_kerangka.as_ref().filter(|_| self.b_buatan)?;
         let l: Vec<String> = [(c.luar_aoi, "di luar AOI"), (c.atas_topo, "di atas topografi"), (c.luar_topo, "di luar jangkauan topografi")].into_iter().filter(|x| x.0 > 0.0).map(|(v, t)| format!("{} m³ {t}", crate::grafik::ribuan(v, 0))).collect();
         (!l.is_empty()).then(|| format!("Bagian wireframe tanpa blok: {}.", l.join(", ")))
     }

@@ -200,10 +200,10 @@ impl App {
                         self.denah.gambar = None;
                     }
                 } else {
-                    if ui.add(utama("Gambar poligon")).clicked() {
+                    if ui.add(utama("Gambar boundary")).clicked() {
                         self.denah.gambar = Some(vec![]);
                     }
-                    if ui.add_enabled(!self.par.poligon.is_empty(), egui::Button::new("Hapus poligon")).clicked() {
+                    if ui.add_enabled(!self.par.poligon.is_empty(), egui::Button::new("Hapus boundary")).clicked() {
                         self.hapus_boundary();
                         self.par_ubah(true);
                     }

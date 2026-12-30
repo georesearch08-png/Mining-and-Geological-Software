@@ -264,7 +264,7 @@ impl App {
                 Some((false, t)) => (tema::AWAS, t.clone()),
                 None if self.siap() && self.basi => (tema::AWAS, "Data atau parameter berubah: tekan Hitung".into()),
                 None if self.kosong() => (tema::REDUP, "Belum ada data".into()),
-                None if !self.siap() => (tema::REDUP, if self.k.isi.is_empty() { "Belum ada komposit" } else { "Belum ada block model: buka CSV, atau mulai dari Kriging" }.into()),
+                None if !self.siap() => (tema::REDUP, if self.k.isi.is_empty() { "Belum ada komposit" } else { "Belum ada block model: buka .mdl atau CSV, atau mulai dari Kriging" }.into()),
                 None => (tema::REDUP, "Siap".into()),
             };
             let lebar = (ui.available_width() - 230.0).max(120.0);
