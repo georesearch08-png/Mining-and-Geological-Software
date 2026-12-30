@@ -15,6 +15,8 @@ pub enum JenisBor {
     Collar,
     Survey,
     Assay,
+    /// interval litologi di tabel terpisah dari assay
+    Geologi,
 }
 impl JenisBor {
     pub fn nama(self) -> &'static str {
@@ -22,6 +24,7 @@ impl JenisBor {
             JenisBor::Collar => "Collar",
             JenisBor::Survey => "Survey",
             JenisBor::Assay => "Assay",
+            JenisBor::Geologi => "Geologi",
         }
     }
 }
@@ -64,7 +67,7 @@ impl PetaBor {
         if self.id.is_none() {
             None
         } else if self.dari.is_some() && self.sampai.is_some() && self.x.is_none() {
-            Some(JenisBor::Assay)
+            if self.kadar.is_none() && self.domain.is_some() { Some(JenisBor::Geologi) } else { Some(JenisBor::Assay) }
         } else if self.dip.is_some() && self.az.is_some() && self.x.is_none() {
             Some(JenisBor::Survey)
         } else if self.x.is_some() && self.y.is_some() && self.z.is_some() && self.kadar.is_none() && self.dari.is_none() {
@@ -79,6 +82,7 @@ impl PetaBor {
                 JenisBor::Collar => self.x.is_some() && self.y.is_some() && self.z.is_some(),
                 JenisBor::Survey => self.dalam.is_some() && self.dip.is_some() && self.az.is_some(),
                 JenisBor::Assay => self.dari.is_some() && self.sampai.is_some() && self.kadar.is_some(),
+                JenisBor::Geologi => self.dari.is_some() && self.sampai.is_some() && self.domain.is_some(),
             }
     }
 }
@@ -111,8 +115,11 @@ pub struct DataBor {
     pub collar: Vec<Collar>,
     pub survey: Vec<Stasiun>,
     pub assay: Vec<Sampel>,
+    /// interval litologi dari tabel geologi (kadar selalu kosong)
+    pub geo: Vec<Sampel>,
     /// judul kolom kadar di tabel assay
     pub kolom_kadar: String,
+    /// tabel assay punya kolom litologi / domain sendiri
     pub ada_domain: bool,
     pub di_bawah_deteksi: usize,
     pub tanpa_kadar: usize,
@@ -120,6 +127,10 @@ pub struct DataBor {
 impl DataBor {
     pub fn siap(&self) -> bool {
         !self.collar.is_empty() && !self.assay.is_empty()
+    }
+    /// Domain bisa diambil dari kolom assay atau dari tabel geologi.
+    pub fn punya_domain(&self) -> bool {
+        self.ada_domain || !self.geo.is_empty()
     }
     /// Membaca satu tabel ke tempatnya; mengembalikan jumlah baris yang terbaca.
     pub fn muat(&mut self, t: &Tabel, m: &PetaBor, j: JenisBor) -> Result<usize, String> {
@@ -161,6 +172,10 @@ impl DataBor {
                 self.ada_domain = m.domain.is_some();
                 self.assay = o;
                 self.assay.len()
+            }
+            JenisBor::Geologi => {
+                self.geo = t.baris.iter().filter(|r| !id(r).is_empty()).filter_map(|r| Some(Sampel { id: id(r), dari: angka(isi(r, m.dari))?, sampai: angka(isi(r, m.sampai))?, kadar: None, domain: kode(isi(r, m.domain)) })).filter(|s| s.sampai > s.dari).collect();
+                self.geo.len()
             }
         };
         if n == 0 { Err(format!("tidak ada baris {} yang terbaca; periksa pilihan kolom", j.nama())) } else { Ok(n) }
@@ -228,7 +243,7 @@ impl Lintasan {
 pub enum SumberDomain {
     /// semua sampel satu domain
     Tanpa,
-    /// kolom litologi / domain di tabel assay
+    /// kolom litologi / domain di tabel assay; tanpa kolom itu, interval tabel geologi yang memuat titik tengah sampel
     Kolom,
     /// wireframe tertutup yang memuat titik tengah sampel; sampel di luar semua wireframe tidak dipakai
     Wireframe,
@@ -282,6 +297,10 @@ pub fn komposit(b: &DataBor, w: &[Padat], o: &OpsiKomposit) -> Result<(Vec<Kompo
     for s in &b.assay {
         per.entry(s.id.as_str()).or_insert_with(|| { urut.push(s.id.as_str()); vec![] }).push(s);
     }
+    let mut geo: HashMap<&str, Vec<&Sampel>> = HashMap::new();
+    if !b.ada_domain {
+        b.geo.iter().for_each(|g| geo.entry(g.id.as_str()).or_default().push(g));
+    }
     let mut c = CatatanBor::default();
     let mut hasil = vec![];
     for id in urut {
@@ -305,7 +324,11 @@ pub fn komposit(b: &DataBor, w: &[Padat], o: &OpsiKomposit) -> Result<(Vec<Kompo
             .map(|s| {
                 let d = match o.domain {
                     SumberDomain::Tanpa => Some(String::new()),
-                    SumberDomain::Kolom => Some(s.domain.clone()),
+                    SumberDomain::Kolom if b.ada_domain => Some(s.domain.clone()),
+                    SumberDomain::Kolom => {
+                        let t = (s.dari + s.sampai) / 2.0;
+                        Some(geo.get(id).and_then(|g| g.iter().find(|g| g.dari <= t && t < g.sampai)).map_or(String::new(), |g| g.domain.clone()))
+                    }
                     SumberDomain::Wireframe => {
                         let t = l.posisi((s.dari + s.sampai) / 2.0);
                         let d = w.iter().find(|w| w.memuat(t)).map(|w| w.nama.clone());
@@ -369,6 +392,8 @@ mod uji {
         assert_eq!(j("Hole_ID,Easting,Northing,RL,Total_Depth\nA,1,2,3,50"), Some(JenisBor::Collar));
         assert_eq!(j("BHID,Depth,Dip,Azimuth\nA,0,-60,90"), Some(JenisBor::Survey));
         assert_eq!(j("HoleID,From,To,Ni,Lith\nA,0,1,1.2,LIM"), Some(JenisBor::Assay));
+        assert_eq!(j("depth_from,depth_to,hole_id,rock,samp_id\n0,2,A,S2,"), Some(JenisBor::Geologi));
+        assert_eq!(j("depth_from,depth_to,gold,hole_id,samp_id\n0,2,0.03,A,W1"), Some(JenisBor::Assay));
         // komposit yang sudah berkoordinat bukan tabel bor mentah
         assert_eq!(j("HoleID,X,Y,Z,Au\nA,1,2,3,1.2"), None);
         let m = PetaBor::tebak(&tabel("HoleID,From,To,Ni,Lith\nA,0,1,1.2,LIM"));
@@ -420,6 +445,23 @@ mod uji {
         let (k1, _, _) = komposit(&b, &[], &OpsiKomposit { panjang: 1.0, min_bagian: 0.5, domain: SumberDomain::Tanpa }).unwrap();
         assert_eq!(k1.iter().filter(|k| k.lubang == "A").map(|k| k.kadar).collect::<Vec<_>>(), [1.0, 3.0, 3.5, 2.0, 4.0]);
         assert!(k1.iter().all(|k| k.domain.is_empty()));
+    }
+    #[test]
+    fn domain_dari_tabel_geologi() {
+        let mut b = DataBor::default();
+        let c = tabel("Hole_ID,X,Y,Z,Depth\nA,100,200,50,10");
+        let a = tabel("Hole_ID,Sample_ID,From,To,Ni\nA,s1,0,1,1\nA,s2,1,2,3\nA,s3,2,3,5\nA,s4,3,4,7");
+        let g = tabel("Hole_ID,Sample_ID,From,To,Lithology\nA,g1,0,1.6,LIM\nA,g2,1.6,3,SAP");
+        for (t, j) in [(&c, JenisBor::Collar), (&a, JenisBor::Assay), (&g, JenisBor::Geologi)] {
+            let m = PetaBor::tebak(t);
+            assert_eq!(m.jenis(), Some(j));
+            b.muat(t, &m, j).unwrap();
+        }
+        assert!(!b.ada_domain && b.punya_domain());
+        let (k, _, _) = komposit(&b, &[], &OpsiKomposit { panjang: 2.0, min_bagian: 0.5, domain: SumberDomain::Kolom }).unwrap();
+        // titik tengah sampel: 0,5 dan 1,5 di LIM; 2,5 di SAP; 3,5 di luar tabel geologi = domain kosong
+        let r: Vec<(&str, f64)> = k.iter().map(|k| (k.domain.as_str(), k.kadar)).collect();
+        assert_eq!(r, [("LIM", 2.0), ("SAP", 5.0), ("", 7.0)]);
     }
     #[test]
     fn domain_dari_wireframe() {

@@ -14,8 +14,8 @@ impl App {
     pub(crate) fn prop_bor(&mut self, ui: &mut Ui) {
         ui.heading("Data bor");
         let b = &self.bor;
-        if b.collar.is_empty() && b.survey.is_empty() && b.assay.is_empty() {
-            return catatan(ui, "Belum ada data bor. Buka CSV collar, survey, dan assay sekaligus atau satu per satu; jenis tabel dikenali dari judul kolomnya.");
+        if b.collar.is_empty() && b.survey.is_empty() && b.assay.is_empty() && b.geo.is_empty() {
+            return catatan(ui, "Belum ada data bor. Buka CSV collar, survey, assay, dan geologi sekaligus atau satu per satu; jenis tabel dikenali dari judul kolomnya.");
         }
         let n = nw_core::js::ribuan;
         baris(ui, "Collar", if b.collar.is_empty() { "belum dibuka".into() } else { format!("{} lubang", n(b.collar.len())) });
@@ -26,6 +26,7 @@ impl App {
             baris(ui, "Di bawah deteksi", format!("{} (dipakai ½ LOD)", n(b.di_bawah_deteksi)));
             baris(ui, "Tanpa assay", n(b.tanpa_kadar));
         }
+        baris(ui, "Geologi", if b.geo.is_empty() { "tidak ada".into() } else { format!("{} interval", n(b.geo.len())) });
         catatan(ui, "Desurvey memakai minimum curvature.");
         ui.add_space(8.0);
         ui.label(tebal("Komposit"));
@@ -40,7 +41,7 @@ impl App {
             };
             egui::ComboBox::from_id_salt("domkom").selected_text(nama(self.opsi_kom.domain)).show_ui(ui, |ui| {
                 for d in [SumberDomain::Tanpa, SumberDomain::Kolom, SumberDomain::Wireframe] {
-                    if d != SumberDomain::Kolom || self.bor.ada_domain {
+                    if d != SumberDomain::Kolom || self.bor.punya_domain() {
                         ui.selectable_value(&mut self.opsi_kom.domain, d, nama(d));
                     }
                 }
@@ -87,8 +88,9 @@ impl App {
         }
         v.sort_by(f64::total_cmp);
         let (s, sat) = (topcut::statistik(&v), self.par.satuan());
-        if !(self.tc.batas > 0.0) {
-            self.tc.batas = topcut::persentil(&v, 99.0);
+        let nama = self.tanda.nama.get(self.domain).cloned().unwrap_or_default();
+        if self.tc.domain.as_ref() != Some(&nama) || !(self.tc.batas > 0.0) {
+            (self.tc.batas, self.tc.domain) = (topcut::persentil(&v, 99.0), Some(nama.clone()));
         }
         ui.add_space(6.0);
         egui::Grid::new("tcs").striped(true).spacing([18.0, 6.0]).show(ui, |ui| {
@@ -105,11 +107,10 @@ impl App {
         ui.add_space(8.0);
         ui.horizontal(|ui| {
             ui.label("Nilai potong yang dicoba");
-            ui.add(egui::DragValue::new(&mut self.tc.batas).speed(s.maks / 400.0).range(s.min.max(1e-6)..=s.maks.max(1e-6)).suffix(format!(" {sat}")));
-            let nama = self.tanda.nama.get(self.domain).cloned().unwrap_or_default();
+            ui.add(egui::DragValue::new(&mut self.tc.batas).speed(s.maks / 400.0).max_decimals(3).range(s.min.max(1e-6)..=s.maks.max(1e-6)).suffix(format!(" {sat}")));
             let kini = self.par.domain.get(&nama).and_then(|p| p.top_cut);
             if ui.button("Pakai sebagai top-cut domain ini").clicked() {
-                self.par.domain.entry(nama).or_default().top_cut = Some(self.tc.batas);
+                self.par.domain.entry(nama.clone()).or_default().top_cut = Some(self.tc.batas);
                 self.par_ubah(true);
             }
             catatan(ui, kini.map_or("Top-cut domain: belum ada".to_string(), |c| format!("Top-cut domain sekarang: {} {sat}", angka(c))));
@@ -135,7 +136,7 @@ impl App {
             ui.add_space(6.0);
             let lp = topcut::log_prob(&v);
             let persen = [0.1, 1.0, 10.0, 50.0, 90.0, 99.0, 99.9].map(|q: f64| (nw_core::dukungan::kuantil(q / 100.0), ribuan(q, if q < 1.0 || q > 99.0 { 1 } else { 0 }))).to_vec();
-            let dekade = (-6..=6).map(|k| (k as f64, angka(10f64.powi(k)))).collect();
+            let dekade = (-6..=6).flat_map(|k| [1.0, 2.0, 5.0].map(|m| ((m * 10f64.powi(k)).log10(), angka(m * 10f64.powi(k))))).collect();
             grafik::sebar(ui, 260.0, "Peluang kumulatif (%)", &format!("{} ({sat}), skala log", self.par.unsur), &[Seri { nama: "", warna: tema::PRI, garis: false, putus: false, titik: lp }], false, Some((self.tc.batas.log10(), "top-cut")), None, Tanda::Daftar(persen), Tanda::Daftar(dekade));
         });
     }

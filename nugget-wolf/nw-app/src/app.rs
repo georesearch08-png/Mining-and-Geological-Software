@@ -133,6 +133,8 @@ pub struct TopCutUi {
     pub log: bool,
     pub kelas: usize,
     pub batas: f64,
+    /// domain yang nilai potongnya sedang dicoba; domain lain mulai lagi dari P99
+    pub domain: Option<String>,
 }
 impl Impor {
     fn baru(nama: String, tabel: Tabel) -> Impor {
@@ -245,7 +247,7 @@ impl App {
             opsi_kom: OpsiKomposit::default(),
             cat_bor: None,
             ve: VarioEks { arah: 0, lag: 10.0, n_lag: 15, tol: 22.5, hasil: None },
-            tc: TopCutUi { log: true, kelas: 30, batas: 0.0 },
+            tc: TopCutUi { log: true, kelas: 30, batas: 0.0, domain: None },
             kelas: [KELAS[1].0, KELAS[2].0, KELAS[3].0, KELAS[4].0],
             krig_basi: false,
             simpul: Simpul::Komposit,
@@ -274,7 +276,7 @@ impl App {
         }
     }
     pub fn kosong(&self) -> bool {
-        self.k.isi.is_empty() && self.b.isi.is_empty() && self.mesh.is_empty()
+        self.k.isi.is_empty() && self.b.isi.is_empty() && self.mesh.is_empty() && !self.bor.siap() && self.bor.survey.is_empty() && self.bor.geo.is_empty() && self.bor.collar.is_empty() && self.bor.assay.is_empty()
     }
     pub fn gagal(&mut self, e: impl Into<String>) {
         self.pesan = Some((false, e.into()));
@@ -336,7 +338,11 @@ impl App {
                 Ok(_) => {
                     self.impor.remove(0);
                     (self.pesan, self.cat_bor, self.simpul, self.tab) = (None, None, Simpul::Bor, Tab::Tiga);
-                    if self.bor.ada_domain && self.opsi_kom.domain == SumberDomain::Tanpa && j == JenisBor::Assay {
+                    if let Some((u, p)) = data::unsur_satuan(&self.bor.kolom_kadar).filter(|_| j == JenisBor::Assay) {
+                        (self.par.unsur, self.par.persen) = (u, p);
+                        self.setel_kelas();
+                    }
+                    if self.bor.punya_domain() && self.opsi_kom.domain == SumberDomain::Tanpa && matches!(j, JenisBor::Assay | JenisBor::Geologi) {
                         self.opsi_kom.domain = SumberDomain::Kolom;
                     }
                 }
@@ -654,6 +660,8 @@ mod uji {
         assert_eq!(a.impor.iter().map(|i| i.bor.as_ref().map(|b| b.0)).collect::<Vec<_>>(), [Some(JenisBor::Collar), Some(JenisBor::Survey), Some(JenisBor::Assay)]);
         (0..3).for_each(|_| a.pakai_impor());
         assert!(a.impor.is_empty() && a.bor.siap() && a.simpul == Simpul::Bor && a.k.isi.is_empty(), "{:?}", a.pesan);
+        // data bor saja sudah cukup untuk meninggalkan layar awal
+        assert!(!a.kosong());
         assert_eq!(a.opsi_kom.domain, SumberDomain::Kolom);
         a.opsi_kom.panjang = 2.0;
         a.buat_komposit();

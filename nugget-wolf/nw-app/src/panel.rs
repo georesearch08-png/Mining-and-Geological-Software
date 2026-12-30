@@ -14,7 +14,7 @@ use nw_core::simulasi::{MAKS_REALISASI, MIN_REALISASI};
 use nw_core::vario::{Jenis, Struktur};
 
 /// gram per seribu troy ounce
-const JENIS_BOR: [JenisBor; 3] = [JenisBor::Collar, JenisBor::Survey, JenisBor::Assay];
+const JENIS_BOR: [JenisBor; 4] = [JenisBor::Collar, JenisBor::Survey, JenisBor::Assay, JenisBor::Geologi];
 const NN: Color32 = Color32::from_rgb(0xA9, 0xAE, 0xB6);
 
 fn bingkai(c: Color32) -> Frame {
@@ -1111,12 +1111,12 @@ impl App {
         egui::Window::new("Impor CSV").collapsible(false).resizable(false).anchor(Align2::CENTER_CENTER, vec2(0.0, 0.0)).default_width(lebar).max_width(lebar).show(ui.ctx(), |ui| {
             ui.label(tebal(&i.nama));
             catatan(ui, format!("{} baris{}", nw_core::js::ribuan(i.tabel.baris.len()), if sisa > 1 { format!(" · {} berkas lagi sesudah ini", sisa - 1) } else { String::new() }));
-            // 0 = komposit, 1 = block model, 2–4 = collar, survey, assay
+            // 0 = komposit, 1 = block model, 2–5 = collar, survey, assay, geologi
             let lama = i.bor.as_ref().map_or(i.blok as usize, |b| 2 + JENIS_BOR.iter().position(|j| *j == b.0).unwrap_or(0));
             let mut isi = lama;
             ui.horizontal_wrapped(|ui| {
                 ui.label("Isi berkas:");
-                for (k, n) in ["Komposit", "Block model", "Collar", "Survey", "Assay"].into_iter().enumerate() {
+                for (k, n) in ["Komposit", "Block model", "Collar", "Survey", "Assay", "Geologi"].into_iter().enumerate() {
                     ui.radio_value(&mut isi, k, n);
                 }
             });
@@ -1160,6 +1160,11 @@ impl App {
                             pilih(ui, "Sampai", &mut p.sampai, true);
                             pilih(ui, "Kadar", &mut p.kadar, true);
                             pilih(ui, "Litologi / domain", &mut p.domain, false);
+                        }
+                        JenisBor::Geologi => {
+                            pilih(ui, "Dari", &mut p.dari, true);
+                            pilih(ui, "Sampai", &mut p.sampai, true);
+                            pilih(ui, "Litologi / domain", &mut p.domain, true);
                         }
                     }
                     return;
