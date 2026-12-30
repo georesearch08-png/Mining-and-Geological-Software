@@ -3,16 +3,19 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 mod awal;
 mod blok;
+mod grafik;
 mod kamera;
 mod longsec;
 mod pandang;
 mod panel;
 mod panel_model;
+mod panel_taksir;
 mod pemodelan;
 #[cfg(feature = "potret")]
 mod potret;
 mod render3d;
 mod simpanan;
+mod taksir;
 mod tema;
 #[cfg(test)]
 mod uji_ui;
@@ -48,14 +51,18 @@ pub enum Tab {
     TigaD,
     Long,
     Log,
+    Geostat,
+    Studio,
 }
-const TAB: [(Tab, &str, &str); 6] = [
+const TAB: [(Tab, &str, &str); 8] = [
     (Tab::Split, "Split", "Tampilan 3D dan penampang berdampingan"),
     (Tab::Denah, "Level plan", "Sayatan mendatar pada satu elevasi"),
     (Tab::Penampang, "Penampang", "Sayatan tegak atau miring sebagai gambar 2D"),
     (Tab::TigaD, "3D", "Tampilan 3D"),
     (Tab::Long, "Long section", "GT tiap lubang di sepanjang vein, dari Ore Geometry"),
     (Tab::Log, "Log", "Data satu lubang dari collar sampai dasar"),
+    (Tab::Geostat, "Geostatistik", "Grafik variogram dan sebaran kadar di sayatan sekarang"),
+    (Tab::Studio, "Studio Estimasi", "Semua tahap estimasi berurutan, dengan status tiap domain"),
 ];
 /// Kotak di atas area gambar yang bisa dikecilkan.
 #[derive(Clone, Copy)]
@@ -77,6 +84,7 @@ pub struct Kerja {
     pub muka: Vec<simpanan::Tampilan>,
     pub versi_muka: u64,
     pub model: pemodelan::Pemodelan,
+    pub taksir: taksir::Taksir,
     pub bm: Option<blok::Blok>,
     /// block model diganti sejak proyek dibuka: berkas sumber lama di `.prj` tidak disalin lagi
     pub bm_diganti: bool,
@@ -135,7 +143,7 @@ impl App {
             self.log.remove(0);
         }
     }
-    pub fn buka(&mut self, h: awal::Hasil) {
+    pub fn buka(&mut self, mut h: awal::Hasil) {
         let b = Arc::new(h.bor);
         let c = b.pusat();
         let kelas = Kelas::default();
@@ -150,6 +158,18 @@ impl App {
         }
         let jalur = if dh_core::simpan::lanjut(&h.proyek) { Jalur::Lanjut } else { Jalur::Nol };
         let model = pemodelan::Pemodelan::baru(&h.proyek.work);
+        let toko = dh_core::estimasi::Toko::baca(&h.proyek.work["md"]["me"]).unwrap_or_else(|e| {
+            self.catat(false, format!("Hasil estimasi di proyek tidak terbaca, tetap disimpan: {e}"));
+            None
+        });
+        // proyek HTML menyimpan block model beserta hasil estimasinya; di sini dasarnya dipisah lagi
+        if let (Some(m), Some(t)) = (&mut h.bm, &toko) {
+            let lama = (m.n, m.num.len());
+            dh_core::estimasi::lepas(m, t);
+            if lama != (m.n, m.num.len()) {
+                dh_core::blok::pasang(Arc::make_mut(&mut h.proyek.work), Some(m));
+            }
+        }
         self.kerja = Some(Kerja {
             model,
             proyek: h.proyek,
@@ -158,7 +178,8 @@ impl App {
             tersimpan: h.latihan as u64,
             muka: h.muka,
             versi_muka: 1,
-            bm: h.bm.map(|m| blok::Blok::baru(m, b.unsur.get(b.unsur_awal()).map_or("", |u| u), &kelas, None)),
+            taksir: taksir::Taksir::baru(&b, h.bm.map(Arc::new), toko),
+            bm: None,
             bm_diganti: false,
             unsur: b.unsur_awal(),
             bor: b,
@@ -178,6 +199,9 @@ impl App {
             cari: String::new(),
             g: Default::default(),
         });
+        let k = self.kerja.as_mut().unwrap();
+        k.pasang_hasil(None);
+        k.lihat_hasil();
     }
 
     pub fn lukis(&mut self, ui: &mut egui::Ui) {
@@ -194,6 +218,7 @@ impl App {
             }
         }
         self.ui_tanya(&ui.ctx().clone());
+        self.ui_dialog(&ui.ctx().clone());
         let atas = |f: Color32| egui::Frame::new().fill(f).inner_margin(egui::Margin::symmetric(12, 0));
         egui::Panel::top("atas").exact_size(42.0).frame(atas(tema::ATAS)).show(ui, |ui| self.bilah_atas(ui));
         if self.kerja.is_none() {
@@ -215,8 +240,8 @@ impl App {
         let mut buka = self.tentang;
         egui::Window::new("Tentang").open(&mut buka).collapsible(false).resizable(false).anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0]).show(&ui.ctx().clone(), |ui| {
             ui.label(tema::tebal("GC-Ex Drill Hole Ultimate").size(16.0));
-            ui.label(format!("Versi native {VERSI}, tahap 3"));
-            ui.label(tema::redup("Pekerjaan nyata masih memakai GC-Ex Drill Hole yang biasa.\nTahap ini menampilkan data bor, membuat domain dan solid vein, dan menghitung Ore Geometry.\nGeostatistik dan estimasi belum ada."));
+            ui.label(format!("Versi native {VERSI}, tahap 4"));
+            ui.label(tema::redup("Pekerjaan nyata masih memakai GC-Ex Drill Hole yang biasa.\nTahap ini sampai Geostatistik, Model Estimation, dan Studio Estimasi.\nReporting, klasifikasi, dan layout belum ada."));
             ui.label(tema::redup("© Copyright Habil Abdillah 2026"));
         });
         self.tentang = buka;
@@ -324,7 +349,7 @@ impl App {
             let Some(k) = &mut self.kerja else { return };
             if ui.add(tema::sakelar("Slicer", k.potong)).on_hover_text("3D hanya menampilkan data di dalam slab sayatan").clicked() {
                 k.potong = !k.potong;
-                if k.potong && k.tab != Tab::Split {
+                if k.potong && !matches!(k.tab, Tab::Split | Tab::Studio) {
                     k.tab = Tab::TigaD;
                 }
                 let t = if k.potong { "Slicer menyala: 3D dipotong slab" } else { "Slicer mati: semua data tampil" };
@@ -341,13 +366,14 @@ impl App {
         let mut pindah = None;
         ui.horizontal_centered(|ui| {
             let kini = self.kerja.as_ref().map(|k| k.tab);
-            for (t, n, ket) in TAB {
+            let sisa = ui.available_width() - if self.log_tampil { 0.0 } else { 92.0 };
+            egui::ScrollArea::horizontal().max_width(sisa).scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden).show(ui, |ui| for (t, n, ket) in TAB {
                 let on = kini == Some(t);
                 let b = egui::Button::new(if on { tema::tebal(n) } else { RichText::new(n) }).fill(if on { tema::TAB } else { Color32::TRANSPARENT }).stroke(Stroke::NONE);
                 if ui.add(b).on_hover_text(ket).clicked() {
                     pindah = Some((t, n));
                 }
-            }
+            });
             if !self.log_tampil {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui.button("Log sesi +").clicked() {
@@ -366,6 +392,12 @@ impl App {
             k.tab = t;
             if t == Tab::Log && k.lubang.is_none() {
                 k.lubang = Some(0);
+            }
+            // panel kanan mengikuti tab yang punya pengaturannya sendiri
+            match t {
+                Tab::Geostat => k.pilih = "gs",
+                Tab::Studio => k.buka_tahap(k.taksir.tahap),
+                _ => {}
             }
         }
     }
@@ -459,7 +491,7 @@ fn kotak_galat(isi: &str) {
 }
 fn main() {
     let opsi = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default().with_title(format!("GC-Ex Drill Hole native {VERSI} (tahap 3)")).with_inner_size([1600.0, 900.0]).with_min_inner_size([1000.0, 600.0]),
+        viewport: egui::ViewportBuilder::default().with_title(format!("GC-Ex Drill Hole native {VERSI} (tahap 4)")).with_inner_size([1600.0, 900.0]).with_min_inner_size([1000.0, 600.0]),
         depth_buffer: 32,
         multisampling: render3d::MSAA as u16,
         renderer: eframe::Renderer::Wgpu,

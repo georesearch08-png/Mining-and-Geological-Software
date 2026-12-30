@@ -111,7 +111,7 @@ impl App {
                     judul(ui, g);
                     for t in isi {
                         let ket = k.bm.as_ref().map_or("0 blok".into(), |b| format!("{} blok", bulat(b.m.n)));
-                        if *t == "Block Model" && (k.jalur == Jalur::Lanjut || k.bm.is_some()) {
+                        if *t == "Block Model" {
                             if node(ui, t, Ok(ket), k.pilih == "bm") {
                                 k.pilih = "bm";
                                 self.panel_data = false;
@@ -122,10 +122,22 @@ impl App {
                         let isi = match *t {
                             "Domain Estimasi" => Some(("dom", format!("{} domain", m.gm.dom.len()))),
                             "Ore Geometry" => Some(("og", m.ore.as_ref().map_or(String::new(), |o| format!("{} intercept", bulat(o.0.h.iter().map(|h| h.ic.len()).sum()))))),
+                            "Geostatistik" => Some(("gs", k.taksir.isi().map_or(String::new(), |i| format!("nugget {}%", tema::angka(100.0 * i.m.c0 / i.m.sill(), 0))))),
+                            "Model Estimation" => Some(("me", k.taksir.toko.as_ref().map_or(String::new(), |t| format!("{} blok", bulat(t.b.len()))))),
+                            "Studio Estimasi" => Some(("studio", String::new())),
                             _ => None,
                         };
                         if let Some((id, ket)) = isi {
-                            if node(ui, t, Ok(ket), k.pilih == id) {
+                            if node(ui, t, Ok(ket), k.pilih == id || (id == "studio" && k.tab == crate::Tab::Studio)) {
+                                if id == "studio" {
+                                    k.tab = crate::Tab::Studio;
+                                    k.buka_tahap(k.taksir.tahap);
+                                    self.panel_data = false;
+                                    continue;
+                                }
+                                if id == "gs" && k.tab != crate::Tab::Studio {
+                                    k.tab = crate::Tab::Geostat;
+                                }
                                 k.pilih = id;
                                 self.panel_data = false;
                             }
@@ -158,6 +170,8 @@ impl App {
             (false, "bm") => minta_bm = k.ui_blok(ui),
             (false, "dom") => minta_model = k.ui_domain(ui),
             (false, "og") => minta_model = k.ui_ore(ui),
+            (false, "gs") => minta_model = k.ui_geostat(ui),
+            (false, "me") => minta_model = k.ui_estimasi(ui),
             (true, _) => k.ui_data(ui),
             (_, "val") => k.ui_temuan(ui),
             _ => k.ui_bor(ui),

@@ -167,7 +167,7 @@ impl Kerja {
     fn kunci(&self, slab: bool, pilih: bool) -> Kunci {
         let (b, p) = self.sayatan();
         let s = [b.dip, b.dip_az, b.pusat[0], b.pusat[1], b.pusat[2], p, self.tebal].map(f64::to_bits);
-        Kunci { bor: Arc::as_ptr(&self.bor) as usize, unsur: self.unsur, batas: self.kelas.batas.clone(), slab: slab.then_some(s), pilih: self.lubang.filter(|_| pilih), tampil: self.tampil_bor, muka: self.versi_muka, blok: self.bm.as_ref().map(|b| (Arc::as_ptr(&b.m) as usize, b.atribut.clone(), b.mulai, b.tampak)) }
+        Kunci { bor: Arc::as_ptr(&self.bor) as usize, unsur: self.unsur, batas: self.kelas.batas.clone(), slab: slab.then_some(s), pilih: self.lubang.filter(|_| pilih), tampil: self.tampil_bor, muka: self.versi_muka, blok: self.bm_lihat().map(|b| (Arc::as_ptr(&b.m) as usize, b.atribut.clone(), b.mulai, b.tampak)) }
     }
     /// `None` bila project tidak punya unsur.
     pub fn statistik(&mut self, slab: bool) -> Arc<Option<Statistik>> {
@@ -241,7 +241,7 @@ impl Kerja {
         let [lo, hi] = b.rentang(&self.bor.batas);
         self.setel_pos((p + k * self.tebal).clamp(lo, hi));
     }
-    fn setel_pos(&mut self, p: f64) {
+    pub fn setel_pos(&mut self, p: f64) {
         if self.sayatan().0.datar() { self.elevasi = p } else { self.pos = p }
     }
     pub fn setel_arah(&mut self, dip: f64, az: f64) {
@@ -311,7 +311,7 @@ impl App {
     pub fn arah(&mut self, v: P3) {
         let Some(k) = &mut self.kerja else { return };
         k.g.kam.arah(v);
-        if !matches!(k.tab, Tab::TigaD | Tab::Split) {
+        if !matches!(k.tab, Tab::TigaD | Tab::Split | Tab::Studio) {
             k.tab = Tab::TigaD;
         }
     }
@@ -330,7 +330,20 @@ impl App {
         if k.tab == Tab::Long {
             return self.ui_long(ui);
         }
-        let tab = k.tab;
+        if k.tab == Tab::Geostat {
+            return self.ui_geostat_tab(ui, l);
+        }
+        // Studio: bilah tahap dan status di atas, lalu gambar atau tabel tahapnya
+        let studio = k.tab == Tab::Studio;
+        let l = if studio {
+            let Some(l) = self.ui_studio(ui, l) else { return };
+            self.layar = l;
+            l
+        } else {
+            l
+        };
+        let Some(k) = &mut self.kerja else { return };
+        let tab = if studio { Tab::TigaD } else { k.tab };
         let bilah = tab != Tab::TigaD || k.potong;
         match tab {
             Tab::Split => {
@@ -498,7 +511,7 @@ impl App {
         // tidak ada lubang di bawah kursor: keterangan bloknya
         if let Some(k) = &mut self.kerja
             && let Some(i) = titik.and_then(|p| k.blok_di(p))
-            && let Some(m) = k.bm.as_ref().map(|b| b.m.clone())
+            && let Some(m) = k.bm_lihat().map(|b| b.m.clone())
         {
             r.on_hover_ui_at_pointer(|ui| crate::blok::keterangan(ui, &m, i));
         }
@@ -512,7 +525,9 @@ impl App {
         if r.clicked() {
             k.lubang = kena.as_ref().map(|h| h.lubang);
             if let Some(h) = &kena {
-                k.pilih = "db";
+                if k.tab != Tab::Studio {
+                    k.pilih = "db";
+                }
                 let t = format!("Lubang {} dipilih", k.bor.lubang[h.lubang].id);
                 self.panel_data = false;
                 self.catat(true, t);
@@ -539,7 +554,7 @@ impl App {
 
     fn ui_legenda(&mut self, ui: &egui::Ui, di: Pos2) {
         let Some(k) = &mut self.kerja else { return };
-        let st = k.statistik(k.tab != Tab::TigaD && k.tab != Tab::Split || k.potong);
+        let st = k.statistik(!matches!(k.tab, Tab::TigaD | Tab::Split | Tab::Studio) || k.potong);
         let buka = &mut self.kotak.legenda;
         kotak(ui, "legenda", di, Align2::RIGHT_TOP, |ui| {
             if !kepala(ui, "Legenda", buka) {

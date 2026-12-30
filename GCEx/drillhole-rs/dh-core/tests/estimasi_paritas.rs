@@ -328,7 +328,7 @@ fn estimasi_blok_validasi_dan_skenario() {
     for (k, h) in ["au_est", "au_final", "est_pass", "est_type", "est_run"].iter().zip(p["jum"].as_array().unwrap()) {
         dekat(t.m.num[*k].iter().map(|v| *v as f64).sum(), f(h), 1e-6, k);
     }
-    let mut lepas = t.m.clone();
+    let mut lepas = (*t.m).clone();
     estimasi::lepas(&mut lepas, &toko);
     assert_eq!((lepas.n, lepas.num.len(), lepas.kat.len()), (dasar.n, dasar.num.len(), dasar.kat.len()));
     for (d, v) in [&l1, &l2].into_iter().zip(j["valid"].as_array().unwrap()) {
@@ -393,7 +393,7 @@ fn blok_tambahan_dan_isi_kekosongan() {
     assert_eq!((p.b.len(), p.b.iter().map(|b| b.est).sum::<f64>() as f32), (s.b.len(), s.b.iter().map(|b| b.est).sum::<f64>() as f32));
     let t = estimasi::pasang(&separuh, &s, &u.g);
     assert_eq!((t.m.n, t.n_dasar), (separuh.n + tambahan, separuh.n));
-    let mut m = t.m.clone();
+    let mut m = (*t.m).clone();
     estimasi::lepas(&mut m, &s);
     assert_eq!((m.n, m.ext, &m.ukuran), (separuh.n, separuh.ext, &separuh.ukuran));
     // run kedua tanpa perubahan tidak menghitung apa pun
@@ -402,4 +402,14 @@ fn blok_tambahan_dan_isi_kekosongan() {
     // kerangka "isi kekosongan" melengkapi model yang separuh
     let (isi, h) = Aoi { isi: true, ..o }.bangun(&u.b, Some(&separuh), None).unwrap();
     assert_eq!((isi.n, h.tercakup, isi.kat["AOI_ASAL"].jumlah.clone()), (penuh.n, separuh.n, vec![separuh.n, penuh.n - separuh.n]));
+}
+
+/// HTML menulis kolom hasil estimasi di block model sebagai Float64Array, bukan Float32Array seperti kadar impor.
+#[test]
+fn block_model_berisi_hasil_html_terbaca() {
+    let m = dh_core::blok::baca(concat!(env!("CARGO_MANIFEST_DIR"), "/../data/mini_bm.csv").as_ref()).unwrap();
+    let mut j = m.ke_json();
+    let (k, v) = m.num.first().unwrap();
+    j["num"][k] = dh_core::model::ta("Float64Array", &v.iter().flat_map(|x| (*x as f64).to_le_bytes()).collect::<Vec<u8>>());
+    assert_eq!(dh_core::model::Model::dari_json(&j).unwrap().num, m.num);
 }

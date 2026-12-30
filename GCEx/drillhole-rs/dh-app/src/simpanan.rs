@@ -1,6 +1,5 @@
 //! Menu Berkas: buka dan simpan proyek, import topografi, desain pit, dan wireframe. Pekerjaan berkas berjalan di latar.
 use crate::awal::Hasil;
-use crate::blok::Blok;
 use crate::{App, Jalur, Kerja, tema};
 use dh_core::berkas::P3;
 use dh_core::mesh::Mesh;
@@ -209,7 +208,7 @@ impl App {
         k.proyek.tanggal = waktu::iso(jam);
         Arc::make_mut(&mut k.proyek.work)["date"] = k.proyek.tanggal.as_str().into();
         let (isi, asal, ubah) = (k.proyek.clone(), k.asal.clone().filter(|a| !k.bm_diganti && a.extension().is_some_and(|e| e.eq_ignore_ascii_case("prj"))), k.ubah);
-        let sumber = k.bm.as_ref().filter(|b| blok::besar(&b.m)).and_then(|b| b.berkas.clone());
+        let sumber = k.bm.as_ref().filter(|_| k.taksir.dasar.as_ref().is_some_and(|m| blok::besar(m))).and_then(|b| b.berkas.clone());
         self.latar("Menyimpan proyek…", ctx, move || {
             let r = simpan::simpan(&isi, asal.as_deref(), sumber.as_deref(), &p, jam);
             Selesai::Simpan(p, ubah, r)
@@ -257,17 +256,17 @@ impl App {
         if blok::besar(&m) {
             t += ". Terlalu besar untuk ikut di dalam proyek, jadi berkas aslinya disertakan saat disimpan";
         }
-        let w = Arc::make_mut(&mut k.proyek.work);
-        blok::pasang(w, Some(&m));
-        acuan(w, "bm");
-        k.bm = Some(Blok::baru(m, k.bor.unsur.get(k.unsur).map_or("", |u| u), &k.kelas, Some(f)));
-        (k.bm_diganti, k.pilih) = (true, "bm");
-        k.ubah += 1;
+        acuan(Arc::make_mut(&mut k.proyek.work), "bm");
+        k.pasang_dasar(m, Some(f));
+        k.pilih = "bm";
         self.catat(false, t);
     }
 
     pub fn detak(&mut self, ctx: &egui::Context) {
         for t in self.kerja.as_mut().map(|k| k.detak_model(ctx)).unwrap_or_default() {
+            self.catat(false, t);
+        }
+        for t in self.kerja.as_mut().map(|k| k.detak_taksir(ctx)).unwrap_or_default() {
             self.catat(false, t);
         }
         if ctx.input(|i| i.viewport().close_requested()) && !self.meja.boleh_tutup && self.kerja.as_ref().is_some_and(Kerja::berubah) {

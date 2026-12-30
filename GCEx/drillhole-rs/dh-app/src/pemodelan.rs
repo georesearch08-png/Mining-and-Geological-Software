@@ -89,7 +89,7 @@ pub struct Pemodelan {
     pub shell: Vec<(Shell, Muka)>,
     pub res_shell: f64,
     pub galat_shell: Option<String>,
-    topo: Arc<OnceLock<Option<Topo>>>,
+    pub topo: Arc<OnceLock<Option<Topo>>>,
     versi_topo: u64,
     tx: Sender<Kabar>,
     rx: Receiver<Kabar>,
@@ -428,7 +428,7 @@ impl Kerja {
     }
     #[cfg(any(test, feature = "potret"))]
     pub fn model_sibuk(&self) -> bool {
-        self.model.sibuk.contains(&true) || self.model.jadwal.iter().any(Option::is_some)
+        self.model.sibuk.contains(&true) || self.model.jadwal.iter().any(Option::is_some) || self.taksir.sibuk()
     }
     fn mulai_solid(&mut self, ctx: &egui::Context) {
         let m = &mut self.model;
@@ -560,7 +560,7 @@ impl Kerja {
         t
     }
 
-    fn slug(&self) -> String {
+    pub fn slug(&self) -> String {
         ekspor::slug(&self.proyek.nama)
     }
     /// Berkas solid yang tampil: nama dan isinya. `jenis`: obj, dxf, atau str.
@@ -614,6 +614,13 @@ pub enum MintaModel {
     Shell(&'static str),
     CsvIntercept,
     CsvSumbu,
+    GsTeks,
+    GsKomposit,
+    GsVariogram,
+    GsSayatan,
+    UjiBlok,
+    MeBlok,
+    MeRun,
 }
 impl App {
     pub fn layani(&mut self, m: MintaModel) {
@@ -631,6 +638,7 @@ impl App {
             MintaModel::Shell(j) => k.berkas_shell(j),
             MintaModel::CsvIntercept => k.model.ore.iter().map(|(h, _)| (format!("OreGeometry_Intercept_{}.csv", ekspor::slug(&k.bor.unsur[h.a.unsur])), oregeo::csv(&k.bor, h))).collect(),
             MintaModel::CsvSumbu => vec![(format!("OreGeometry_SumbuShoot_{nama}.csv"), oregeo::csv_sumbu(&k.bor, &k.model.shoot().into_iter().map(|s| (s.nama, s.vein, s.s)).collect::<Vec<_>>()))],
+            _ => k.berkas_taksir(m),
         };
         let r = match &berkas[..] {
             [] => return self.catat(false, "Belum ada yang bisa diekspor."),

@@ -91,7 +91,8 @@ pub fn baca(work: &Value) -> (Vec<(usize, Muka)>, Vec<String>) {
     }
     (o, galat)
 }
-fn model(work: &mut Value) -> &mut Vec<Value> {
+/// Bagian `md` proyek yang lengkap; HTML gagal membuka proyek bila salah satu daftarnya tidak ada.
+pub fn md(work: &mut Value) -> &mut Value {
     if !work["md"].is_object() {
         work["md"] = json!({});
     }
@@ -100,7 +101,10 @@ fn model(work: &mut Value) -> &mut Vec<Value> {
             work["md"][k] = json!([]);
         }
     }
-    work["md"]["models"].as_array_mut().unwrap()
+    &mut work["md"]
+}
+fn model(work: &mut Value) -> &mut Vec<Value> {
+    md(work)["models"].as_array_mut().unwrap()
 }
 /// Tambah satu butir; hasilnya letaknya di `models`.
 pub fn tambah(work: &mut Value, m: &Muka) -> usize {

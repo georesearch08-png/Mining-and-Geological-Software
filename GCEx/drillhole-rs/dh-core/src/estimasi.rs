@@ -332,7 +332,7 @@ pub fn atribut_unsur(m: &Model, e: &str) -> Option<String> {
 /// Block model dengan hasil estimasi terpasang.
 #[derive(Debug, Clone)]
 pub struct Terpasang {
-    pub m: Model,
+    pub m: Arc<Model>,
     /// jumlah blok asli; sesudahnya blok tambahan
     pub n_dasar: usize,
     /// atribut kadar asli, bila ada
@@ -365,7 +365,7 @@ pub fn pasang(dasar: &Model, t: &Toko, gm: &Gm) -> Terpasang {
         m.ukuran += &format!(" + {} blok tambahan", tambah.len());
     }
     if t.b.is_empty() {
-        return Terpasang { m, n_dasar: n0, asal, letak: vec![] };
+        return Terpasang { m: Arc::new(m), n_dasar: n0, asal, letak: vec![] };
     }
     let peta: HashMap<Kunci, usize> = (0..n0).map(|i| (kunci([dasar.x[i], dasar.y[i], dasar.z[i]]), i)).collect();
     let mut ke = n0;
@@ -402,7 +402,7 @@ pub fn pasang(dasar: &Model, t: &Toko, gm: &Gm) -> Terpasang {
     }
     k.jumlah = (0..k.kamus.len()).map(|q| k.kode.iter().filter(|c| **c as usize == q).count()).collect();
     m.kat.insert(dom.into(), k);
-    Terpasang { m, n_dasar: n0, asal, letak }
+    Terpasang { m: Arc::new(m), n_dasar: n0, asal, letak }
 }
 /// Kebalikan `pasang` untuk block model dari proyek HTML, yang tersimpan beserta hasilnya.
 pub fn lepas(m: &mut Model, t: &Toko) {
@@ -1114,6 +1114,19 @@ impl Aoi {
             "x0": n(k[0]), "x1": n(k[1]), "y0": n(k[2]), "y1": n(k[3]), "zb": n(k[4]), "zt": n(k[5]), "bx": n(self.blok[0]), "by": n(self.blok[1]), "bz": n(self.blok[2]), "snap": self.snap, "topo": self.topo as u8, "pit": 0, "poly": "",
             "mode": if self.isi { "isi" } else { "penuh" }, "name": self.nama, "ox": n(self.origin[0]), "oy": n(self.origin[1]), "oz": n(self.origin[2]),
         })
+    }
+    /// Kerangka dari `src` block model. `None` bila butuh yang lain: block model dasar, desain pit, atau poligon.
+    pub fn dari_src(src: &Value) -> Option<Aoi> {
+        let c = &src["cfg"];
+        if src["kind"] != "aoi" || src["base"].is_object() || num(&c["pit"]) > 0.0 || c["poly"].as_str().is_some_and(|p| !p.is_empty()) {
+            return None;
+        }
+        let ya = |k: &str| c[k] == true || num(&c[k]) > 0.0;
+        let o = Aoi {
+            batas: ["x0", "x1", "y0", "y1", "zb", "zt"].map(|k| num(&c[k])), blok: ["bx", "by", "bz"].map(|k| num(&c[k])), origin: ["ox", "oy", "oz"].map(|k| num(&c[k])).map(|v| if v.is_finite() { v } else { 0.0 }),
+            snap: ya("snap"), topo: ya("topo"), isi: false, nama: src["name"].as_str().or(c["name"].as_str()).unwrap_or("").into(),
+        };
+        (o.batas.iter().chain(&o.blok).all(|v| v.is_finite())).then_some(o)
     }
     fn rapi(&self) -> Result<Aoi, String> {
         let mut o = self.clone();
