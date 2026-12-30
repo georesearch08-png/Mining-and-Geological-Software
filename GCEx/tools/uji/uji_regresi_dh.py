@@ -321,8 +321,14 @@ def kasus_putar_ringan(pg):
     k = pg.evaluate("(function(){var r=plotDiv._fullLayout.scene._scene.glplot.canvas.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2,r.width];})()")
     pg.mouse.move(k[0], k[1]); pg.wait_for_timeout(600); pg.mouse.down()
     for i in range(6): pg.mouse.move(k[0] + 8 * i, k[1] + 3 * i); pg.wait_for_timeout(30)
-    pg.evaluate("__UP.gerak=__UP.peta=__UP.ulang=0")
-    for i in range(6, 26): pg.mouse.move(k[0] + 8 * i, k[1] + 3 * i); pg.wait_for_timeout(30)
+    # Gerak dikirim dari halaman, satu per bingkai, dengan jam tiruan 16 ms per bingkai: hasilnya tidak bergantung pada kecepatan
+    # komputer penguji. Di tengahnya halaman tersendat 400 ms (laptop lambat) dan gerak mouse terlambat beberapa bingkai;
+    # itu bukan tanda kamera berhenti, jadi peta klik tetap harus ditunda.
+    pg.evaluate("""([x,y])=>new Promise(function(ok){var c=plotDiv._fullLayout.scene._scene.glplot.canvas,i=0,jam=performance.now.bind(performance),V=jam();
+      performance.now=function(){return V;};__UP.gerak=__UP.peta=__UP.ulang=0;
+      requestAnimationFrame(function f(){i++;V+=i===20?400:16;
+        if(i<17||i>23)c.dispatchEvent(new MouseEvent('mousemove',{bubbles:true,cancelable:true,view:window,buttons:1,clientX:x+4*i,clientY:y+1.5*i}));
+        if(i<40)requestAnimationFrame(f);else{var d=V-jam();performance.now=function(){return jam()+d;};ok();}});})""", [k[0] + 40, k[1] + 15])
     a = pg.evaluate("({gerak:__UP.gerak,ulang:__UP.ulang,peta:__UP.peta,lebar:__UP.lebar,penuh:__UP.penuh})")
     cek('11a putar 3D: %d bingkai, %d gambar peta klik (harus 0), lebar kanvas %d (layar %d, diam %d)' % (a['gerak'], a['peta'], a['lebar'], k[2], a['penuh']),
         a['gerak'] >= 3 and a['peta'] == 0 and a['lebar'] <= k[2] + 1 < a['penuh'])

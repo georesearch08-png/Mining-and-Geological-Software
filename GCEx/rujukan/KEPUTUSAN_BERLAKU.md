@@ -102,6 +102,7 @@ Ini aturan induk yang melahirkan sebagian besar perbaikan UI sesi ini.
   dipanggil dari `SA.boot`.
 - Drill Hole 0.25.4 (`web-src-dh/ringan_patch.py`): selama kamera 3D bergerak, peta klik ditunda dan resolusi mengikuti layar;
   0,25 detik sesudah berhenti keduanya pulih dan gambarnya sama persis dengan 0.25.3. Membuka proyek paling banyak dua gambar 3D.
+  Sejak 0.25.7 waktu diam dihitung per bingkai (maks 60 ms), sehingga halaman yang tersendat tidak dianggap kamera berhenti.
 - Lag diukur dari **jeda `requestAnimationFrame` > 50 ms selama drag tetikus sungguhan** pada
   `#pos`. Jangan mengukur `wait_for_timeout` sendiri — itu mengukur tidurnya harness, bukan lag.
 
