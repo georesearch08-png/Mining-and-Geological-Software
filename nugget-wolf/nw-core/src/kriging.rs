@@ -1,4 +1,5 @@
 //! Ordinary kriging multi-pass per domain, blok dari wireframe, dan penyetelan jumlah maksimum komposit terhadap target f.
+use crate::bm::{Sumbu, putar};
 use crate::data::{Blok, Komposit};
 use crate::dukungan::rata_var;
 use crate::hitung::{DataDomain, MIN_BLOK, MIN_KOMPOSIT, Par, ParDomain, Tanda, dekat_blok, satuan};
@@ -61,11 +62,14 @@ pub(crate) fn maju(l: &[f64], m: usize, b: &mut [f64]) {
         b[i] = (b[i] - (0..i).map(|k| l[i * m + k] * b[k]).sum::<f64>()) / l[i * m + i];
     }
 }
-/// Titik tengah `sisi`^3 sel di dalam blok.
-pub(crate) fn titik_blok(p: [f64; 3], uk: [f64; 3], sisi: usize) -> Vec<[f64; 3]> {
+/// Titik tengah `sisi`^3 sel di dalam blok yang sisinya searah sumbu `r`.
+pub(crate) fn titik_blok(p: [f64; 3], uk: [f64; 3], sisi: usize, r: &Option<Sumbu>) -> Vec<[f64; 3]> {
     (0..sisi * sisi * sisi)
         .map(|q| [q % sisi, q / sisi % sisi, q / sisi / sisi])
-        .map(|q| [0, 1, 2].map(|i| p[i] + ((q[i] as f64 + 0.5) / sisi as f64 - 0.5) * uk[i]))
+        .map(|q| {
+            let d = putar(r, [0, 1, 2].map(|i| ((q[i] as f64 + 0.5) / sisi as f64 - 0.5) * uk[i]));
+            [0, 1, 2].map(|i| p[i] + d[i])
+        })
         .collect()
 }
 /// `f` untuk setiap nomor, dibagi ke semua inti prosesor; urutan hasil tetap.
@@ -85,7 +89,7 @@ pub(crate) fn sejajar<T: Send>(ini: &[usize], f: impl Fn(usize) -> T + Sync) -> 
 
 /// Blok seukuran `uk` yang titik tengahnya di dalam wireframe; tepi blok berada di kelipatan ukurannya.
 pub fn blok_dari_wireframe(w: &[Padat], uk: [f64; 3]) -> Result<Vec<Blok>, String> {
-    crate::kerangka::bangun(w, None, &Kerangka { asal: [0.0; 3], blok: uk, sub: 0, aoi: None, batas: &[] }).map(|x| x.0)
+    crate::kerangka::bangun(w, None, &Kerangka { asal: [0.0; 3], blok: uk, sub: 0, aoi: None, batas: &[], lapangan: None }).map(|x| x.0)
 }
 
 /// Mutu taksiran satu blok, untuk klasifikasi dan validasi.
@@ -116,16 +120,17 @@ struct Domain {
     /// nomor lubang bor; None = tanpa Hole ID
     lubang: Vec<Option<usize>>,
     pohon: Pohon,
+    putar: Option<Sumbu>,
 }
 impl Domain {
-    fn baru(c: &DataDomain, p: &ParDomain, lubang: Vec<Option<usize>>) -> Domain {
+    fn baru(c: &DataDomain, p: &ParDomain, lubang: Vec<Option<usize>>, putar: Option<Sumbu>) -> Domain {
         let sumbu = p.vario.sumbu();
         let pohon = Pohon::baru(c.titik.iter().map(|q| satuan(&p.vario, &sumbu, *q)));
-        Domain { v: p.vario.clone(), pas: p.pas.clone(), sumbu, data: c.titik.clone(), kadar: c.kadar.clone(), lubang, pohon }
+        Domain { v: p.vario.clone(), pas: p.pas.clone(), sumbu, data: c.titik.clone(), kadar: c.kadar.clone(), lubang, pohon, putar }
     }
     /// Kovarians rata-rata di dalam blok (atau di satu titik), tanpa nugget.
     fn cbb(&self, uk: [f64; 3], sisi: usize) -> f64 {
-        let titik = titik_blok([0.0; 3], uk, sisi);
+        let titik = titik_blok([0.0; 3], uk, sisi, &self.putar);
         let n = (titik.len() * titik.len()) as f64;
         titik.iter().flat_map(|a| titik.iter().map(move |b| [a[0] - b[0], a[1] - b[1], a[2] - b[2]])).map(|h| self.v.kovarians(h, &self.sumbu)).sum::<f64>() / n
     }
@@ -168,7 +173,7 @@ impl Domain {
             k[i * m + i] += self.v.nugget + 1e-9 * self.v.sill();
         }
         cholesky(&mut k, m);
-        let titik = titik_blok(p, uk, sisi);
+        let titik = titik_blok(p, uk, sisi, &self.putar);
         let mut u: Vec<f64> = l.iter().map(|&i| titik.iter().map(|t| kov(*t, self.data[i])).sum::<f64>() / titik.len() as f64).collect();
         let mut v = vec![1.0; m];
         let mut w: Vec<f64> = l.iter().map(|&i| self.kadar[i]).collect();
@@ -290,13 +295,19 @@ impl Kriging {
                 o.lewat.push((nama.clone(), e));
                 continue;
             }
-            let x = Domain::baru(&c, &p, nomor_lubang(k, t, d as u16, &mut no));
+            let x = Domain::baru(&c, &p, nomor_lubang(k, t, d as u16, &mut no), par.putar);
             let (mut sel, mut ke, mut ada) = (vec![], vec![], HashMap::new());
             for &i in &c.blok {
                 let q = match induk {
                     Some((asal, uk)) if (0..3).all(|k| b[i].uk[k] < uk[k] * (1.0 + 1e-9)) => {
-                        let s = [0, 1, 2].map(|k| libm::floor((b[i].p[k] - asal[k]) / uk[k]) as i64);
-                        *ada.entry(s).or_insert_with(|| { sel.push(([0, 1, 2].map(|k| asal[k] + (s[k] as f64 + 0.5) * uk[k]), uk)); sel.len() - 1 })
+                        let d = [0, 1, 2].map(|k| b[i].p[k] - asal[k]);
+                        let q = par.putar.map_or(d, |r| [0, 1, 2].map(|k| r[0][k] * d[0] + r[1][k] * d[1] + r[2][k] * d[2]));
+                        let s = [0, 1, 2].map(|k| libm::floor(q[k] / uk[k]) as i64);
+                        *ada.entry(s).or_insert_with(|| {
+                            let g = putar(&par.putar, [0, 1, 2].map(|k| (s[k] as f64 + 0.5) * uk[k]));
+                            sel.push(([0, 1, 2].map(|k| asal[k] + g[k]), uk));
+                            sel.len() - 1
+                        })
                     }
                     _ => {
                         sel.push((b[i].p, b[i].uk));
@@ -370,7 +381,11 @@ impl Kriging {
     }
     /// Menulis kadar dan pass ke block model. Blok yang tidak terjangkau pass mana pun menjadi tanpa kadar.
     pub fn tulis(&self, b: &mut [Blok]) {
-        for (b, h) in b.iter_mut().zip(&self.hasil) {
+        self.tulis_di(b, |_| true);
+    }
+    /// Hanya menulis blok yang dipilih `kena`; blok lain tidak disentuh.
+    pub fn tulis_di(&self, b: &mut [Blok], kena: impl Fn(usize) -> bool) {
+        for (_, (b, h)) in b.iter_mut().zip(&self.hasil).enumerate().filter(|x| kena(x.0)) {
             b.kadar = h.map(|h| h.0);
             b.pas = h.map_or(String::new(), |h| (h.1 + 1).to_string());
         }
@@ -418,7 +433,7 @@ impl Silang {
                 o.lewat.push((nama.clone(), e));
                 continue;
             }
-            let x = Domain::baru(&c, &p, nomor_lubang(k, t, d as u16, &mut no));
+            let x = Domain::baru(&c, &p, nomor_lubang(k, t, d as u16, &mut no), None);
             let cbb = x.cbb([0.0; 3], 1);
             o.domain.push((d as u16, (0..k.len()).filter(|&i| t.komposit[i] == Some(d as u16)).collect(), x, cbb));
         }

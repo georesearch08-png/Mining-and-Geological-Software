@@ -71,6 +71,33 @@ pub struct Par {
     /// abaikan pengukuran density, pakai angka density domain
     #[serde(default)]
     pub tanpa_density_data: bool,
+    /// blok yang diestimasi
+    #[serde(default)]
+    pub lingkup: Lingkup,
+    #[serde(default)]
+    pub cara: Cara,
+    /// arah sumbu block model yang dibuka; milik modelnya, jadi tidak ikut berkas parameter
+    #[serde(skip)]
+    pub putar: Option<crate::bm::Sumbu>,
+}
+/// Mode estimasi: seluruh AOI, di dalam poligon boundary, atau blok yang masih kosong di seluruh AOI.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+pub enum Lingkup {
+    #[default]
+    Aoi,
+    Boundary,
+    Kosong,
+}
+/// Pilihan di dalam mode Seluruh AOI dan Boundary.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+pub enum Cara {
+    /// block model baru
+    #[default]
+    Nol,
+    /// block model yang dibuka: semua kadar di dalam lingkupnya dihitung lagi
+    Ulang,
+    /// ... hanya blok tanpa kadar
+    Kosong,
 }
 /// Parameter satu unsur yang tidak sedang dikerjakan.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -84,6 +111,30 @@ fn unsur_bawaan() -> String {
     "Au".into()
 }
 impl Par {
+    /// Poligon yang membatasi estimasi; hanya dipakai pada mode Boundary.
+    pub fn batas(&self) -> &[Vec<[f64; 2]>] {
+        if self.lingkup == Lingkup::Boundary { &self.poligon } else { &[] }
+    }
+    /// Domain (dengan nama unsur bila lebih dari satu) yang variogram, top-cut, atau pencariannya berbeda dengan `lama`. Yang tidak
+    /// ada di `lama` tidak bisa dibandingkan.
+    pub fn beda(&self, lama: &Par) -> Vec<String> {
+        let isi = |p: &Par| -> Vec<(String, BTreeMap<String, ParDomain>)> { std::iter::once((p.unsur.clone(), p.domain.clone())).chain(p.lain.iter().map(|l| (l.unsur.clone(), l.domain.clone()))).collect() };
+        let a = isi(lama);
+        let mut o = vec![];
+        for (u, d) in isi(self) {
+            let Some((_, l)) = a.iter().find(|x| x.0 == u) else { continue };
+            for (n, p) in d {
+                if l.get(&n).is_some_and(|l| (&l.vario, l.top_cut, &l.pas) != (&p.vario, p.top_cut, &p.pas)) {
+                    o.push(if self.lain.is_empty() { n } else { format!("{n} ({u})") });
+                }
+            }
+        }
+        o
+    }
+    /// Hanya blok tanpa kadar yang diestimasi.
+    pub fn isi_kosong(&self) -> bool {
+        self.lingkup == Lingkup::Kosong || self.cara == Cara::Kosong
+    }
     pub fn blok(&self) -> [f64; 3] {
         self.blok.unwrap_or(self.smu)
     }
@@ -118,7 +169,7 @@ impl Par {
 }
 impl Default for Par {
     fn default() -> Self {
-        Par { dari_wireframe: false, smu: [5.0; 3], toleransi: 0.10, cutoff: (0..=20).map(|i| i as f64 / 4.0).collect(), domain: BTreeMap::new(), simulasi: ParSim::default(), unsur: unsur_bawaan(), persen: false, lain: vec![], blok: None, sub: 1, aoi: None, poligon: vec![], asal: [0.0; 3], ambang: Ambang::default(), unsur_kelas: String::new(), tanpa_density_data: false }
+        Par { dari_wireframe: false, smu: [5.0; 3], toleransi: 0.10, cutoff: (0..=20).map(|i| i as f64 / 4.0).collect(), domain: BTreeMap::new(), simulasi: ParSim::default(), unsur: unsur_bawaan(), persen: false, lain: vec![], blok: None, sub: 1, aoi: None, poligon: vec![], asal: [0.0; 3], ambang: Ambang::default(), unsur_kelas: String::new(), tanpa_density_data: false, lingkup: Lingkup::Aoi, cara: Cara::Nol, putar: None }
     }
 }
 

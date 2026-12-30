@@ -36,6 +36,20 @@ impl Kelas {
     pub fn nama(self) -> &'static str {
         ["Measured", "Indicated", "Inferred"][self as usize]
     }
+    /// Kelas dari isi atribut block model: nama atau singkatannya, atau 1, 2, 3.
+    pub fn dari_teks(t: &str) -> Option<Kelas> {
+        let t = t.trim().to_uppercase();
+        let awal = |l: [&str; 2]| l.iter().any(|a| t.starts_with(a));
+        match t.trim_end_matches(".0") {
+            "1" => Some(Kelas::Measured),
+            "2" => Some(Kelas::Indicated),
+            "3" => Some(Kelas::Inferred),
+            _ if awal(["MEA", "TERUKUR"]) => Some(Kelas::Measured),
+            _ if awal(["IND", "TERTUNJUK"]) => Some(Kelas::Indicated),
+            _ if awal(["INF", "TEREKA"]) => Some(Kelas::Inferred),
+            _ => None,
+        }
+    }
 }
 impl Ambang {
     /// `pass` dimulai dari 1. Spasi yang tidak ada (hanya satu lubang) tidak menghalangi, sama seperti di Drill Hole.

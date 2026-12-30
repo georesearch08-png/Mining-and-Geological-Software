@@ -28,13 +28,26 @@ instalasi, tanpa internet, dan data tidak dikirim ke mana pun.
    Tabel dengan beberapa kolom kadar dibaca sekaligus; unsur yang dikerjakan dipilih di bilah atas, dan tiap unsur punya variogram,
    top-cut, cut-off, dan pencarian sendiri.
 4. **AOI & blok**: ukuran blok induk (bawaan seperdelapan spasi bor), sub-blok minimum (bawaan separuh induk), dan area of interest
-   (bawaan sebaran bor ditambah 50 m). Batas AOI bisa berupa angka, poligon yang digambar di tab AOI, atau garis dari `.str` / `.dxf`.
+   (bawaan sebaran bor ditambah 50 m). Boundary = poligon yang digambar di tab AOI, atau garis dari `.str` / `.dxf`.
    Permukaan topografi (dikenali dari namanya, atau dipilih di panel Wireframe) memotong blok di atasnya.
 5. **Kriging** bila belum punya block model: *Setel otomatis* membuat blok dari wireframe, menjalankan ordinary kriging multi-pass, dan
    memilih maksimum komposit tiap pass, untuk semua unsur berurutan. Bila sudah punya block model, tekan **Hitung**.
+   *Mode estimasi*: seluruh AOI, di dalam boundary, atau blok yang masih kosong; lihat Pembaruan bulanan.
 6. **Validasi**: rata-rata terhadap nearest neighbour dan komposit, volume blok terhadap wireframe, swath plot, validasi silang, dan
    kalibrasi pass. **Klasifikasi**: usulan Measured, Indicated, Inferred dengan ambang yang bisa diubah.
 7. **Simulasi** untuk rentang P10 / P50 / P90. Semua laporan bisa disimpan sebagai CSV.
+
+## Pembaruan bulanan
+1. **Buka data**: `.mdl` bulan lalu, berkas parameter bulan lalu (`.nwolf.json`), data bor dan wireframe terbaru, dan boundary bila perlu.
+   Di jendela impor `.mdl`, pilih atribut kadar, domain, pass, dan density.
+2. Panel **Kriging**, *Mode estimasi*: *Estimasi ulang* (seluruh AOI atau di dalam boundary), *Isi yang kosong*, atau *Blok yang masih
+   kosong*. Kosong dinilai per unsur. *Mulai dari nol* membuat block model baru dan melepas model yang dibuka.
+3. Kisi, atribut, dan blok di luar lingkup estimasi tetap; bila wireframe bertambah luas, blok barunya dibuat di kisi yang sama. Blok yang
+   sudah ada tidak dipecah ulang. Komposit di luar boundary tetap dipakai.
+4. Wolf memberi tahu bila variogram, top-cut, atau pencarian berbeda dari berkas parameter, dan berapa blok di luar boundary yang masih
+   dalam radius pass 1 dari komposit di dalamnya.
+5. **Laporan**: `.mdl` baru (blok yang diestimasi diberi `tgl_estimasi` dan `no_estimasi`) dan CSV sebelum lawan sesudah: tonase, kadar, dan
+   metal total, per domain, dan per kelas. Ringkasannya di **Validasi**, *Sebelum dan sesudah*.
 
 ## Yang dihitung
 - Target varians: f = (sill − γ̄(V,V)) / sill, dengan V = SMU.
@@ -56,7 +69,10 @@ instalasi, tanpa internet, dan data tidak dikirim ke mana pun.
 - Teori SMU: discrete Gaussian model pada komposit yang di-decluster dengan volume nearest neighbour.
 
 ## Batas versi ini
-- Block model harus tidak terotasi. Titik tengah blok menentukan domainnya.
+- Titik tengah blok menentukan domainnya. Block model CSV dianggap tidak terotasi; `.mdl` berotasi atau miring dibaca dari kepala berkasnya.
+- Format `.mdl` berotasi dipelajari dari ekspor Leapfrog Geo. Berkas yang disimpan Surpac sendiri belum ada contohnya, dan `.mdl` berotasi
+  yang ditulis Wolf belum dicek di Surpac.
+- Atribut kalkulasi (rumus) di `.mdl` disimpan apa adanya, tetapi tidak bisa dipilih sebagai kadar.
 - Information effect belum dihitung.
 - Setel otomatis mengurangi jumlah komposit, sehingga blok bisa turun menjadi Inferred. Untuk klasifikasi, jalankan kriging dengan
   komposit yang cukup (paling sedikit 7 untuk Indicated, 12 untuk Measured).

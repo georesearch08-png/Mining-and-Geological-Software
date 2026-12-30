@@ -1,5 +1,6 @@
 //! Mesin hitung Nugget Wolf, lepas dari tampilan supaya kelak bisa dipasang ke GC-Ex Drillhole.
 pub mod berkas;
+pub mod bm;
 pub mod bor;
 pub mod data;
 pub mod density;
@@ -14,6 +15,7 @@ pub mod lapor;
 pub mod mdl;
 pub mod mesh;
 pub mod padat;
+pub mod perbarui;
 pub mod pohon;
 pub mod simulasi;
 pub mod topcut;

@@ -2,6 +2,7 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 mod app;
 mod berkas_io;
+mod bulanan;
 mod estimasi;
 mod grafik;
 mod kamera;
