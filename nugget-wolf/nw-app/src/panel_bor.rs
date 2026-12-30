@@ -174,8 +174,15 @@ impl App {
         let r: Vec<&nw_core::data::Komposit> = k.iter().collect();
         let var = nw_core::dukungan::rata_var(k.iter().map(|k| (k.kadar, 1.0))).1;
         let (lag, n, sumbu) = (self.ve.lag, self.ve.n_lag, par.vario.sumbu());
-        let a = sumbu.map(|u| eksperimen::variogram(&r, Arah::Vektor(u, self.ve.tol), lag, n));
-        let (segala, lubang) = (eksperimen::variogram(&r, Arah::Segala, lag, n), eksperimen::variogram(&r, Arah::Lubang, lag, n));
+        // sumbu yang kelasnya kurang dari 3 pada lag ini dicoba lagi dengan lag 5 dan 25 kali lebih kecil (mis. tegak lurus lapisan tipis)
+        let cukup = |l: &[eksperimen::Lag]| l.iter().filter(|l| l.pasang >= 30).count() >= 3;
+        let a = sumbu.map(|u| {
+            let coba = |bagi: f64| eksperimen::variogram(&r, Arah::Vektor(u, self.ve.tol), lag / bagi, n);
+            [5.0, 25.0].into_iter().fold(coba(1.0), |v, bagi| if cukup(&v) { v } else { let w = coba(bagi); if cukup(&w) { w } else { v } })
+        });
+        // sepanjang lubang dibaca pada panjang komposit, tempat nugget terlihat
+        let lag_lubang = if self.cat_bor.is_some() { self.opsi_kom.panjang } else { lag / 10.0 };
+        let (segala, lubang) = (eksperimen::variogram(&r, Arah::Segala, lag, n), eksperimen::variogram(&r, Arah::Lubang, lag_lubang, n));
         let jenis = par.vario.struktur.first().map_or(nw_core::vario::Jenis::Spherical, |s| s.jenis);
         let teks = match eksperimen::pas(jenis, var, [&a[0], &a[1], &a[2]], &segala, &[&lubang], 30) {
             Some(p) => {

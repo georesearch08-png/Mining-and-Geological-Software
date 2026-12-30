@@ -18,6 +18,9 @@ instalasi, tanpa internet, dan data tidak dikirim ke mana pun.
 3. **Variogram model**: nugget, sill, range, dan arah untuk setiap domain. Pakai variogram kadar asli, bukan normal scores.
    Tab **Variogram**: variogram eksperimental segala arah, sepanjang lubang, atau searah sumbu model, dengan kurva model di atasnya.
    *Pas otomatis* di tab itu mengisi nugget, sill dan range dari variogram eksperimental (kuadrat terkecil berbobot).
+   *Arah dari wireframe* di panel Variogram model mengisi dip direction, dip dan pitch dari bidang terbaik lewat wireframe domain itu.
+   Alur yang dianjurkan: wireframe domain dibuat di Ore Works dari data bor yang sama (solid vein atau solid lapisan, ekspor STR + DTM),
+   lalu wireframe dan tabel bor dibuka bersama di sini; komposit dibuat di dalam wireframe.
 4. **Kriging** bila belum punya block model: *Setel otomatis* membuat blok dari wireframe, menjalankan ordinary kriging multi-pass, dan
    memilih maksimum komposit tiap pass. Bila sudah punya block model, tekan **Hitung**.
 5. Lihat tab Kalibrasi dan Grade-tonase.

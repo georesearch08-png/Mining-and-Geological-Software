@@ -577,6 +577,12 @@ impl App {
         ubah |= isian(ui, "Dip direction", &mut v.dip_dir, 1.0, 0.0..=360.0, "°");
         ubah |= isian(ui, "Dip", &mut v.dip, 1.0, 0.0..=90.0, "°");
         ubah |= isian(ui, "Pitch sumbu major", &mut v.pitch, 1.0, -90.0..=180.0, "°");
+        if let Some((dd, dip, pitch)) = self.padat.iter().find(|w| w.nama == n).and_then(|w| w.arah()) {
+            if ui.button("Arah dari wireframe").on_hover_text("Bidang terbaik lewat titik-titik wireframe domain ini; sumbu major = arah terpanjangnya.").clicked() {
+                (v.dip_dir, v.dip, v.pitch) = (libm_bulat(dd), libm_bulat(dip), libm_bulat(pitch));
+                ubah = true;
+            }
+        }
         catatan(ui, "Pitch diukur di bidang vein, dari strike (dip direction - 90°) ke arah bawah. Range Exponential dan Gaussian = range praktis.");
         ui.separator();
         match v.periksa() {
@@ -1259,4 +1265,9 @@ mod uji {
         // tidak ada bingkai lagi: panelnya sudah diganti simpul lain
         assert_eq!(a.par.cutoff, [0.0, 0.5, 3.0]);
     }
+}
+
+/// Satu angka di belakang koma, cukup untuk sudut.
+fn libm_bulat(x: f64) -> f64 {
+    (x * 10.0).round() / 10.0
 }

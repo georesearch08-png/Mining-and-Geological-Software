@@ -74,6 +74,10 @@ impl Padat {
         }
         Padat { nama: m.nama.clone(), volume, tepi_terbuka: tepi.values().filter(|&&c| c % 2 == 1).count(), v, t, kotak: k, sel, n, uk }
     }
+    /// Dip direction, dip, dan pitch arah terpanjang wireframe ini (`vario::arah_titik` atas titik-titiknya).
+    pub fn arah(&self) -> Option<(f64, f64, f64)> {
+        crate::vario::arah_titik(&self.v)
+    }
     /// Sinar tegak ke atas, dihitung ganjil / genap.
     pub fn memuat(&self, p: [f64; 3]) -> bool {
         if (0..3).any(|d| p[d] < self.kotak[0][d] || p[d] > self.kotak[1][d]) {

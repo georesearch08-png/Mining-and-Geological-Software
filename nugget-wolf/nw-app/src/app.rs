@@ -315,6 +315,10 @@ impl App {
                             }
                         }
                     }
+                    // wireframe tertutup yang dibuka = domain untuk komposit dari data bor
+                    if self.padat.iter().any(|p| p.tepi_terbuka == 0) {
+                        self.opsi_kom.domain = SumberDomain::Wireframe;
+                    }
                     let ada_kolom = self.k.isi.iter().any(|k| !k.domain.is_empty()) && self.b.isi.iter().any(|b| !b.domain.is_empty());
                     if !ada_kolom {
                         self.par.dari_wireframe = true;

@@ -102,6 +102,67 @@ impl Variogram {
     }
 }
 
+/// Arah bidang terbaik lewat sekumpulan titik (mis. titik wireframe vein): dip direction, dip, dan pitch arah terpanjang di bidang itu,
+/// dalam derajat dan dengan kesepakatan `Variogram::sumbu`. Sumbu utama kovarians titik (Jacobi): yang terpendek = normal bidang,
+/// yang terpanjang = sumbu major. `None` bila titik kurang dari 3 atau berhimpit.
+pub fn arah_titik(p: &[[f64; 3]]) -> Option<(f64, f64, f64)> {
+    if p.len() < 3 {
+        return None;
+    }
+    let n = p.len() as f64;
+    let c = [0, 1, 2].map(|k| p.iter().map(|q| q[k]).sum::<f64>() / n);
+    let mut a = [[0.0f64; 3]; 3];
+    for q in p {
+        let d = [q[0] - c[0], q[1] - c[1], q[2] - c[2]];
+        for i in 0..3 {
+            for j in 0..3 {
+                a[i][j] += d[i] * d[j] / n;
+            }
+        }
+    }
+    // putaran Jacobi sampai unsur luar diagonal habis; kolom `v` = vektor eigen
+    let mut v = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+    for _ in 0..60 {
+        let (i, j) = [(0, 1), (0, 2), (1, 2)].into_iter().max_by(|x, y| a[x.0][x.1].abs().total_cmp(&a[y.0][y.1].abs())).unwrap();
+        if a[i][j].abs() < 1e-14 * (a[0][0] + a[1][1] + a[2][2]).abs().max(1e-300) {
+            break;
+        }
+        let t = 0.5 * libm::atan2(2.0 * a[i][j], a[i][i] - a[j][j]);
+        let (sn, cs) = libm::sincos(t);
+        for k in 0..3 {
+            (a[k][i], a[k][j]) = (cs * a[k][i] + sn * a[k][j], -sn * a[k][i] + cs * a[k][j]);
+        }
+        for k in 0..3 {
+            (a[i][k], a[j][k]) = (cs * a[i][k] + sn * a[j][k], -sn * a[i][k] + cs * a[j][k]);
+            (v[k][i], v[k][j]) = (cs * v[k][i] + sn * v[k][j], -sn * v[k][i] + cs * v[k][j]);
+        }
+    }
+    let mut urut = [0, 1, 2];
+    urut.sort_by(|x, y| a[*y][*y].total_cmp(&a[*x][*x]));
+    if !(a[urut[1]][urut[1]] > 0.0) {
+        return None;
+    }
+    let kolom = |k: usize| [v[0][k], v[1][k], v[2][k]];
+    let (major, mut normal) = (kolom(urut[0]), kolom(urut[2]));
+    if normal[2] < 0.0 {
+        normal = normal.map(|x| -x);
+    }
+    let derajat = 180.0 / std::f64::consts::PI;
+    let dip = libm::acos(normal[2].min(1.0)) * derajat;
+    // bidang datar: arah miring tidak tentu, dipakai 90 supaya strike = utara
+    let dip_dir = if dip < 0.01 { 90.0 } else { (libm::atan2(normal[0], normal[1]) * derajat + 360.0) % 360.0 };
+    let s = Variogram { dip_dir, dip, pitch: 0.0, ..Default::default() }.sumbu();
+    let titik = |u: [f64; 3]| u[0] * major[0] + u[1] * major[1] + u[2] * major[2];
+    // s[0] = strike, s[1] = arah turun di bidang; pitch positif = menukik ke bawah
+    let mut pitch = libm::atan2(titik(s[1]), titik(s[0])) * derajat;
+    if pitch <= -90.0 {
+        pitch += 180.0;
+    } else if pitch > 90.0 {
+        pitch -= 180.0;
+    }
+    Some((dip_dir, dip, pitch))
+}
+
 #[cfg(test)]
 mod uji {
     use super::*;
@@ -137,5 +198,32 @@ mod uji {
         // pitch 5: major menukik 5 derajat ke utara
         let s = Variogram { pitch: 5.0, ..v }.sumbu();
         assert!(s[0][1] > 0.99 && (s[0][2] + libm::sin(5f64.to_radians())).abs() < 1e-12);
+    }
+    #[test]
+    fn arah_dari_titik() {
+        // lempeng 200 x 80 x 6 m yang sumbunya mengikuti dip direction 135, dip 60, pitch 25
+        let v = Variogram { dip_dir: 135.0, dip: 60.0, pitch: 25.0, ..Default::default() };
+        let s = v.sumbu();
+        let mut p = vec![];
+        for i in 0..=20 {
+            for j in 0..=8 {
+                for k in 0..=1 {
+                    let (a, b, c) = (i as f64 * 10.0 - 100.0, j as f64 * 10.0 - 40.0, k as f64 * 6.0 - 3.0);
+                    p.push([0, 1, 2].map(|q| 5000.0 + a * s[0][q] + b * s[1][q] + c * s[2][q]));
+                }
+            }
+        }
+        let (dd, dip, pitch) = arah_titik(&p).unwrap();
+        assert!((dd - 135.0).abs() < 1e-6 && (dip - 60.0).abs() < 1e-6 && (pitch - 25.0).abs() < 1e-6, "{dd} {dip} {pitch}");
+        // sumbu yang dihasilkan sejajar sumbu asal
+        let t = Variogram { dip_dir: dd, dip, pitch, ..Default::default() }.sumbu();
+        for k in 0..3 {
+            assert!(((0..3).map(|q| s[k][q] * t[k][q]).sum::<f64>().abs() - 1.0).abs() < 1e-9);
+        }
+        // lapisan datar memanjang ke timur: dip 0, strike utara, major tegak lurus strike
+        let datar: Vec<[f64; 3]> = (0..=10).flat_map(|i| (0..=3).map(move |j| [i as f64 * 10.0, j as f64 * 10.0, 50.0])).collect();
+        let (dd, dip, pitch) = arah_titik(&datar).unwrap();
+        assert!(dip < 1e-6 && dd == 90.0 && (pitch.abs() - 90.0).abs() < 1e-6, "{dd} {dip} {pitch}");
+        assert!(arah_titik(&p[..2]).is_none() && arah_titik(&[[1.0; 3]; 5]).is_none());
     }
 }
