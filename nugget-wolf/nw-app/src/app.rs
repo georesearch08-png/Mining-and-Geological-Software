@@ -457,20 +457,20 @@ impl App {
         let inti = |p: &Par| p.domain.iter().map(|(n, d)| (n.clone(), d.vario.clone(), d.top_cut, d.pas.clone())).collect::<Vec<_>>();
         self.krig.as_ref().is_some_and(|p| self.krig_basi || inti(p) != inti(&self.par) || (self.b_buatan && p.smu != self.par.smu))
     }
-    /// Nilai awal pencarian semua domain menurut tipe deposit; bila blok dibuat aplikasi, juga ukuran bloknya.
-    /// Laterit: blok setengah spasi bor (kelipatan 5 m) dan setinggi komposit.
+    /// Nilai awal pencarian semua domain menurut tipe deposit; bila blok dibuat aplikasi, juga ukuran bloknya:
+    /// lebar seperdelapan spasi bor (dibulatkan ke 0,5 m), tinggi sama dengan lebar untuk vein dan setinggi komposit untuk laterit.
     pub fn terapkan_tipe(&mut self, t: Tipe) {
         for n in self.tanda.nama.clone() {
             self.par.domain.entry(n).or_default().pas = pas_tipe(t);
         }
         if self.b.isi.is_empty() || self.b_buatan {
-            self.par.smu = match t {
-                Tipe::Vein => [5.0; 3],
-                Tipe::Laterit => {
-                    let xy = self.bor.spasi().map_or(self.par.smu[0], |s| ((s / 10.0).round() * 5.0).max(5.0));
-                    [xy, xy, if self.cat_bor.is_some() { self.opsi_kom.panjang } else { 1.0 }]
-                }
+            let xy = self.bor.spasi().map_or(self.par.smu[0], |s| ((s / 4.0).round() / 2.0).max(0.5));
+            let z = match t {
+                Tipe::Vein => xy,
+                Tipe::Laterit if self.cat_bor.is_some() => self.opsi_kom.panjang,
+                Tipe::Laterit => 1.0,
             };
+            self.par.smu = [xy, xy, z];
         }
         self.par_ubah(true);
     }
@@ -769,9 +769,10 @@ mod uji {
         assert_eq!(a.par.smu, [smu[0], smu[0], 1.0]);
         a.bor.collar = (0..9).map(|i| nw_core::bor::Collar { id: i.to_string(), p: [(i % 3) as f64 * 50.0, (i / 3) as f64 * 50.0, 0.0] }).collect();
         a.terapkan_tipe(Tipe::Laterit);
-        assert_eq!(a.par.smu, [25.0, 25.0, 1.0]);
+        // spasi 50 m: lebar blok seperdelapannya, dibulatkan ke 0,5 m
+        assert_eq!(a.par.smu, [6.5, 6.5, 1.0]);
         a.terapkan_tipe(Tipe::Vein);
-        assert!(a.par.smu == [5.0; 3] && a.tanda.nama.iter().all(|n| a.par.domain[n].pas == nw_core::kriging::pas_bawaan()));
+        assert!(a.par.smu == [6.5; 3] && a.tanda.nama.iter().all(|n| a.par.domain[n].pas == nw_core::kriging::pas_bawaan()));
     }
     /// Hanya komposit, wireframe, dan parameter: blok, kriging, kalibrasi, dan simulasi dibuat aplikasi.
     #[test]

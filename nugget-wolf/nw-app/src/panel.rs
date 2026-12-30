@@ -647,10 +647,10 @@ impl App {
         let Some(n) = self.tanda.nama.get(self.domain).cloned() else { return catatan(ui, "Belum ada domain. Buka komposit dan wireframe.") };
         ui.horizontal(|ui| {
             ui.label("Tipe deposit");
-            if ui.button("Vein").on_hover_text("Mengisi nilai awal semua domain: pass 0,5 / 1 / 3 × range, paling banyak 4 komposit per lubang, blok 5 m. Semua tetap bisa diubah.").clicked() {
+            if ui.button("Vein").on_hover_text("Mengisi nilai awal semua domain: pass 0,5 / 1 / 3 × range, paling banyak 4 komposit per lubang, blok seperdelapan spasi bor ke semua arah. Semua tetap bisa diubah.").clicked() {
                 self.terapkan_tipe(Tipe::Vein);
             }
-            if ui.button("Laterit").on_hover_text("Mengisi nilai awal semua domain: pass 1 / 2 / 3 × range, paling banyak 2 komposit per lubang, blok setengah spasi bor dan setinggi komposit. Semua tetap bisa diubah.").clicked() {
+            if ui.button("Laterit").on_hover_text("Mengisi nilai awal semua domain: pass 1 / 2 / 3 × range, paling banyak 2 komposit per lubang, blok selebar seperdelapan spasi bor dan setinggi komposit. Semua tetap bisa diubah.").clicked() {
                 self.terapkan_tipe(Tipe::Laterit);
             }
         });
