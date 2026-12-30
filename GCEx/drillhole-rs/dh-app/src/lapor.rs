@@ -456,7 +456,7 @@ impl Kerja {
         baris(ui, "Atribut", |ui| { daftar(ui, "lp-kadar", &mut o.kadar, &num, "", 150.0); });
         crate::panel_model::baris(ui, "Batas", |ui| {
             let id = ui.make_persistent_id("lp-cut");
-            let rapi = dh_core::oregeo::daftar_angka(&o.cutoff).iter().map(|v| js::angka(*v).replace('.', ",")).collect::<Vec<_>>().join("; ");
+            let rapi = rp::cutoff(&o.cutoff).iter().map(|v| js::angka(*v).replace('.', ",")).collect::<Vec<_>>().join("; ");
             let mut isi: String = ui.data(|d| d.get_temp(id)).unwrap_or_else(|| rapi.clone());
             let r = ui.add(egui::TextEdit::singleline(&mut isi).desired_width(158.0)).on_hover_text(tr("Dipisah titik koma, contoh: 0; 0,5; 1"));
             if r.has_focus() {
@@ -464,7 +464,7 @@ impl Kerja {
             } else {
                 ui.data_mut(|d| d.remove_temp::<String>(id));
                 if r.lost_focus() && isi != rapi {
-                    o.cutoff = dh_core::oregeo::daftar_angka(&(isi + ";")).iter().map(|v| js::angka(*v)).collect::<Vec<_>>().join(", ");
+                    o.cutoff = rp::cutoff(&isi).iter().map(|v| js::angka(*v)).collect::<Vec<_>>().join(", ");
                 }
             }
         });

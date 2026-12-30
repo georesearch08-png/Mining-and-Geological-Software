@@ -1349,3 +1349,93 @@ wajib	required
 {}: versi {} belum didukung (yang didukung: Version 4.0)	{}: version {} is not supported yet (supported: Version 4.0)
 {}: {} blok baru{}	{}: {} new blocks{}
 ↳ tambahan	↳ incremental
+{} di pusat pandangan	{} at the view centre
+{}° ke {}°	{}° to {}°
+Bidang mendatar RL {} m, tebal {} m	Horizontal plane RL {} m, thickness {} m
+Strike {}°, dip {}° ke {}°, geser {} m, tebal {} m	Strike {}°, dip {}° to {}°, offset {} m, thickness {} m
+{} · {} ({} lubang)	{} · {} ({} holes)
+Belum terklasifikasi	Unclassified
+Block model ini belum punya hasil estimasi. Jalankan Model Estimation dulu	This block model has no estimation results yet. Run Model Estimation first
+kadar kosong {}	empty grade {}
+permukaan {}	surface {}
+di luar jangkauan DTM {}	outside the DTM extent {}
+ke	to
+Hitung klasifikasi	Calculate classification
+Inferred: blok terestimasi lainnya	Inferred: all other estimated blocks
+Ini usulan geostatistik, bukan keputusan klasifikasi. Penetapan kelas tetap wewenang Competent Person (KCMI, JORC), yang juga menimbang kemenerusan geologi, QA/QC, densitas, dan kelayakan tambang	This is a geostatistical proposal, not a classification decision. Assigning classes remains with the Competent Person (KCMI, JORC), who also weighs geological continuity, QA/QC, density, and mineability
+Komposit minimum	Minimum composites
+Lubang bor minimum	Minimum drill holes
+Spasi bor maksimum	Maximum drill spacing
+Pass maksimum	Maximum pass
+SOR minimum	Minimum SOR
+KE minimum	Minimum KE
+Pass pencarian terjauh yang masih diterima	Highest search pass still accepted
+Komposit yang dipakai mengestimasi satu blok	Composites used to estimate one block
+Ukuran keyakinan yang dipilih di atas	The confidence measure chosen above
+Lubang berbeda yang kompositnya dipakai blok itu	Different holes whose composites inform the block
+Jarak rata-rata tiap lubang ke lubang terdekat di sekitar blok	Average distance from each hole to its nearest hole around the block
+Klasifikasi keyakinan	Confidence classification
+Ukuran keyakinan	Confidence measure
+Usulan kelas dari hasil estimasi. Blok di luar semua solid tidak diberi kelas	Proposed classes from the estimation results. Blocks outside every solid get no class
+Atribut {} tidak ada, jadi syaratnya diabaikan	Attribute {} is missing, so its condition is ignored
+Hasilnya menjadi atribut kategori klasifikasi, dan dipakai sebagai pengelompokan laporan	The result becomes the category attribute klasifikasi and is used to group the report
+Tonase dan kadar per kelas keyakinan	Tonnes and grade per confidence class
+Pemeriksaan data: {} temuan, {} di antaranya baris yang dibuang. Lihat Validasi data	Data check: {} findings, {} of them rows that were dropped. See Data validation
+{}: Strike {}° Dip {}° geser {} m, tebal {} m, {} komposit dari {} lubang, rata-rata {}, CV {}	{}: Strike {}° Dip {}° offset {} m, thickness {} m, {} composites from {} holes, mean {}, CV {}
+{}: Strike {}° Dip {}° geser {} m, tebal {} m, {} komposit dari {} lubang	{}: Strike {}° Dip {}° offset {} m, thickness {} m, {} composites from {} holes
+Run {} selesai. {} blok terestimasi	Run {} finished. {} blocks estimated
+Run {} selesai	Run {} finished
+Usulan: GT {} kali lebih menerus di sumbu ini daripada tegak lurusnya	Suggestion: GT is {} times more continuous along this axis than across it
+{} (aktif)	{} (active)
+Topografi {}	Topography {}
+Block model {}: {} blok, {} m	Block model {}: {} blocks, {} m
+di dalam string {}	inside string {}
+tanpa	none
+Ekspor .mdl	Export .mdl
+Block model (.mdl)	Block model (.mdl)
+Untuk Surpac: semua blok beserta atributnya	For Surpac: all blocks with their attributes
+Untuk Surpac: semua blok beserta atribut aslinya dan hasil estimasi	For Surpac: all blocks with their original attributes and the estimation results
+{} blok berukuran tidak standar di berkas .mdl	{} blocks with a non-standard size in the .mdl file
+Atribut baru di .mdl: {}	New attributes in the .mdl: {}
+Klik untuk menjadikannya arah major	Click to make it the major direction
+Pitch {}°, azimuth {}° menunjam {}°: range {} m	Pitch {}°, azimuth {}° plunging {}°: range {} m
+0 blok	0 blocks
+di luar {}	outside {}
+di dalam {}	inside {}
+poligon di dalam {}	polygon inside {}
+poligon di luar {}	polygon outside {}
+Belum ada block model	No block model yet
+Block model kosong	The block model is empty
+Area block model terlalu besar untuk berkas .mdl ({} tingkat, paling banyak 19)	The block model area is too large for a .mdl file ({} levels, at most 19)
+{} blok tidak sejajar dengan kisi octree Surpac, jadi .mdl tidak bisa ditulis. Pakai ekspor CSV	{} blocks are not aligned with the Surpac octree grid, so the .mdl cannot be written. Use the CSV export
+Waste (di luar solid)	Waste (outside solids)
+demo hanya berjalan di proyek latihan	the demo only runs in the training project
+Belum pernah dipakai untuk pekerjaan nyata. Cocokkan hasilnya dengan GC-Ex Drill Hole yang biasa dulu	Not yet used for real work. Check its results against the regular GC-Ex Drill Hole first
+Proyeknya (.prj) bisa dibuka di kedua versi	Projects (.prj) open in both versions
+Skala ≈	Scale ≈
+{} +	{} +
+Strike {}° Dip {}° geser {} m, tebal {} m, {} komposit dari {} lubang, rata-rata {}, CV {}	Strike {}° Dip {}° offset {} m, thickness {} m, {} composites from {} holes, mean {}, CV {}
+Strike {}° Dip {}° geser {} m, tebal {} m, {} komposit dari {} lubang	Strike {}° Dip {}° offset {} m, thickness {} m, {} composites from {} holes
+Mendatar RL {}, tebal {} m, {} komposit dari {} lubang	Horizontal RL {}, thickness {} m, {} composites from {} holes
+Mendatar RL {}, tebal {} m, {} komposit dari {} lubang, rata-rata {}, CV {}	Horizontal RL {}, thickness {} m, {} composites from {} holes, mean {}, CV {}
+Demo Mulai dari nol	Demo: Start from scratch
+Log sesi	Session log
+{} terbuka: {} lubang, {} interval assay	{} opened: {} holes, {} assay intervals
+Tampilan Split	Split view
+Tampilan Level plan	Level plan view
+Tampilan Penampang	Section view
+Tampilan Long section	Long section view
+Tampilan Log	Log view
+Tampilan Geostatistik	Geostatistics view
+Tampilan Studio Estimasi	Estimation studio view
+Tampilan Reporting	Reporting view
+Tampilan Layout	Layout view
+Tampilan 3D	3D view
+baik	good
+teratas	top
+Usulan otomatis {}	Automatic proposal {}
+Desain pit {}	Pit design {}
+sembunyi	hidden
+B–T	W–E
+U–S	N–S
+Desain pit {} dimasukkan: {}	Pit design {} added: {}

@@ -36,6 +36,7 @@ fn kamus() -> &'static Kamus {
         Kamus { tetap, pola }
     })
 }
+const PISAH: [&str; 5] = ["\n", " · ", ". ", ": ", ", "];
 /// Isi tiap `{}` bila `t` cocok dengan polanya.
 fn cocok<'a>(t: &'a str, p: &[&str]) -> Option<Vec<&'a str>> {
     let (akhir, tengah) = p[1..].split_last()?;
@@ -65,7 +66,9 @@ fn cari(t: &str) -> Option<String> {
     if let Some(v) = k.tetap.get(s) {
         return Some(format!("{a}{v}{z}"));
     }
-    k.pola.iter().find_map(|(p, v)| {
+    // pola pendek seperti `{} dari {}` hanya untuk satu frasa, supaya tidak menelan seluruh kalimat
+    let kalimat = PISAH.iter().any(|p| s.contains(p));
+    k.pola.iter().filter(|(p, _)| !kalimat || p.iter().map(|x| x.trim().len()).sum::<usize>() > 7).find_map(|(p, v)| {
         let isi: Vec<String> = cocok(s, p)?.into_iter().map(terjemah).collect();
         let (mut o, mut i) = (String::from(a), 0);
         for (n, x) in v.split('{').enumerate() {
@@ -87,10 +90,14 @@ fn terjemah(t: &str) -> String {
     if !t.contains(|c: char| c.is_alphabetic()) {
         return t.into();
     }
+    // rantai sebelum dan sesudah, misalnya di log sesi
+    if t.contains(": ") && let Some((a, b)) = t.split_once(" → ") {
+        return format!("{} → {}", terjemah(a), terjemah(b));
+    }
     if let Some(r) = cari(t) {
         return r;
     }
-    for p in ["\n", " · ", ". ", ": ", ", "] {
+    for p in PISAH {
         if t.contains(p) {
             return t.split(p).map(terjemah).collect::<Vec<_>>().join(p);
         }

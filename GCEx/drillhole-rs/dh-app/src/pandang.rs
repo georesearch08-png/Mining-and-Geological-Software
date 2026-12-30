@@ -647,7 +647,7 @@ impl App {
                 ui.painter().rect(q, 0.0, if i % 2 == 0 { tema::tx() } else { tema::atas() }, Stroke::new(1.0, tema::tx()), egui::StrokeKind::Inside);
             }
             let t = format!("{} m{}", tema::angka(m, if m < 1.0 { 1 } else { 0 }), if tiga && !k.g.kam.orto { " di pusat pandangan" } else { "" });
-            tulis_bayang(ui, &t, FontId::proportional(11.0), tema::tx());
+            tulis_bayang(ui, &tr(t), FontId::proportional(11.0), tema::tx());
         });
     }
     fn ui_kompas(&mut self, ui: &egui::Ui, di: Pos2) {
@@ -830,7 +830,7 @@ pub fn gulir(ui: &egui::Ui, r: &egui::Response) -> Option<f64> {
     (f != 1.0).then_some(f)
 }
 pub fn angka(ui: &mut egui::Ui, v: &mut f64, r: std::ops::RangeInclusive<f64>, desimal: usize, awal: &str, akhir: &str, ket: &str) -> bool {
-    let d = egui::DragValue::new(v).range(r).speed(if desimal == 0 { 1.0 } else { 0.5 }).prefix(awal).suffix(akhir).update_while_editing(false).custom_formatter(move |x, _| tema::angka(x, desimal)).custom_parser(baca_angka);
+    let d = egui::DragValue::new(v).range(r).speed(if desimal == 0 { 1.0 } else { 0.5 }).prefix(tr(awal)).suffix(tr(akhir)).update_while_editing(false).custom_formatter(move |x, _| tema::angka(x, desimal)).custom_parser(baca_angka);
     ui.add(d).on_hover_text(tr(ket)).changed()
 }
 /// Angka ketikan: `1.234,5`, `1234,5`, atau `1234.5`.

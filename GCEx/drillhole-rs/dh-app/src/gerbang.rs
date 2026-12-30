@@ -63,7 +63,7 @@ impl App {
     fn ui_syarat(&mut self, ui: &mut egui::Ui) {
         ui.label(tema::tebal("Syarat penggunaan dan penafian GC-Ex").size(17.0));
         ui.add_space(6.0);
-        egui::ScrollArea::vertical().max_height((ui.available_height() - 60.0).max(120.0)).show(ui, |ui| ui.label(tema::mono(SYARAT)));
+        egui::ScrollArea::vertical().max_height((ui.available_height() - 60.0).max(120.0)).show(ui, |ui| ui.label(egui::RichText::new(SYARAT).monospace()));
         ui.add_space(8.0);
         ui.horizontal(|ui| {
             if ui.add(tema::utama("Setuju")).clicked() {

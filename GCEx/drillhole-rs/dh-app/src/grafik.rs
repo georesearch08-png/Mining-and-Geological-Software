@@ -370,7 +370,7 @@ impl App {
                 t += &format!(", {}", i.p.trans.nama().to_lowercase());
             }
         }
-        let g = ui.painter().layout(t, FontId::proportional(12.0), tema::abu(), l.width() - 28.0);
+        let g = ui.painter().layout(tr(t), FontId::proportional(12.0), tema::abu(), l.width() - 28.0);
         let h = g.size().y + 10.0;
         ui.painter_at(l).galley(l.left_top() + vec2(14.0, 7.0), g, tema::abu());
         Rect::from_min_max(l.min + vec2(0.0, h), l.max)
@@ -398,7 +398,7 @@ impl App {
                 for (i, (n, _)) in TAHAP.iter().enumerate() {
                     let on = k.taksir.tahap == i;
                     let t = format!("{}. {n}", i + 1);
-                    let b = egui::Button::new(tr(if on { tema::tebal(t) } else { t.into() })).fill(if on { tema::tab() } else { Color32::TRANSPARENT }).stroke(Stroke::new(1.0, if on { tema::aksen() } else { tema::garis() }));
+                    let b = egui::Button::new(if on { tema::tebal(t) } else { tr(t).into() }).fill(if on { tema::tab() } else { Color32::TRANSPARENT }).stroke(Stroke::new(1.0, if on { tema::aksen() } else { tema::garis() }));
                     if ui.add(b).clicked() {
                         k.buka_tahap(i);
                     }

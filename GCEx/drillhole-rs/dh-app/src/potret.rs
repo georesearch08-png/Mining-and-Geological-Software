@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, channel};
 
 type Adegan = (&'static str, fn(&mut App));
-const ADEGAN: [Adegan; 53] = [
+const ADEGAN: [Adegan; 56] = [
     ("1-mulai", |_| {}),
     ("2-3d", |a| a.buka(crate::awal::baca_latihan(Jalur::Nol).unwrap())),
     ("3-penampang", |a| {
@@ -226,7 +226,27 @@ const ADEGAN: [Adegan; 53] = [
         a.demo_mulai(Jalur::Nol, 0);
     }),
     ("52-demo-kriging", |a| a.demo_mulai(Jalur::Nol, 11)),
-    ("53-demo-reporting", |a| a.demo_mulai(Jalur::Lanjut, 10)),
+    ("53-klasifikasi", |a| {
+        a.demo_henti();
+        a.kerja.as_mut().unwrap().pilih = "rep";
+        a.ke_tab(Tab::Lapor);
+    }),
+    ("54-klasifikasi-inggris", |a| {
+        crate::bahasa::setel(1);
+        let k = a.kerja.as_mut().unwrap();
+        let mut o = dh_core::kelas::Ambang::default();
+        (o.s[0].ukuran, o.s[1].ukuran) = (0.6, 0.2);
+        k.pasang_kelas(o);
+        let r = k.lapor.atur.as_mut().unwrap();
+        (r.grup, r.kat_attr) = (dh_core::reporting::Kelompok::Kategori, dh_core::kelas::ATRIBUT.into());
+        r.cutoff = "0; 0,5; 1; 2; 3".into();
+        k.hitung_lapor(&Default::default());
+    }),
+    ("55-inggris-3d", |a| a.ke_tab(Tab::Split)),
+    ("56-demo-reporting", |a| {
+        crate::bahasa::setel(0);
+        a.demo_mulai(Jalur::Lanjut, 10)
+    }),
 ];
 /// Berkas PDF dan PNG yang akan diterima pengguna, untuk dilihat di samping potretnya.
 fn simpan_lembar(a: &mut App, n: &str) {
