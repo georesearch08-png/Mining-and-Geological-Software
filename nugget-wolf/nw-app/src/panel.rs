@@ -252,6 +252,7 @@ impl App {
             if self.tab != Tab::Section && ui.button("Simpan gambar").on_hover_text("Isi tengah layar sebagai PNG, persis seperti yang terlihat").clicked() {
                 self.minta_foto(ui.ctx());
             }
+            self.tombol_saring(ui);
         });
     }
     fn tengah_iris(&mut self) {
@@ -484,6 +485,16 @@ impl App {
                 let p = self.daftar_pass();
                 baris(ui, "Pass", if p.iter().all(|p| p.is_empty()) { "tidak ada kolom".into() } else { p.join(", ") });
                 baris(ui, "Density", if self.b_density { "dari kolom" } else if self.b.isi.iter().any(|b| b.density.is_some()) { "dari pengukuran" } else { "dari Domain & flag" });
+                let g = |k| self.golongan.iter().filter(|g| **g == Some(k)).count();
+                if self.golongan.iter().all(|g| g.is_none()) {
+                    baris(ui, "Klasifikasi", "belum ada");
+                } else {
+                    nw_core::kelas::Kelas::SEMUA.iter().for_each(|k| baris(ui, k.nama(), format!("{} blok", nw_core::js::ribuan(g(*k)))));
+                }
+                egui::CollapsingHeader::new("Atribut block model").show(ui, |ui| {
+                    catatan(ui, self.daftar_atribut().join(", "));
+                    catatan(ui, "Klasifikasi ikut ditulis ke .mdl dan CSV (klasifikasi dan klasifikasi_kode: 1 Measured, 2 Indicated, 3 Inferred, 0 belum ada), kecuali berkas asalnya sudah punya atribut kelas sendiri: atribut itu yang diperbarui.");
+                });
                 if let Some(f) = self.buka.as_ref().and_then(|b| b.berkas.as_ref()) {
                     baris(ui, "Atribut", format!("{}, semuanya disimpan", f.bm.atr.len()));
                     baris(ui, "Kelas", f.kelas.map_or("belum ada".into(), |k| format!("dari {}", f.bm.atr[k].nama)));
@@ -1170,6 +1181,7 @@ impl App {
         ));
         self.legenda(ui, r);
         self.kompas(ui, r);
+        self.jendela_saring(ui.ctx(), r);
     }
     /// Tombol kecil di pojok kanan atas `sudut` untuk mengecilkan (–) atau membuka (+) isi viewport.
     fn kecilkan(&mut self, ui: &Ui, i: usize, sudut: Pos2, nama: &str) {

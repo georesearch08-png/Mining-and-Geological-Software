@@ -235,7 +235,7 @@ pub fn dxf_angka(g: &[(i64, &str)], c: i64) -> f64 {
 /// Poligon tertutup (x, y) dan rentang elevasinya.
 pub type Batas = (Vec<Vec<[f64; 2]>>, Option<[f64; 2]>);
 /// Poligon tertutup dari `.str` atau `.dxf`, untuk batas AOI. String terbuka ditutup dengan garis lurus; string yang kurang dari
-/// tiga titik atau tanpa luas (mis. string axis Surpac) diabaikan. Elevasi yang semuanya nol dianggap tidak ada.
+/// tiga titik atau tanpa luas (mis. string axis Surpac) diabaikan. Poligon yang semua elevasinya nol dianggap tanpa elevasi.
 pub fn poligon(nama: &str, u: &[u8]) -> Result<Batas, String> {
     let mut l: Vec<Vec<[f64; 3]>> = vec![];
     if ekstensi(nama) == "str" {
@@ -273,10 +273,10 @@ pub fn poligon(nama: &str, u: &[u8]) -> Result<Batas, String> {
         }
         if p.len() > 2 && (0..p.len()).map(|i| (p[i], p[(i + 1) % p.len()])).map(|(a, b)| (a[0] - p[0][0]) * (b[1] - p[0][1]) - (b[0] - p[0][0]) * (a[1] - p[0][1])).sum::<f64>().abs() > 1e-3 {
             o.push(p);
-            z = r.iter().map(|p| p[2]).filter(|z| z.is_finite()).fold(z, |z, v| [z[0].min(v), z[1].max(v)]);
+            z = r.iter().map(|p| p[2]).filter(|z| z.is_finite() && r.iter().any(|p| p[2] != 0.0)).fold(z, |z, v| [z[0].min(v), z[1].max(v)]);
         }
     }
-    if o.is_empty() { Err(format!("{nama}: tidak ada poligon tertutup")) } else { Ok((o, Some(z).filter(|z| z[0].is_finite() && *z != [0.0; 2]))) }
+    if o.is_empty() { Err(format!("{nama}: tidak ada poligon tertutup")) } else { Ok((o, Some(z).filter(|z| z[0].is_finite()))) }
 }
 /// `parseDelim`: pemisah dari baris pertama, tanda petik, sel kosong menjadi "".
 pub fn tabel(t: &str) -> Vec<Vec<String>> {
@@ -341,6 +341,12 @@ mod uji_poligon {
         assert_eq!(poligon("a.dxf", lw.replace("LWPOLYLINE\n", "LWPOLYLINE\n38\n310\n").as_bytes()).unwrap().1, Some([310.0; 2]));
         let v = kotak.iter().map(|p| format!("0\nVERTEX\n10\n{}\n20\n{}\n30\n{}\n", p[0], p[1], p[0] + 200.0)).collect::<String>();
         assert_eq!(poligon("a.dxf", format!("0\nSECTION\n2\nENTITIES\n0\nPOLYLINE\n70\n1\n{v}0\nSEQEND\n0\nENDSEC\n0\nEOF\n").as_bytes()).unwrap(), (vec![kotak], Some([300.0, 350.0])));
+        // poligon tanpa elevasi tidak menarik rentang poligon lain ke nol
+        let dua = |a: &str, b: &str| format!("0\nSECTION\n2\nENTITIES\n0\nPOLYLINE\n70\n1\n{a}0\nSEQEND\n0\nPOLYLINE\n70\n1\n{b}0\nSEQEND\n0\nENDSEC\n0\nEOF\n");
+        let nol = v.replace("\n30\n300\n", "\n30\n0\n").replace("\n30\n350\n", "\n30\n0\n");
+        assert!(nol != v);
+        assert_eq!(poligon("a.dxf", dua(&v, &nol).as_bytes()).unwrap().1, Some([300.0, 350.0]));
+        assert_eq!(poligon("a.dxf", dua(&nol, &nol).as_bytes()).unwrap().1, None);
         assert!(poligon("a.dxf", b"0\nEOF\n").is_err());
     }
 }

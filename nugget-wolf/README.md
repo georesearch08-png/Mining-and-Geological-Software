@@ -38,6 +38,16 @@ instalasi, tanpa internet, dan data tidak dikirim ke mana pun.
    kalibrasi pass. **Klasifikasi**: usulan Measured, Indicated, Inferred dengan ambang yang bisa diubah.
 7. **Simulasi** untuk rentang P10 / P50 / P90. Semua laporan bisa disimpan sebagai CSV.
 
+## Filter blok di tampilan 3D
+
+Tombol *Filter* di bilah pandang membuka jendela yang bisa dikecilkan. Pilih kelas kadar, klasifikasi (Measured, Indicated, Inferred), dan atribut
+apa pun: angka dengan rentang dari – sampai, teks dengan kotak centang. Semua syarat berlaku bersamaan, juga dengan *Slicer*. Kelas kadar mengikuti
+*Warna blok* yang sedang dilihat (kriging, NN, atau simulasi). Filter hanya mengubah tampilan 3D; hitungan, section, laporan, dan ekspor tetap
+memakai semua blok.
+
+Klasifikasi adalah atribut block model: ditulis ke `.mdl` dan CSV sebagai `klasifikasi` (teks) dan `klasifikasi_kode` (1 Measured, 2 Indicated,
+3 Inferred, 0 belum ada), dan dibaca lagi dari keduanya. Bila `.mdl` yang dibuka sudah punya atribut kelas sendiri, atribut itu yang diperbarui.
+
 ## Section, gambar, dan laporan PDF
 - *Mode terang* di menu atas memberi latar putih di semua tab dan di 3D. Warna kadar otomatis: jingga untuk g/t, biru untuk kadar persen;
   palet dan batas kelas bisa diganti di panel **Section & PDF**.

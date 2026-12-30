@@ -18,7 +18,7 @@ use std::collections::BTreeMap;
 
 const TANGGAL: &str = "tgl_estimasi";
 const NOMOR: &str = "no_estimasi";
-const KELAS: [&str; 10] = ["klasifikasi", "class", "classification", "kelas", "rescat", "res_cat", "category", "kategori", "klasifikasi_kode", "class_code"];
+pub(crate) const KELAS: [&str; 10] = ["klasifikasi", "class", "classification", "kelas", "rescat", "res_cat", "category", "kategori", "klasifikasi_kode", "class_code"];
 
 /// Berkas `.mdl` asal dan atribut yang dipakai.
 pub struct Berkas {
@@ -101,17 +101,17 @@ impl App {
         self.b = Sumber { nama, isi, catatan };
         (self.b_buatan, self.krig, self.cat_kerangka, self.mutu) = (false, None, None, vec![]);
         let uk = m.kisi.uk_induk();
-        self.model_dibuka(uk, Some(Berkas { bm: m, kadar, pas: pas.filter(|_| kolom.len() == 1), domain, density, kelas, tambah: vec![] }));
+        self.model_dibuka(uk, Some(Berkas { bm: m, kadar, pas: pas.filter(|_| kolom.len() == 1), domain, density, kelas, tambah: vec![] }), None);
     }
-    /// Sesudah `b` dan `lembar` diisi dari berkas: keadaan awalnya dicatat, dan estimasi berikutnya memperbarui model ini.
-    pub(crate) fn model_dibuka(&mut self, uk: [f64; 3], berkas: Option<Berkas>) {
+    /// `kelas` = kelas dari kolom CSV. Sesudah `b` dan `lembar` diisi dari berkas: keadaan awalnya dicatat, dan estimasi berikutnya memperbarui model ini.
+    pub(crate) fn model_dibuka(&mut self, uk: [f64; 3], berkas: Option<Berkas>, kelas: Option<Vec<Option<Kelas>>>) {
         let b = &self.b.isi;
         let mut kadar: BTreeMap<String, Vec<Option<f64>>> = BTreeMap::new();
         kadar.insert(self.par.unsur.clone(), b.iter().map(|b| b.kadar).collect());
         for l in self.lembar.iter().filter(|l| !l.nilai.is_empty()) {
             kadar.insert(l.unsur.clone(), l.nilai.iter().map(|n| n.0).collect());
         }
-        let kelas = berkas.as_ref().and_then(|b| Some(b.bm.teks(b.kelas?).iter().map(|t| Kelas::dari_teks(t)).collect())).unwrap_or(vec![None; b.len()]);
+        let kelas = berkas.as_ref().and_then(|b| Some(b.bm.teks(b.kelas?).iter().map(|t| Kelas::dari_teks(t)).collect())).or(kelas).unwrap_or(vec![None; b.len()]);
         self.par.putar = berkas.as_ref().and_then(|b| b.bm.kisi.putar);
         self.buka = Some(Dibuka {
             n: b.len(),
