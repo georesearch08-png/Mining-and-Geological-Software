@@ -17,25 +17,29 @@ use nw_core::vario::{Jenis, Struktur};
 const JENIS_BOR: [JenisBor; 5] = [JenisBor::Collar, JenisBor::Survey, JenisBor::Assay, JenisBor::Geologi, JenisBor::Density];
 const NN: Color32 = Color32::from_rgb(0xA9, 0xAE, 0xB6);
 
+fn nama_kelas(b: &[f64; 4]) -> [String; 5] {
+    let b = b.map(|b| b.to_string().replace('.', ","));
+    [format!("< {}", b[0]), format!("{} – {}", b[0], b[1]), format!("{} – {}", b[1], b[2]), format!("{} – {}", b[2], b[3]), format!("≥ {}", b[3])]
+}
 fn bingkai(c: Color32) -> Frame {
     Frame::new().fill(c).inner_margin(egui::Margin::symmetric(12, 7))
 }
 pub(crate) fn utama(t: &str) -> egui::Button<'_> {
-    egui::Button::new(RichText::new(t).color(Color32::WHITE)).fill(tema::PRI_ISI)
+    egui::Button::new(RichText::new(t).color(Color32::WHITE)).fill(tema::pri_isi())
 }
 /// Baris "nama ........ nilai".
 pub(crate) fn baris(ui: &mut Ui, n: &str, v: impl Into<String>) {
     ui.horizontal(|ui| {
-        ui.label(RichText::new(n).color(tema::REDUP));
+        ui.label(RichText::new(n).color(tema::redup()));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| ui.add(egui::Label::new(RichText::new(v).monospace()).truncate()));
     });
     ui.separator();
 }
 pub(crate) fn catatan(ui: &mut Ui, t: impl Into<String>) {
-    ui.label(RichText::new(t).size(12.0).color(tema::REDUP));
+    ui.label(RichText::new(t).size(12.0).color(tema::redup()));
 }
 pub(crate) fn awas(ui: &mut Ui, t: impl Into<String>) {
-    ui.label(RichText::new(t).size(12.5).color(tema::AWAS));
+    ui.label(RichText::new(t).size(12.5).color(tema::awas()));
 }
 /// Selisih dengan tanda: "+2,8 %"; nol tanpa tanda.
 pub(crate) fn persen(v: f64, d: usize) -> String {
@@ -45,16 +49,16 @@ pub(crate) fn persen(v: f64, d: usize) -> String {
 }
 fn warna_putusan(p: Putusan) -> Color32 {
     match p {
-        Putusan::Sesuai => tema::OKE,
-        Putusan::TerlaluHalus => tema::AWAS,
-        Putusan::TerlaluBeragam => tema::MERAH,
-        Putusan::DataKurang => tema::REDUP,
+        Putusan::Sesuai => tema::oke(),
+        Putusan::TerlaluHalus => tema::awas(),
+        Putusan::TerlaluBeragam => tema::merah(),
+        Putusan::DataKurang => tema::redup(),
     }
 }
 /// Isian angka dengan nama di kiri; benar bila berubah.
 pub(crate) fn isian<N: egui::emath::Numeric>(ui: &mut Ui, n: &str, v: &mut N, cepat: f64, r: std::ops::RangeInclusive<N>, satuan: &str) -> bool {
     ui.horizontal(|ui| {
-        ui.label(RichText::new(n).color(tema::REDUP));
+        ui.label(RichText::new(n).color(tema::redup()));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| ui.add(egui::DragValue::new(v).speed(cepat).range(r).suffix(satuan)).changed()).inner
     })
     .inner
@@ -67,21 +71,21 @@ impl App {
             self.sempit = Some(sempit);
             (self.kiri, self.kanan) = (!sempit, !sempit);
         }
-        Panel::top("menu").frame(bingkai(tema::BILAH)).show(ui, |ui| self.bilah_menu(ui, sempit));
-        Panel::bottom("status").frame(bingkai(tema::BILAH)).show(ui, |ui| self.bilah_status(ui));
+        Panel::top("menu").frame(bingkai(tema::bilah())).show(ui, |ui| self.bilah_menu(ui, sempit));
+        Panel::bottom("status").frame(bingkai(tema::bilah())).show(ui, |ui| self.bilah_status(ui));
         let ada = !self.kosong();
         if ada {
-            Panel::top("pandang").frame(bingkai(tema::PANEL)).show(ui, |ui| self.bilah_pandang(ui, sempit));
+            Panel::top("pandang").frame(bingkai(tema::panel())).show(ui, |ui| self.bilah_pandang(ui, sempit));
         }
         if ada && self.kiri {
-            Panel::left("pohon").frame(Frame::new().fill(tema::PANEL).inner_margin(12)).default_size(250.0).size_range(200.0..=360.0).show(ui, |ui| self.panel_kiri(ui));
+            Panel::left("pohon").frame(Frame::new().fill(tema::panel()).inner_margin(12)).default_size(250.0).size_range(200.0..=360.0).show(ui, |ui| self.panel_kiri(ui));
         }
         if ada && self.kanan && !(sempit && self.kiri) {
-            Panel::right("properti").frame(Frame::new().fill(tema::PANEL).inner_margin(14)).default_size(330.0).size_range(260.0..=480.0).show(ui, |ui| {
+            Panel::right("properti").frame(Frame::new().fill(tema::panel()).inner_margin(14)).default_size(330.0).size_range(260.0..=480.0).show(ui, |ui| {
                 egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| ui.add_enabled_ui(self.kerja.is_none(), |ui| self.panel_kanan(ui)));
             });
         }
-        egui::CentralPanel::default().frame(Frame::new().fill(tema::LATAR_3D)).show(ui, |ui| if ada { self.tengah(ui) } else { self.awal(ui) });
+        egui::CentralPanel::default().frame(Frame::new().fill(tema::latar_3d())).show(ui, |ui| if ada { self.tengah(ui) } else { self.awal(ui) });
         self.jendela_impor(ui);
         self.jendela_tentang(ui);
     }
@@ -168,6 +172,10 @@ impl App {
                 if !ada {
                     catatan(ui, "Tekan Hitung lebih dulu.");
                 }
+                ui.separator();
+                if ui.add_enabled(!self.b.isi.is_empty() || !self.mesh.is_empty(), egui::Button::new("Laporan PDF: section, tebal, validasi...")).clicked() {
+                    self.simpan_laporan();
+                }
             });
             ui.menu_button("Validasi ▾", |ui| {
                 for (i, n) in crate::panel_blok::VALIDASI.iter().enumerate() {
@@ -182,6 +190,10 @@ impl App {
             });
             if ui.add(egui::Button::new("Bantuan").frame(false)).clicked() {
                 self.tentang = true;
+            }
+            let terang = tema::terang();
+            if ui.add(egui::Button::new(if terang { "Mode gelap" } else { "Mode terang" }).frame(false)).clicked() {
+                self.ganti_mode(!terang, ui.ctx());
             }
         });
     }
@@ -237,6 +249,9 @@ impl App {
                     self.kotor |= lama != (self.iris.sumbu, self.iris.posisi, self.iris.tebal);
                 }
             }
+            if self.tab != Tab::Section && ui.button("Simpan gambar").on_hover_text("Isi tengah layar sebagai PNG, persis seperti yang terlihat").clicked() {
+                self.minta_foto(ui.ctx());
+            }
         });
     }
     fn tengah_iris(&mut self) {
@@ -260,19 +275,19 @@ impl App {
         }
         ui.horizontal(|ui| {
             let (c, t) = match &self.pesan {
-                Some((true, t)) => (tema::OKE, t.clone()),
-                Some((false, t)) => (tema::AWAS, t.clone()),
-                None if self.siap() && self.basi => (tema::AWAS, "Data atau parameter berubah: tekan Hitung".into()),
-                None if self.kosong() => (tema::REDUP, "Belum ada data".into()),
-                None if !self.siap() => (tema::REDUP, if self.k.isi.is_empty() { "Belum ada komposit" } else { "Belum ada block model: buka .mdl atau CSV, atau mulai dari Kriging" }.into()),
-                None => (tema::REDUP, "Siap".into()),
+                Some((true, t)) => (tema::oke(), t.clone()),
+                Some((false, t)) => (tema::awas(), t.clone()),
+                None if self.siap() && self.basi => (tema::awas(), "Data atau parameter berubah: tekan Hitung".into()),
+                None if self.kosong() => (tema::redup(), "Belum ada data".into()),
+                None if !self.siap() => (tema::redup(), if self.k.isi.is_empty() { "Belum ada komposit" } else { "Belum ada block model: buka .mdl atau CSV, atau mulai dari Kriging" }.into()),
+                None => (tema::redup(), "Siap".into()),
             };
             let lebar = (ui.available_width() - 230.0).max(120.0);
             ui.allocate_ui_with_layout(vec2(lebar, 18.0), Layout::left_to_right(Align::Center), |ui| {
                 ui.set_min_width(lebar);
                 ui.add(egui::Label::new(RichText::new(&t).size(12.0).color(c)).truncate()).on_hover_text(t);
             });
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| ui.label(RichText::new("© Habil Abdillah 2026").size(12.0).color(tema::REDUP)));
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| ui.label(RichText::new("© Habil Abdillah 2026").size(12.0).color(tema::redup())));
         });
     }
 
@@ -288,7 +303,7 @@ impl App {
                     ui.set_width(lebar);
                     ui.label(tebal("Seberapa jauh kriging Anda terlalu halus?").size(if lebar < 600.0 { 25.0 } else { 34.0 }));
                     ui.add_space(4.0);
-                    ui.label(RichText::new("Buka komposit dan block model. Setiap pass dinilai terhadap varians yang semestinya pada ukuran SMU.").size(15.0).color(tema::REDUP));
+                    ui.label(RichText::new("Buka komposit dan block model. Setiap pass dinilai terhadap varians yang semestinya pada ukuran SMU.").size(15.0).color(tema::redup()));
                     ui.add_space(22.0);
                     grafik::vein(ui, lebar);
                     ui.add_space(24.0);
@@ -336,8 +351,8 @@ impl App {
                     let (k, _) = ui.allocate_exact_size(vec2(13.0, 13.0), Sense::hover());
                     let nyala = self.lapis[i];
                     ui.painter().rect(k, 2.0, if nyala { c } else { Color32::TRANSPARENT }, Stroke::new(1.0, c), egui::StrokeKind::Inside);
-                    ui.label(RichText::new(n).color(if nyala { tema::TX } else { tema::REDUP }));
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| ui.label(RichText::new(if nyala { "on" } else { "off" }).monospace().color(tema::REDUP)));
+                    ui.label(RichText::new(n).color(if nyala { tema::tx() } else { tema::redup() }));
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| ui.label(RichText::new(if nyala { "on" } else { "off" }).monospace().color(tema::redup())));
                 });
                 if ui.interact(r.response.rect, ui.scope_id().with(("lapis", i)), Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
                     self.lapis[i] = !self.lapis[i];
@@ -377,17 +392,18 @@ impl App {
             self.simpul_ui(ui, Simpul::Dukungan, "Change of support", h.into());
             self.simpul_ui(ui, Simpul::GradeTonase, "Grade-tonase", h.into());
             self.simpul_ui(ui, Simpul::Simulasi, "Simulasi", if self.sim.is_some() && !self.basi { "selesai" } else { "" }.into());
+            self.simpul_ui(ui, Simpul::Section, "Section & PDF", String::new());
         });
     }
     fn simpul_ui(&mut self, ui: &mut Ui, s: Simpul, n: &str, ket: String) {
         let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 27.0), Sense::click());
         if self.simpul == s {
-            ui.painter().rect_filled(r, 3.0, tema::SOROT);
+            ui.painter().rect_filled(r, 3.0, tema::sorot());
         } else if resp.hovered() {
-            ui.painter().rect_filled(r, 3.0, tema::BD);
+            ui.painter().rect_filled(r, 3.0, tema::bd());
         }
-        ui.painter().text(r.left_center() + vec2(10.0, 0.0), Align2::LEFT_CENTER, n, FontId::proportional(13.5), tema::TX);
-        ui.painter().text(r.right_center() - vec2(8.0, 0.0), Align2::RIGHT_CENTER, ket, FontId::monospace(11.0), tema::REDUP);
+        ui.painter().text(r.left_center() + vec2(10.0, 0.0), Align2::LEFT_CENTER, n, FontId::proportional(13.5), tema::tx());
+        ui.painter().text(r.right_center() - vec2(8.0, 0.0), Align2::RIGHT_CENTER, ket, FontId::monospace(11.0), tema::redup());
         resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, n));
         if resp.clicked() {
             self.simpul = s;
@@ -398,10 +414,11 @@ impl App {
                 Simpul::Kalibrasi => Tab::Kalibrasi,
                 Simpul::GradeTonase | Simpul::Dukungan => Tab::GradeTonase,
                 Simpul::Simulasi => Tab::Simulasi,
+                Simpul::Section => Tab::Section,
                 _ => Tab::Tiga,
             };
             if self.sempit == Some(true) {
-                (self.kiri, self.kanan) = (false, self.tab == Tab::Tiga || matches!(s, Simpul::Simulasi | Simpul::Aoi | Simpul::Klasifikasi | Simpul::Validasi));
+                (self.kiri, self.kanan) = (false, self.tab == Tab::Tiga || matches!(s, Simpul::Simulasi | Simpul::Aoi | Simpul::Klasifikasi | Simpul::Validasi | Simpul::Section));
             }
         }
     }
@@ -413,6 +430,7 @@ impl App {
         ui.add_space(4.0);
         match self.simpul {
             Simpul::Bor => self.prop_bor(ui),
+            Simpul::Section => self.prop_section(ui),
             Simpul::Komposit => {
                 ui.heading("Komposit");
                 if self.k.isi.is_empty() {
@@ -426,7 +444,7 @@ impl App {
                 // tebakan dari judul kolom kadar; bisa dibetulkan di sini
                 let lalu = (self.par.unsur.clone(), self.par.persen);
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new("Unsur dan satuan").color(tema::REDUP));
+                    ui.label(RichText::new("Unsur dan satuan").color(tema::redup()));
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         egui::ComboBox::from_id_salt("satuan").width(60.0).selected_text(self.par.satuan()).show_ui(ui, |ui| {
                             ui.selectable_value(&mut self.par.persen, false, "g/t");
@@ -594,7 +612,7 @@ impl App {
     }
     pub(crate) fn pilih_domain(&mut self, ui: &mut Ui) {
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Domain").color(tema::REDUP));
+            ui.label(RichText::new("Domain").color(tema::redup()));
             egui::ComboBox::from_id_salt("dom").selected_text(self.tanda.nama.get(self.domain).map_or("-", |n| n)).show_ui(ui, |ui| {
                 for (i, n) in self.tanda.nama.iter().enumerate() {
                     ui.selectable_value(&mut self.domain, i, n);
@@ -658,7 +676,7 @@ impl App {
                 let sill = v.sill();
                 let maks = v.struktur.iter().flat_map(|s| s.range).fold(0.0, f64::max) * 1.2;
                 let sumbu = v.sumbu();
-                let g: Vec<Garis> = [("major", tema::EMAS), ("semi", tema::PRI), ("minor", tema::DOMAIN[2])]
+                let g: Vec<Garis> = [("major", tema::emas()), ("semi", tema::pri()), ("minor", tema::DOMAIN[2])]
                     .into_iter()
                     .enumerate()
                     .map(|(k, (nama, warna))| Garis {
@@ -715,7 +733,7 @@ impl App {
         let Some(n) = self.tanda.nama.get(self.domain).cloned() else { return catatan(ui, "Belum ada domain. Buka komposit dan wireframe.") };
         ui.horizontal(|ui| {
             ui.label("Tipe deposit");
-            if ui.button("Vein").on_hover_text("Mengisi nilai awal semua domain: pass 0,5 / 1 / 3 × range, paling banyak 4 komposit per lubang, blok seperdelapan spasi bor ke semua arah. Semua tetap bisa diubah.").clicked() {
+            if ui.button("Vein").on_hover_text("Mengisi nilai awal semua domain: pass 2 / 3 / 4 × range, paling banyak 4 komposit per lubang, blok seperdelapan spasi bor ke semua arah. Semua tetap bisa diubah.").clicked() {
                 self.terapkan_tipe(Tipe::Vein);
             }
             if ui.button("Laterit").on_hover_text("Mengisi nilai awal semua domain: pass 1 / 2 / 3 × range, paling banyak 2 komposit per lubang, blok selebar seperdelapan spasi bor dan setinggi komposit. Semua tetap bisa diubah.").clicked() {
@@ -825,7 +843,7 @@ impl App {
 
     fn prop_cutoff(&mut self, ui: &mut Ui) {
         ui.heading("Grade-tonase");
-        ui.label(RichText::new(format!("Daftar cut-off ({})", self.par.satuan())).color(tema::REDUP));
+        ui.label(RichText::new(format!("Daftar cut-off ({})", self.par.satuan())).color(tema::redup()));
         let id = ui.scope_id().with("cutoff");
         let asli = self.par.cutoff.iter().map(|c| c.to_string()).collect::<Vec<_>>().join("; ");
         let mut t = ui.data(|d| d.get_temp::<String>(id)).unwrap_or_else(|| asli.clone());
@@ -850,14 +868,14 @@ impl App {
         catatan(ui, "Pisahkan dengan titik koma.");
         ui.separator();
         for (n, w, t) in [
-            ("Kriging", tema::PRI, "block model di layar"),
-            ("Teori SMU", tema::EMAS, "yang semestinya pada ukuran SMU, menurut variogram dan komposit"),
+            ("Kriging", tema::pri(), "block model di layar"),
+            ("Teori SMU", tema::emas(), "yang semestinya pada ukuran SMU, menurut variogram dan komposit"),
             ("Nearest neighbour", NN, "pada ukuran komposit, tanpa dilusi internal"),
         ] {
             ui.horizontal_wrapped(|ui| {
                 ui.colored_label(w, "■");
                 ui.label(tebal(n));
-                ui.label(RichText::new(t).size(12.0).color(tema::REDUP));
+                ui.label(RichText::new(t).size(12.0).color(tema::redup()));
             });
         }
         ui.separator();
@@ -867,9 +885,9 @@ impl App {
     // ------------------------------------------------------------ tengah
 
     fn tengah(&mut self, ui: &mut Ui) {
-        Panel::top("tab").frame(bingkai(tema::BILAH)).show(ui, |ui| {
+        Panel::top("tab").frame(bingkai(tema::bilah())).show(ui, |ui| {
             ui.horizontal(|ui| {
-                for (t, n, s) in [(Tab::Tiga, "3D", None), (Tab::Aoi, "AOI", Some(Simpul::Aoi)), (Tab::TopCut, "Top-cut", None), (Tab::Vario, "Variogram", None), (Tab::Kalibrasi, "Kalibrasi", Some(Simpul::Kalibrasi)), (Tab::Validasi, "Validasi", Some(Simpul::Validasi)), (Tab::Klasifikasi, "Kelas", Some(Simpul::Klasifikasi)), (Tab::GradeTonase, "Grade-tonase", Some(Simpul::GradeTonase)), (Tab::Simulasi, "Simulasi", Some(Simpul::Simulasi))] {
+                for (t, n, s) in [(Tab::Tiga, "3D", None), (Tab::Aoi, "AOI", Some(Simpul::Aoi)), (Tab::TopCut, "Top-cut", None), (Tab::Vario, "Variogram", None), (Tab::Kalibrasi, "Kalibrasi", Some(Simpul::Kalibrasi)), (Tab::Validasi, "Validasi", Some(Simpul::Validasi)), (Tab::Klasifikasi, "Kelas", Some(Simpul::Klasifikasi)), (Tab::GradeTonase, "Grade-tonase", Some(Simpul::GradeTonase)), (Tab::Simulasi, "Simulasi", Some(Simpul::Simulasi)), (Tab::Section, "Section", Some(Simpul::Section))] {
                     if ui.add(egui::Button::selectable(self.tab == t, n)).clicked() {
                         self.tab = t;
                         if let Some(s) = s {
@@ -879,11 +897,15 @@ impl App {
                 }
             });
         });
+        (self.area, self.lebar_layar) = (ui.available_rect_before_wrap(), ui.ctx().content_rect().width());
         if self.tab == Tab::Tiga {
             return self.pandangan(ui);
         }
         if self.tab == Tab::Aoi {
             return self.isi_denah(ui);
+        }
+        if self.tab == Tab::Section {
+            return self.isi_section(ui);
         }
         egui::ScrollArea::both().auto_shrink(false).show(ui, |ui| {
             Frame::new().inner_margin(16).show(ui, |ui| {
@@ -957,7 +979,7 @@ impl App {
                     ui.monospace(angka(d.f));
                     let b = k.bias() * 100.0;
                     let tb = RichText::new(persen(b, 1)).monospace();
-                    ui.label(if b.abs() > 5.0 { tb.color(tema::AWAS) } else { tb });
+                    ui.label(if b.abs() > 5.0 { tb.color(tema::awas()) } else { tb });
                     ui.colored_label(c, k.putusan.teks()).on_hover_text(k.putusan.saran());
                     ui.end_row();
                 }
@@ -1011,7 +1033,7 @@ impl App {
         });
         let k: &Kurva = self.gt.and_then(|i| h.domain.get(i)).map_or(&h.total, |d| &d.kurva);
         let seri = |f: &dyn Fn(&nw_core::hitung::Titik) -> f64| -> Vec<Garis<'static>> {
-            [("Kriging", tema::PRI, false, &k.kriging), ("Teori SMU", tema::EMAS, false, &k.smu), ("Nearest neighbour", NN, true, &k.nn)]
+            [("Kriging", tema::pri(), false, &k.kriging), ("Teori SMU", tema::emas(), false, &k.smu), ("Nearest neighbour", NN, true, &k.nn)]
                 .into_iter()
                 .map(|(nama, warna, putus, t)| Garis { nama, warna, putus, titik: h.cutoff.iter().zip(t).map(|(c, t)| [*c, f(t)]).collect() })
                 .collect()
@@ -1038,7 +1060,7 @@ impl App {
                     ui.monospace(ribuan(y, d));
                     let s = (x / y - 1.0) * 100.0;
                     let t = RichText::new(persen(s, 0)).monospace();
-                    ui.label(if s.abs() > 10.0 { t.color(tema::AWAS) } else { t.color(tema::REDUP) });
+                    ui.label(if s.abs() > 10.0 { t.color(tema::awas()) } else { t.color(tema::redup()) });
                 }
                 ui.end_row();
             }
@@ -1077,7 +1099,7 @@ impl App {
         ui.label(format!("Metal kriging berada di dalam P10 – P90 pada {n} dari {} cut-off. {} realisasi.", isi.len(), s.par.realisasi));
         type Ambil<'a> = &'a dyn Fn(usize) -> ([f64; 3], f64);
         let seri = |f: Ambil| -> Vec<Garis<'static>> {
-            [("P10", tema::EMAS, true), ("P50", tema::EMAS, false), ("P90", tema::EMAS, true), ("Kriging", tema::PRI, false)]
+            [("P10", tema::emas(), true), ("P50", tema::emas(), false), ("P90", tema::emas(), true), ("Kriging", tema::pri(), false)]
                 .into_iter()
                 .enumerate()
                 .map(|(j, (nama, warna, putus))| Garis { nama, warna, putus, titik: isi.iter().map(|&i| { let (p, k) = f(i); [s.cutoff[i], if j < 3 { p[j] } else { k }] }).collect() })
@@ -1100,7 +1122,7 @@ impl App {
                 ui.monospace(ribuan(s.cutoff[i], 2));
                 for (p, v, bagi, d) in [(r[i].ton, k[i].ton, 1e3, 0), (r[i].kadar, k[i].kadar(), 1.0, 2), (r[i].metal, k[i].metal, mb, 1)] {
                     p.iter().for_each(|p| { ui.monospace(ribuan(p / bagi, d)); });
-                    ui.label(RichText::new(ribuan(v / bagi, d)).monospace().color(if dalam(v, p) { tema::PRI } else { tema::AWAS }));
+                    ui.label(RichText::new(ribuan(v / bagi, d)).monospace().color(if dalam(v, p) { tema::pri() } else { tema::awas() }));
                 }
                 ui.end_row();
             }
@@ -1139,7 +1161,7 @@ impl App {
             }
         }
         if !self.gpu {
-            ui.painter().text(r.center(), Align2::CENTER_CENTER, "Tampilan 3D tidak tersedia di perangkat ini", FontId::proportional(14.0), tema::REDUP);
+            ui.painter().text(r.center(), Align2::CENTER_CENTER, "Tampilan 3D tidak tersedia di perangkat ini", FontId::proportional(14.0), tema::redup());
             return;
         }
         ui.painter().add(egui_wgpu::Callback::new_paint_callback(
@@ -1157,41 +1179,40 @@ impl App {
         if resp.clicked() {
             self.ringkas[i] = !self.ringkas[i];
         }
-        let c = if resp.hovered() { tema::TX } else { tema::REDUP };
+        let c = if resp.hovered() { tema::tx() } else { tema::redup() };
         ui.painter().text(k.center(), Align2::CENTER_CENTER, if self.ringkas[i] { "+" } else { "–" }, FontId::proportional(16.0), c);
     }
+    /// Tulisan lima kelas kadar.
+    pub(crate) fn nama_kelas(&self) -> [String; 5] {
+        nama_kelas(&self.kelas)
+    }
+    /// Judul dan isi legenda untuk pilihan Warna blok yang sedang dipakai.
+    pub(crate) fn isi_legenda(&self) -> (String, Vec<(Color32, String)>) {
+        match self.warna {
+            Warna::Domain => ("Domain".into(), self.tanda.nama.iter().enumerate().map(|(i, n)| (self.warna_domain(Some(i as u16)), n.clone())).collect()),
+            Warna::Pass => ("Pass".into(), self.daftar_pass().into_iter().enumerate().map(|(i, n)| (tema::DOMAIN[(i + 1) % tema::DOMAIN.len()], if n.is_empty() { "-".into() } else { n })).collect()),
+            Warna::Kelas if self.golongan.iter().all(|k| k.is_none()) => ("Jalankan kriging dulu".into(), vec![]),
+            Warna::Kelas => ("Klasifikasi (usulan)".into(), nw_core::kelas::Kelas::SEMUA.map(|k| (crate::app::WARNA_GOLONGAN[k as usize], k.nama().to_string())).into()),
+            Warna::Density => ("Density (t/m³)".into(), KELAS.iter().map(|k| k.1).zip(nama_kelas(&crate::app::BATAS_DENSITY)).collect()),
+            Warna::Nn if self.hasil.is_none() => ("Tekan Hitung dulu".into(), vec![]),
+            Warna::Sim(_) if self.sim.is_none() => ("Jalankan simulasi dulu".into(), vec![]),
+            w => (format!("{}{} {}", match w { Warna::Nn => "NN, ", Warna::Sim(i) => ["P10, ", "P50, ", "P90, "][i - 1], _ => "" }, self.par.unsur, self.par.satuan()), self.palet.warna(self.par.persen).into_iter().zip(self.nama_kelas()).collect()),
+        }
+    }
     fn legenda(&mut self, ui: &Ui, r: Rect) {
-        let judul_kadar;
-        let (judul, isi): (&str, Vec<(Color32, String)>) = match self.warna {
-            Warna::Domain => ("Domain", self.tanda.nama.iter().enumerate().map(|(i, n)| (self.warna_domain(Some(i as u16)), n.clone())).collect()),
-            Warna::Pass => ("Pass", self.daftar_pass().into_iter().enumerate().map(|(i, n)| (tema::DOMAIN[(i + 1) % tema::DOMAIN.len()], if n.is_empty() { "-".into() } else { n })).collect()),
-            Warna::Kelas if self.golongan.iter().all(|k| k.is_none()) => ("Jalankan kriging dulu", vec![]),
-            Warna::Kelas => ("Klasifikasi (usulan)", nw_core::kelas::Kelas::SEMUA.map(|k| (crate::app::WARNA_GOLONGAN[k as usize], k.nama().to_string())).into()),
-            Warna::Density => {
-                let b = crate::app::BATAS_DENSITY.map(|b| b.to_string().replace('.', ","));
-                let teks = [format!("< {}", b[0]), format!("{} – {}", b[0], b[1]), format!("{} – {}", b[1], b[2]), format!("{} – {}", b[2], b[3]), format!("≥ {}", b[3])];
-                ("Density (t/m³)", KELAS.iter().zip(teks).map(|(k, t)| (k.1, t)).collect())
-            }
-            Warna::Nn if self.hasil.is_none() => ("Tekan Hitung dulu", vec![]),
-            Warna::Sim(_) if self.sim.is_none() => ("Jalankan simulasi dulu", vec![]),
-            w => {
-                let b = self.kelas.map(|b| b.to_string().replace('.', ","));
-                let teks = [format!("< {}", b[0]), format!("{} – {}", b[0], b[1]), format!("{} – {}", b[1], b[2]), format!("{} – {}", b[2], b[3]), format!("≥ {}", b[3])];
-                judul_kadar = format!("{}{} {}", match w { Warna::Nn => "NN, ", Warna::Sim(i) => ["P10, ", "P50, ", "P90, "][i - 1], _ => "" }, self.par.unsur, self.par.satuan());
-                (judul_kadar.as_str(), KELAS.iter().zip(teks).map(|(k, t)| (k.1, t)).collect())
-            }
-        };
+        let (judul, isi) = self.isi_legenda();
+        let judul = judul.as_str();
         let isi = if self.ringkas[0] { vec![] } else { isi };
         let p = ui.painter();
         let f = FontId::proportional(12.5);
-        let lebar = isi.iter().map(|x| x.1.as_str()).chain([judul]).map(|t| p.layout_no_wrap(t.into(), f.clone(), tema::TX).size().x).fold(0.0, f32::max) + 46.0;
+        let lebar = isi.iter().map(|x| x.1.as_str()).chain([judul]).map(|t| p.layout_no_wrap(t.into(), f.clone(), tema::tx()).size().x).fold(0.0, f32::max) + 46.0;
         let k = Rect::from_min_size(pos2(r.right() - lebar - 14.0, r.top() + 14.0), vec2(lebar, 32.0 + 20.0 * isi.len() as f32));
-        p.rect_filled(k, 5.0, tema::PANEL.gamma_multiply(0.93));
-        p.text(k.min + vec2(12.0, 8.0), Align2::LEFT_TOP, judul, FontId::new(12.5, egui::FontFamily::Name(tema::TEBAL.into())), tema::TX);
+        p.rect_filled(k, 5.0, tema::panel().gamma_multiply(0.93));
+        p.text(k.min + vec2(12.0, 8.0), Align2::LEFT_TOP, judul, FontId::new(12.5, egui::FontFamily::Name(tema::TEBAL.into())), tema::tx());
         for (i, (c, t)) in isi.iter().enumerate() {
             let y = k.top() + 38.0 + 20.0 * i as f32;
             p.rect_filled(Rect::from_center_size(pos2(k.left() + 18.0, y), vec2(12.0, 12.0)), 2.0, *c);
-            p.text(pos2(k.left() + 32.0, y), Align2::LEFT_CENTER, t, f.clone(), tema::TX);
+            p.text(pos2(k.left() + 32.0, y), Align2::LEFT_CENTER, t, f.clone(), tema::tx());
         }
         self.kecilkan(ui, 0, pos2(k.right() - 2.0, k.top() + 3.0), "legenda");
     }
@@ -1202,17 +1223,17 @@ impl App {
             return;
         }
         let p = ui.painter();
-        p.circle_filled(c, 32.0, tema::PANEL);
+        p.circle_filled(c, 32.0, tema::panel());
         // arah utara di layar, dilihat dari kamera
         let [k, u, _] = self.kamera.basis();
         let v = vec2(k.y as f32, -u.y as f32);
         let v = if v.length() > 0.05 { v.normalized() } else { return };
         let s = v.rot90() * 5.0;
         let seg = |a: Pos2, w: Color32| egui::Shape::convex_polygon(vec![a, c + s, c - s], w, Stroke::NONE);
-        p.add(seg(c + v * 24.0, tema::MERAH));
-        p.add(seg(c - v * 24.0, tema::TX));
-        p.circle_filled(c + v * 42.0, 9.0, tema::PANEL);
-        p.text(c + v * 42.0, Align2::CENTER_CENTER, "N", FontId::proportional(12.0), tema::TX);
+        p.add(seg(c + v * 24.0, tema::merah()));
+        p.add(seg(c - v * 24.0, tema::tx()));
+        p.circle_filled(c + v * 42.0, 9.0, tema::panel());
+        p.text(c + v * 42.0, Align2::CENTER_CENTER, "N", FontId::proportional(12.0), tema::tx());
     }
 
     // ------------------------------------------------------------ jendela
@@ -1247,7 +1268,7 @@ impl App {
             let contoh = &i.tabel.baris[0];
             egui::Grid::new("kolom").num_columns(3).spacing([12.0, 6.0]).show(ui, |ui| {
                 let pilih = |ui: &mut Ui, n: &str, v: &mut Option<usize>, wajib: bool| {
-                    ui.label(RichText::new(n).color(if wajib && v.is_none() { tema::AWAS } else { tema::TX }));
+                    ui.label(RichText::new(n).color(if wajib && v.is_none() { tema::awas() } else { tema::tx() }));
                     egui::ComboBox::from_id_salt(n).width(170.0).selected_text(v.map_or(if wajib { "pilih kolom" } else { "tidak ada" }, |k| &kolom[k])).show_ui(ui, |ui| {
                         if !wajib {
                             ui.selectable_value(v, None, "tidak ada");
@@ -1256,7 +1277,7 @@ impl App {
                             ui.selectable_value(v, Some(k), n);
                         }
                     });
-                    ui.label(RichText::new(v.and_then(|k| contoh.get(k)).map_or("", |s| s)).monospace().color(tema::REDUP));
+                    ui.label(RichText::new(v.and_then(|k| contoh.get(k)).map_or("", |s| s)).monospace().color(tema::redup()));
                     ui.end_row();
                 };
                 if let Some((j, p)) = &mut i.bor {

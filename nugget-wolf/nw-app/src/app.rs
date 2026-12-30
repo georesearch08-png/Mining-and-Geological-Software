@@ -3,6 +3,7 @@ use crate::berkas_io::{self, Berkas, Kiriman};
 use crate::bulanan::Dibuka;
 use crate::estimasi::{Antrean, Lembar, TonaseKelas, UnsurBaru, mirip_topo};
 use crate::kamera::Kamera;
+use crate::section::Section;
 use crate::tema;
 use crate::tiga::{Adegan, Kotak, Ruas, Titik};
 use eframe::egui::{self, Color32};
@@ -38,6 +39,7 @@ pub enum Simpul {
     Dukungan,
     GradeTonase,
     Simulasi,
+    Section,
 }
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Tab {
@@ -50,6 +52,7 @@ pub enum Tab {
     Klasifikasi,
     GradeTonase,
     Simulasi,
+    Section,
 }
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Warna {
@@ -135,10 +138,33 @@ pub const KELAS: [(f64, Color32, &str); 5] = [
     (5.0, Color32::from_rgb(0xDB, 0x45, 0x3B), "≥ 5"),
 ];
 pub fn warna_kadar(v: f64) -> Color32 {
-    warna_kelas(&[KELAS[1].0, KELAS[2].0, KELAS[3].0, KELAS[4].0], v)
+    KELAS[kelas_ke(&[KELAS[1].0, KELAS[2].0, KELAS[3].0, KELAS[4].0], v)].1
 }
-pub fn warna_kelas(batas: &[f64; 4], v: f64) -> Color32 {
-    KELAS[batas.iter().filter(|b| v >= **b).count()].1
+/// Nomor kelas (0 sampai 4) sebuah nilai.
+pub fn kelas_ke(batas: &[f64; 4], v: f64) -> usize {
+    batas.iter().filter(|b| v >= **b).count()
+}
+/// Warna lima kelas kadar.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Palet {
+    /// mode gelap: baku; mode terang: jingga untuk g/t, biru untuk persen
+    Otomatis,
+    Baku,
+    Jingga,
+    Biru,
+}
+impl Palet {
+    pub const SEMUA: [(Palet, &str); 4] = [(Palet::Otomatis, "Otomatis"), (Palet::Baku, "Abu-abu ke merah"), (Palet::Jingga, "Jingga"), (Palet::Biru, "Biru")];
+    pub fn warna(self, persen: bool) -> [Color32; 5] {
+        let h = |x: [u32; 5]| x.map(|x| Color32::from_rgb((x >> 16) as u8, (x >> 8) as u8, x as u8));
+        match self {
+            Palet::Otomatis if !tema::terang() => Palet::Baku.warna(persen),
+            Palet::Otomatis => if persen { Palet::Biru } else { Palet::Jingga }.warna(persen),
+            Palet::Baku => KELAS.map(|k| k.1),
+            Palet::Jingga => h([0xF8DFCF, 0xEFB28C, 0xDF7F45, 0xA84E20, 0x64280E]),
+            Palet::Biru => h([0xDCE7FA, 0xA3C2F3, 0x4C87E6, 0x2A56A6, 0x14295A]),
+        }
+    }
 }
 /// Batas kelas untuk unsur selain Au g/t: persentil 50, 75, 90 dan 97,5 kadar, dibulatkan dua angka penting.
 pub fn batas_kelas(mut kadar: Vec<f64>) -> [f64; 4] {
@@ -153,7 +179,10 @@ pub const WARNA_GOLONGAN: [Color32; 3] = [Color32::from_rgb(0xDB, 0x45, 0x3B), C
 pub const WARNA_TOPO: Color32 = Color32::from_rgb(0x8A, 0x7A, 0x62);
 /// batas kelas warna density (t/m³)
 pub const BATAS_DENSITY: [f64; 4] = [1.5, 2.0, 2.4, 2.7];
-const TANPA: Color32 = Color32::from_rgb(0x55, 0x58, 0x5E);
+/// blok tanpa nilai
+pub fn tanpa() -> Color32 {
+    if tema::terang() { Color32::from_rgb(0xD3, 0xD7, 0xDC) } else { Color32::from_rgb(0x55, 0x58, 0x5E) }
+}
 
 /// Impor CSV yang menunggu pilihan kolom.
 pub struct Impor {
@@ -273,6 +302,14 @@ pub struct App {
     pub tc: TopCutUi,
     /// batas empat kelas warna kadar teratas
     pub kelas: [f64; 4],
+    /// batas kelas yang diisi pemakai, per unsur
+    pub kelas_manual: HashMap<String, [f64; 4]>,
+    pub palet: Palet,
+    pub sect: Section,
+    /// daerah isi tengah di layar, dan tangkapan layar yang menunggu disimpan
+    pub area: egui::Rect,
+    pub lebar_layar: f32,
+    pub foto: (Sender<Arc<egui::ColorImage>>, Receiver<Arc<egui::ColorImage>>),
     /// data berubah sejak kriging terakhir
     pub krig_basi: bool,
     /// unsur lain dengan komposit atau kadar bloknya sendiri
@@ -356,6 +393,12 @@ impl App {
             ve: VarioEks { arah: 0, lag: 10.0, n_lag: 15, tol: 22.5, hasil: None, pas: None },
             tc: TopCutUi { log: true, kelas: 30, batas: 0.0, domain: None },
             kelas: [KELAS[1].0, KELAS[2].0, KELAS[3].0, KELAS[4].0],
+            kelas_manual: HashMap::new(),
+            palet: Palet::Otomatis,
+            sect: Section::default(),
+            area: egui::Rect::ZERO,
+            lebar_layar: 0.0,
+            foto: channel(),
             krig_basi: false,
             lembar: vec![],
             antrean: None,
@@ -613,7 +656,9 @@ impl App {
     /// Domain ditandai ulang; hasil lama tidak berlaku lagi.
     /// Au g/t memakai kelas baku; unsur lain memakai kelas dari kadar komposit (atau blok bila komposit belum ada).
     pub fn setel_kelas(&mut self) {
-        self.kelas = if self.par.unsur == "Au" && !self.par.persen {
+        self.kelas = if let Some(k) = self.kelas_manual.get(&self.par.unsur) {
+            *k
+        } else if self.par.unsur == "Au" && !self.par.persen {
             [KELAS[1].0, KELAS[2].0, KELAS[3].0, KELAS[4].0]
         } else if self.k.isi.is_empty() {
             batas_kelas(self.b.isi.iter().filter_map(|b| b.kadar).collect())
@@ -741,7 +786,7 @@ impl App {
     }
 
     pub fn warna_domain(&self, d: Option<u16>) -> Color32 {
-        d.map_or(TANPA, |d| tema::DOMAIN[d as usize % tema::DOMAIN.len()])
+        d.map_or(tanpa(), |d| tema::DOMAIN[d as usize % tema::DOMAIN.len()])
     }
     /// Daftar pass yang ada, untuk warna dan legenda.
     pub fn daftar_pass(&self) -> Vec<String> {
@@ -761,6 +806,36 @@ impl App {
         g[0].is_finite().then_some(g)
     }
 
+    /// Warna tiap blok menurut pilihan Warna blok.
+    pub fn pewarna(&self) -> impl Fn(usize) -> Color32 + '_ {
+        let pas: HashMap<String, usize> = if self.warna == Warna::Pass { self.daftar_pass().into_iter().enumerate().map(|(i, p)| (p, i)).collect() } else { HashMap::new() };
+        let palet = self.palet.warna(self.par.persen);
+        move |n| {
+            let b = &self.b.isi[n];
+            match self.warna {
+                Warna::Kriging | Warna::Nn | Warna::Sim(_) => self.nilai_blok(n).map_or(tanpa(), |v| palet[kelas_ke(&self.kelas, v)]),
+                Warna::Domain => self.warna_domain(self.tanda.blok[n]),
+                Warna::Kelas => self.golongan[n].map_or(tanpa(), |k| WARNA_GOLONGAN[k as usize]),
+                Warna::Density => b.density.or_else(|| self.tanda.blok[n].and_then(|d| self.par.domain.get(&self.tanda.nama[d as usize])).map(|p| p.density)).map_or(tanpa(), |v| KELAS[kelas_ke(&BATAS_DENSITY, v)].1),
+                Warna::Pass => b.kadar.and_then(|_| pas.get(&b.pas)).map_or(tanpa(), |p| tema::DOMAIN[(p + 1) % tema::DOMAIN.len()]),
+            }
+        }
+    }
+    /// Kadar blok yang sedang dilihat: nearest neighbour atau simulasi bila itu yang diwarnai, selain itu kriging.
+    pub fn nilai_blok(&self, n: usize) -> Option<f64> {
+        match self.warna {
+            Warna::Nn => self.hasil.as_ref().map(|h| h.nn[n] as f64),
+            Warna::Sim(i) => self.sim.as_ref().map(|s| s.blok[n][i] as f64),
+            _ => self.b.isi[n].kadar,
+        }
+        .filter(|v| v.is_finite())
+    }
+    pub fn ganti_mode(&mut self, terang: bool, ctx: &egui::Context) {
+        tema::setel_terang(terang);
+        tema::gaya(ctx);
+        self.kotor = true;
+    }
+
     fn susun_adegan(&mut self) {
         let Some(g) = self.batas() else {
             self.adegan = Arc::new(Adegan { versi: self.adegan.versi + 1, ..Default::default() });
@@ -771,31 +846,25 @@ impl App {
         let lokal = |p: [f64; 3]| [0, 1, 2].map(|d| (p[d] - o[d]) as f32);
         let i = &self.iris;
         let tampak = |p: [f64; 3]| !i.aktif || (p[i.sumbu] - i.posisi).abs() <= i.tebal / 2.0;
-        let mut a = Adegan { versi: self.adegan.versi + 1, putar: self.par.putar, ..Default::default() };
+        let mut a = Adegan { versi: self.adegan.versi + 1, putar: self.par.putar, tepi: tema::terang(), ..Default::default() };
         if self.lapis[2] {
-            let pas: HashMap<String, usize> = self.daftar_pass().into_iter().enumerate().map(|(i, p)| (p, i)).collect();
+            let warna = self.pewarna();
+            // celah tipis supaya batas blok terbaca; di mode terang batasnya digambar shader
+            let isi = if tema::terang() { 1.0 } else { 0.94 };
             for (n, b) in self.b.isi.iter().enumerate().filter(|(_, b)| tampak(b.p)) {
-                let w = match self.warna {
-                    Warna::Kriging => b.kadar.map_or(TANPA, |v| warna_kelas(&self.kelas, v)),
-                    Warna::Nn => self.hasil.as_ref().map(|h| h.nn[n]).filter(|v| v.is_finite()).map_or(TANPA, |v| warna_kelas(&self.kelas, v as f64)),
-                    Warna::Domain => self.warna_domain(self.tanda.blok[n]),
-                    Warna::Sim(i) => self.sim.as_ref().map(|s| s.blok[n][i]).filter(|v| v.is_finite()).map_or(TANPA, |v| warna_kelas(&self.kelas, v as f64)),
-                    Warna::Kelas => self.golongan[n].map_or(TANPA, |k| WARNA_GOLONGAN[k as usize]),
-                    Warna::Density => b.density.or_else(|| self.tanda.blok[n].and_then(|d| self.par.domain.get(&self.tanda.nama[d as usize])).map(|p| p.density)).map_or(TANPA, |v| warna_kelas(&BATAS_DENSITY, v)),
-                    Warna::Pass => b.kadar.and_then(|_| pas.get(&b.pas)).map_or(TANPA, |p| tema::DOMAIN[(p + 1) % tema::DOMAIN.len()]),
-                };
-                // 0,94: celah tipis supaya batas blok terbaca
-                a.kotak.push(Kotak { pos: lokal(b.p), ukuran: b.uk.map(|u| (u * 0.94) as f32), warna: w.to_srgba_unmultiplied() });
+                let w = warna(n);
+                a.kotak.push(Kotak { pos: lokal(b.p), ukuran: b.uk.map(|u| (u * isi) as f32), warna: w.to_srgba_unmultiplied() });
             }
         }
         if self.lapis[1] {
+            let palet = self.palet.warna(self.par.persen);
             let mut lalu: Option<&Komposit> = None;
             for (n, k) in self.k.isi.iter().enumerate() {
                 if !tampak(k.p) {
                     lalu = None;
                     continue;
                 }
-                let w = if self.warna == Warna::Domain { self.warna_domain(self.tanda.komposit[n]) } else { warna_kelas(&self.kelas, k.kadar) }.to_srgba_unmultiplied();
+                let w = if self.warna == Warna::Domain { self.warna_domain(self.tanda.komposit[n]) } else { palet[kelas_ke(&self.kelas, k.kadar)] }.to_srgba_unmultiplied();
                 // garis bor: komposit berurutan pada lubang yang sama
                 if let Some(l) = lalu.filter(|l| !k.lubang.is_empty() && l.lubang == k.lubang) {
                     a.ruas.push(Ruas { a: lokal(l.p), b: lokal(k.p), warna: w, tebal: 2.5 });
@@ -836,6 +905,9 @@ impl eframe::App for App {
                 Ok(l) => self.terima(l),
                 Err(e) => self.gagal(e),
             }
+        }
+        while let Ok(g) = self.foto.1.try_recv() {
+            self.simpan_foto(&g);
         }
         let jatuh = ui.input(|i| i.raw.dropped_files.clone());
         if !jatuh.is_empty() {
@@ -900,7 +972,7 @@ mod uji {
         assert_eq!((a.par.unsur.as_str(), a.par.satuan(), a.par.metal()), ("Ni", "%", (100.0, "t")));
         // kelas warna dari persentil 50, 75, 90, 97,5 kadar Ni, bukan kelas emas 0,4 / 1 / 2 / 5
         assert_eq!(a.kelas, [1.5, 2.0, 2.3, 2.5]);
-        assert_ne!(warna_kelas(&a.kelas, 2.1), warna_kadar(2.1));
+        assert_ne!(KELAS[kelas_ke(&a.kelas, 2.1)].1, warna_kadar(2.1));
         // dibetulkan pemakai ke Au g/t: kembali ke kelas baku
         (a.par.unsur, a.par.persen) = ("Au".into(), false);
         a.setel_kelas();
@@ -965,7 +1037,7 @@ mod uji {
         // spasi 50 m: lebar blok seperdelapannya, dibulatkan ke 0,5 m
         assert_eq!(a.par.smu, [6.5, 6.5, 1.0]);
         a.terapkan_tipe(Tipe::Vein);
-        assert!(a.par.smu == [6.5; 3] && a.tanda.nama.iter().all(|n| a.par.domain[n].pas == nw_core::kriging::pas_bawaan()));
+        assert!(a.par.smu == [6.5; 3] && a.tanda.nama.iter().all(|n| a.par.domain[n].pas.iter().map(|p| p.radius).eq([2.0, 3.0, 4.0])));
     }
     /// Hanya komposit, wireframe, dan parameter: blok, kriging, kalibrasi, dan simulasi dibuat aplikasi.
     #[test]

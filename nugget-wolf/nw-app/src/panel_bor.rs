@@ -34,7 +34,7 @@ impl App {
         isian(ui, "Panjang komposit", &mut self.opsi_kom.panjang, 0.05, 0.1..=50.0, " m");
         isian(ui, "Sisa minimum", &mut self.opsi_kom.min_bagian, 0.01, 0.0..=1.0, " x panjang");
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Domain").color(tema::REDUP));
+            ui.label(RichText::new("Domain").color(tema::redup()));
             let nama = |d| match d {
                 SumberDomain::Tanpa => "Tanpa domain",
                 SumberDomain::Kolom => "Kolom litologi / domain",
@@ -156,7 +156,7 @@ impl App {
             let lp = topcut::log_prob(&v);
             let persen = [0.1, 1.0, 10.0, 50.0, 90.0, 99.0, 99.9].map(|q: f64| (nw_core::dukungan::kuantil(q / 100.0), ribuan(q, if q < 1.0 || q > 99.0 { 1 } else { 0 }))).to_vec();
             let dekade = (-6..=6).flat_map(|k| [1.0, 2.0, 5.0].map(|m| ((m * 10f64.powi(k)).log10(), angka(m * 10f64.powi(k))))).collect();
-            grafik::sebar(ui, 260.0, "Peluang kumulatif (%)", &format!("{} ({sat}), skala log", self.par.unsur), &[Seri { nama: "", warna: tema::PRI, garis: false, putus: false, titik: lp }], false, Some((self.tc.batas.log10(), "top-cut")), None, Tanda::Daftar(persen), Tanda::Daftar(dekade));
+            grafik::sebar(ui, 260.0, "Peluang kumulatif (%)", &format!("{} ({sat}), skala log", self.par.unsur), &[Seri { nama: "", warna: tema::pri(), garis: false, putus: false, titik: lp }], false, Some((self.tc.batas.log10(), "top-cut")), None, Tanda::Daftar(persen), Tanda::Daftar(dekade));
         });
     }
 
@@ -256,11 +256,11 @@ impl App {
         let maks = lag.iter().map(|l| l.h).fold(0.0, f64::max) * 1.05;
         let kurva = |u: [f64; 3]| (0..=80).map(|i| i as f64 / 80.0 * maks).map(|h| [h, eksperimen::model(&par.vario, u, h.max(1e-9))]).collect::<Vec<_>>();
         let mut seri = vec![
-            Seri { nama: "", warna: tema::REDUP, garis: true, putus: false, titik: lag.iter().map(|l| [l.h, l.gamma]).collect() },
-            Seri { nama: "Eksperimental", warna: tema::TX, garis: false, putus: false, titik: lag.iter().map(|l| [l.h, l.gamma]).collect() },
+            Seri { nama: "", warna: tema::redup(), garis: true, putus: false, titik: lag.iter().map(|l| [l.h, l.gamma]).collect() },
+            Seri { nama: "Eksperimental", warna: tema::tx(), garis: false, putus: false, titik: lag.iter().map(|l| [l.h, l.gamma]).collect() },
         ];
         if par.vario.periksa().is_ok() {
-            let warna = [tema::PRI, tema::EMAS, tema::OKE];
+            let warna = [tema::pri(), tema::emas(), tema::oke()];
             for (i, n) in ["Model major", "Model semi-major", "Model minor"].into_iter().enumerate() {
                 if self.ve.arah < 2 || self.ve.arah - 2 == i {
                     seri.push(Seri { nama: n, warna: warna[i], garis: true, putus: self.ve.arah < 2, titik: kurva(sumbu[i]) });
@@ -283,7 +283,7 @@ impl App {
             for l in lag {
                 ui.monospace(ribuan(l.h, 1));
                 ui.monospace(angka(l.gamma));
-                ui.label(RichText::new(nw_core::js::ribuan(l.pasang)).monospace().color(if l.pasang < 30 { tema::AWAS } else { tema::TX }));
+                ui.label(RichText::new(nw_core::js::ribuan(l.pasang)).monospace().color(if l.pasang < 30 { tema::awas() } else { tema::tx() }));
                 ui.end_row();
             }
         });

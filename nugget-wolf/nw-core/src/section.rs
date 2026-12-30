@@ -48,6 +48,11 @@ impl Bidang {
     }
 }
 
+/// Setengah lebar blok sepanjang ketiga sumbu bidang.
+pub fn jari(b: &Bidang, uk: [f64; 3], r: &Option<Sumbu>) -> [f64; 3] {
+    let e = kotak(b, [0.0; 3], uk, r).1;
+    [0, 1, 2].map(|j| e[0][j].abs() + e[1][j].abs() + e[2][j].abs())
+}
 /// Setengah rusuk blok (tiga vektor) dan pusatnya di koordinat bidang.
 fn kotak(b: &Bidang, p: [f64; 3], uk: [f64; 3], r: &Option<Sumbu>) -> ([f64; 3], [[f64; 3]; 3]) {
     let e = [0, 1, 2].map(|k| {

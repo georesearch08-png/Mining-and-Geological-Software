@@ -29,11 +29,12 @@ pub enum Tipe {
     Vein,
     Laterit,
 }
-/// Pass awal menurut tipe deposit. Laterit: lapisan tipis dengan bor tegak, jadi radius pass pertama satu range penuh dan
+/// Pass awal menurut tipe deposit. Vein: radius lebih besar dari jarak antar lubang, sebab range vein sering lebih pendek darinya;
+/// dengan 0,5 / 1 / 3 x range varians kriging jauh di atas target f. Laterit: lapisan tipis dengan bor tegak, jadi radius pass pertama satu range penuh dan
 /// paling banyak dua komposit per lubang, supaya setiap blok ditaksir dari lebih dari satu lubang.
 pub fn pas_tipe(t: Tipe) -> Vec<Pas> {
     match t {
-        Tipe::Vein => pas_bawaan(),
+        Tipe::Vein => [2.0, 3.0, 4.0].map(|radius| Pas { radius, min: 3, maks: 16, per_lubang: 4 }).into(),
         Tipe::Laterit => [1.0, 2.0, 3.0].map(|radius| Pas { radius, min: 3, maks: 16, per_lubang: 2 }).into(),
     }
 }

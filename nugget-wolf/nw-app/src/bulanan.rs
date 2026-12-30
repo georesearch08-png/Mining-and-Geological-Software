@@ -351,7 +351,7 @@ impl App {
             for r in &self.beda.as_ref().unwrap().1 {
                 if r.kelompok != lalu {
                     lalu = r.kelompok;
-                    ui.label(RichText::new(if lalu == Kelompok::Domain { "Per domain" } else { "Per kelas" }).color(tema::REDUP));
+                    ui.label(RichText::new(if lalu == Kelompok::Domain { "Per domain" } else { "Per kelas" }).color(tema::redup()));
                     ui.end_row();
                 }
                 ui.label(tebal(&r.nama));

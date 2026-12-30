@@ -3,12 +3,14 @@
 mod app;
 mod berkas_io;
 mod bulanan;
+mod cetak;
 mod estimasi;
 mod grafik;
 mod kamera;
 mod panel;
 mod panel_blok;
 mod panel_bor;
+mod section;
 mod tema;
 mod tiga;
 

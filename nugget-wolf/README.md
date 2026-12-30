@@ -22,7 +22,7 @@ instalasi, tanpa internet, dan data tidak dikirim ke mana pun.
    *Arah dari wireframe* di panel Variogram model mengisi dip direction, dip dan pitch dari bidang terbaik lewat wireframe domain itu.
    Alur yang dianjurkan: wireframe domain dibuat di Ore Works dari data bor yang sama (solid vein atau solid lapisan, ekspor STR + DTM),
    lalu wireframe dan tabel bor dibuka bersama di sini; komposit dibuat di dalam wireframe.
-   Di panel Kriging, tombol *Tipe deposit* mengisi nilai awal pencarian semua domain: **Vein** (pass 0,5 / 1 / 3 × range, 4 komposit per
+   Di panel Kriging, tombol *Tipe deposit* mengisi nilai awal pencarian semua domain: **Vein** (pass 2 / 3 / 4 × range, 4 komposit per
    lubang, tinggi blok sama dengan lebarnya) atau **Laterit** (pass 1 / 2 / 3 × range, 2 komposit per lubang, blok setinggi komposit). Lebar blok bawaan
    keduanya seperdelapan spasi bor, dibulatkan ke 0,5 m; ukuran blok tetap ditentukan pengguna.
    Tabel dengan beberapa kolom kadar dibaca sekaligus; unsur yang dikerjakan dipilih di bilah atas, dan tiap unsur punya variogram,

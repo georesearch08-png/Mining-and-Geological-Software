@@ -1,6 +1,6 @@
 [package]
 name = "nw-app"
-version = "0.5.0"
+version = "0.6.0"
 edition = "2024"
 
 [[bin]]
@@ -8,10 +8,14 @@ name = "NuggetWolf"
 path = "src/main.rs"
 
 [dependencies]
-nw-core = { version = "0.5.0", path = "../nw-core" }
+nw-core = { version = "0.6.0", path = "../nw-core" }
 bytemuck = { version = "1.25", features = ["derive"] }
+epaint_default_fonts = "0.38.1"
 glam = "0.30"
+miniz_oxide = { version = "0.8", features = ["with-alloc"] }
+png = "0.18"
 serde_json = "1"
+skrifa = "0.49"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 eframe = { version = "0.38.1", default-features = false, features = ["wgpu", "default_fonts", "x11", "wayland"] }
