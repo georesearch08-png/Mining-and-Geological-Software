@@ -6,34 +6,35 @@ use crate::tema::{self, seksi, tebal};
 use crate::tiga::Gambar;
 use eframe::egui::{self, Align, Align2, Color32, FontId, Frame, Key, Layout, Panel, PointerButton, Pos2, Rect, RichText, Sense, Stroke, Ui, pos2, vec2};
 use eframe::egui_wgpu;
+use nw_core::bor::JenisBor;
 use nw_core::hitung::{Kurva, MIN_BLOK, MIN_KOMPOSIT, Par, Putusan};
-use nw_core::kriging::{MAKS, Pas};
+use nw_core::kriging::{MAKS, Pas, Tipe};
 use nw_core::lapor;
 use nw_core::simulasi::{MAKS_REALISASI, MIN_REALISASI};
 use nw_core::vario::{Jenis, Struktur};
 
 /// gram per seribu troy ounce
-const KOZ: f64 = 31_103.4768;
+const JENIS_BOR: [JenisBor; 4] = [JenisBor::Collar, JenisBor::Survey, JenisBor::Assay, JenisBor::Geologi];
 const NN: Color32 = Color32::from_rgb(0xA9, 0xAE, 0xB6);
 
 fn bingkai(c: Color32) -> Frame {
     Frame::new().fill(c).inner_margin(egui::Margin::symmetric(12, 7))
 }
-fn utama(t: &str) -> egui::Button<'_> {
+pub(crate) fn utama(t: &str) -> egui::Button<'_> {
     egui::Button::new(RichText::new(t).color(Color32::WHITE)).fill(tema::PRI_ISI)
 }
 /// Baris "nama ........ nilai".
-fn baris(ui: &mut Ui, n: &str, v: impl Into<String>) {
+pub(crate) fn baris(ui: &mut Ui, n: &str, v: impl Into<String>) {
     ui.horizontal(|ui| {
         ui.label(RichText::new(n).color(tema::REDUP));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| ui.add(egui::Label::new(RichText::new(v).monospace()).truncate()));
     });
     ui.separator();
 }
-fn catatan(ui: &mut Ui, t: impl Into<String>) {
+pub(crate) fn catatan(ui: &mut Ui, t: impl Into<String>) {
     ui.label(RichText::new(t).size(12.0).color(tema::REDUP));
 }
-fn awas(ui: &mut Ui, t: impl Into<String>) {
+pub(crate) fn awas(ui: &mut Ui, t: impl Into<String>) {
     ui.label(RichText::new(t).size(12.5).color(tema::AWAS));
 }
 /// Selisih dengan tanda: "+2,8 %"; nol tanpa tanda.
@@ -51,7 +52,7 @@ fn warna_putusan(p: Putusan) -> Color32 {
     }
 }
 /// Isian angka dengan nama di kiri; benar bila berubah.
-fn isian<N: egui::emath::Numeric>(ui: &mut Ui, n: &str, v: &mut N, cepat: f64, r: std::ops::RangeInclusive<N>, satuan: &str) -> bool {
+pub(crate) fn isian<N: egui::emath::Numeric>(ui: &mut Ui, n: &str, v: &mut N, cepat: f64, r: std::ops::RangeInclusive<N>, satuan: &str) -> bool {
     ui.horizontal(|ui| {
         ui.label(RichText::new(n).color(tema::REDUP));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| ui.add(egui::DragValue::new(v).speed(cepat).range(r).suffix(satuan)).changed()).inner
@@ -141,8 +142,15 @@ impl App {
                     self.simpan("nugget_wolf_blok.csv", s);
                 }
                 if ui.add_enabled(ada && self.sim.is_some(), egui::Button::new("Simulasi P10/P50/P90 (CSV)...")).clicked() {
-                    let s = lapor::simulasi(self.sim.as_ref().unwrap(), self.hasil.as_ref().unwrap());
+                    let s = lapor::simulasi(self.sim.as_ref().unwrap(), self.hasil.as_ref().unwrap(), &self.par);
                     self.simpan("nugget_wolf_simulasi.csv", s);
+                }
+                if ui.add_enabled(ada, egui::Button::new("Block model Surpac (.mdl)...")).on_hover_text("Kisi octree seperti ekspor GC-Ex Drill Hole, paling sedikit 10 tingkat.").clicked() {
+                    let nama = "nugget_wolf_blok.mdl";
+                    match nw_core::mdl::dari_hasil(nama, &self.b.isi, &self.tanda, self.hasil.as_ref().unwrap(), self.sim.as_ref(), &self.par.unsur) {
+                        Ok(o) => self.simpan_biner(nama, &o),
+                        Err(e) => self.gagal(e),
+                    }
                 }
                 if !ada {
                     catatan(ui, "Tekan Hitung lebih dulu.");
@@ -313,6 +321,7 @@ impl App {
             let isi = self.par.domain.iter().filter(|(n, p)| self.tanda.nama.contains(n) && p.vario.periksa().is_ok()).count();
             let jumlah = |n: usize| if n == 0 { "belum ada".to_string() } else { nw_core::js::ribuan(n) };
             ui.label(seksi("Data"));
+            self.simpul_ui(ui, Simpul::Bor, "Data bor", jumlah(self.bor.collar.len()));
             self.simpul_ui(ui, Simpul::Komposit, "Komposit", jumlah(self.k.isi.len()));
             self.simpul_ui(ui, Simpul::Blok, "Block model", jumlah(self.b.isi.len()));
             self.simpul_ui(ui, Simpul::Wireframe, "Wireframe", jumlah(self.mesh.len()));
@@ -358,16 +367,34 @@ impl App {
         ui.label(seksi("Properties"));
         ui.add_space(4.0);
         match self.simpul {
+            Simpul::Bor => self.prop_bor(ui),
             Simpul::Komposit => {
                 ui.heading("Komposit");
                 if self.k.isi.is_empty() {
                     return catatan(ui, "Belum ada komposit. Buka CSV komposit yang dipakai saat kriging.");
                 }
-                let c = &self.k.catatan;
+                let c = self.k.catatan.clone();
                 baris(ui, "Berkas", &self.k.nama);
                 baris(ui, "Komposit terbaca", nw_core::js::ribuan(self.k.isi.len()));
                 let lubang = self.k.isi.iter().map(|k| &k.lubang).filter(|l| !l.is_empty()).collect::<std::collections::HashSet<_>>().len();
                 baris(ui, "Lubang bor", nw_core::js::ribuan(lubang));
+                // tebakan dari judul kolom kadar; bisa dibetulkan di sini
+                let lalu = (self.par.unsur.clone(), self.par.persen);
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new("Unsur dan satuan").color(tema::REDUP));
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        egui::ComboBox::from_id_salt("satuan").width(60.0).selected_text(self.par.satuan()).show_ui(ui, |ui| {
+                            ui.selectable_value(&mut self.par.persen, false, "g/t");
+                            ui.selectable_value(&mut self.par.persen, true, "%");
+                        });
+                        ui.add(egui::TextEdit::singleline(&mut self.par.unsur).desired_width(60.0));
+                    });
+                });
+                ui.separator();
+                if lalu != (self.par.unsur.clone(), self.par.persen) {
+                    self.setel_kelas();
+                    self.kotor = true;
+                }
                 let (m, v) = nw_core::dukungan::rata_var(self.k.isi.iter().map(|k| (k.kadar, 1.0)));
                 baris(ui, "Rata-rata", angka(m));
                 baris(ui, "CV", angka(v.sqrt() / m));
@@ -426,6 +453,10 @@ impl App {
                     self.par.dari_wireframe &= !self.mesh.is_empty();
                     self.data_berubah();
                 }
+                if !self.k.isi.is_empty() {
+                    let luar = self.k.isi.iter().filter(|k| !self.padat.iter().any(|p| p.memuat(k.p))).count();
+                    baris(ui, "Komposit di luar semua wireframe", format!("{} dari {}", nw_core::js::ribuan(luar), nw_core::js::ribuan(self.k.isi.len())));
+                }
                 catatan(ui, "Nama berkas dipakai sebagai nama domain.");
             }
             Simpul::Domain => self.prop_domain(ui),
@@ -474,6 +505,7 @@ impl App {
         ui.add_space(8.0);
         self.pilih_domain(ui);
         let Some(n) = self.tanda.nama.get(self.domain) else { return };
+        let persen = self.par.persen;
         let p = self.par.domain.entry(n.clone()).or_default();
         let mut ubah = isian(ui, "Density", &mut p.density, 0.01, 0.5..=6.0, " t/m³");
         let mut pakai = p.top_cut.is_some();
@@ -482,18 +514,18 @@ impl App {
             ubah = true;
         }
         if let Some(c) = &mut p.top_cut {
-            ubah |= isian(ui, "Nilai top-cut", c, 0.1, 0.01..=10000.0, " g/t");
+            ubah |= isian(ui, "Nilai top-cut", c, 0.1, 0.01..=10000.0, if persen { " %" } else { " g/t" });
         }
         catatan(ui, "Isi top-cut yang sama dengan saat kriging supaya perbandingannya adil.");
         self.par_ubah(ubah);
     }
-    fn par_ubah(&mut self, ubah: bool) {
+    pub(crate) fn par_ubah(&mut self, ubah: bool) {
         if ubah {
             self.basi = true;
             self.pesan = None;
         }
     }
-    fn pilih_domain(&mut self, ui: &mut Ui) {
+    pub(crate) fn pilih_domain(&mut self, ui: &mut Ui) {
         ui.horizontal(|ui| {
             ui.label(RichText::new("Domain").color(tema::REDUP));
             egui::ComboBox::from_id_salt("dom").selected_text(self.tanda.nama.get(self.domain).map_or("-", |n| n)).show_ui(ui, |ui| {
@@ -545,6 +577,12 @@ impl App {
         ubah |= isian(ui, "Dip direction", &mut v.dip_dir, 1.0, 0.0..=360.0, "°");
         ubah |= isian(ui, "Dip", &mut v.dip, 1.0, 0.0..=90.0, "°");
         ubah |= isian(ui, "Pitch sumbu major", &mut v.pitch, 1.0, -90.0..=180.0, "°");
+        if let Some((dd, dip, pitch)) = self.padat.iter().find(|w| w.nama == n).and_then(|w| w.arah()) {
+            if ui.button("Arah dari wireframe").on_hover_text("Bidang terbaik lewat titik-titik wireframe domain ini; sumbu major = arah terpanjangnya.").clicked() {
+                (v.dip_dir, v.dip, v.pitch) = (libm_bulat(dd), libm_bulat(dip), libm_bulat(pitch));
+                ubah = true;
+            }
+        }
         catatan(ui, "Pitch diukur di bidang vein, dari strike (dip direction - 90°) ke arah bawah. Range Exponential dan Gaussian = range praktis.");
         ui.separator();
         match v.periksa() {
@@ -607,6 +645,15 @@ impl App {
         catatan(ui, "Ordinary kriging per domain. Blok yang belum terisi diteruskan ke pass berikutnya.");
         self.pilih_domain(ui);
         let Some(n) = self.tanda.nama.get(self.domain).cloned() else { return catatan(ui, "Belum ada domain. Buka komposit dan wireframe.") };
+        ui.horizontal(|ui| {
+            ui.label("Tipe deposit");
+            if ui.button("Vein").on_hover_text("Mengisi nilai awal semua domain: pass 0,5 / 1 / 3 × range, paling banyak 4 komposit per lubang, blok seperdelapan spasi bor ke semua arah. Semua tetap bisa diubah.").clicked() {
+                self.terapkan_tipe(Tipe::Vein);
+            }
+            if ui.button("Laterit").on_hover_text("Mengisi nilai awal semua domain: pass 1 / 2 / 3 × range, paling banyak 2 komposit per lubang, blok selebar seperdelapan spasi bor dan setinggi komposit. Semua tetap bisa diubah.").clicked() {
+                self.terapkan_tipe(Tipe::Laterit);
+            }
+        });
         let d = self.par.domain.entry(n.clone()).or_default();
         let range = d.vario.struktur.iter().rev().find(|s| s.sill > 0.0).map(|s| s.range);
         let banyak = d.pas.len() > 1;
@@ -699,7 +746,7 @@ impl App {
 
     fn prop_cutoff(&mut self, ui: &mut Ui) {
         ui.heading("Grade-tonase");
-        ui.label(RichText::new("Daftar cut-off (g/t)").color(tema::REDUP));
+        ui.label(RichText::new(format!("Daftar cut-off ({})", self.par.satuan())).color(tema::REDUP));
         let id = ui.scope_id().with("cutoff");
         let asli = self.par.cutoff.iter().map(|c| c.to_string()).collect::<Vec<_>>().join("; ");
         let mut t = ui.data(|d| d.get_temp::<String>(id)).unwrap_or_else(|| asli.clone());
@@ -743,7 +790,7 @@ impl App {
     fn tengah(&mut self, ui: &mut Ui) {
         Panel::top("tab").frame(bingkai(tema::BILAH)).show(ui, |ui| {
             ui.horizontal(|ui| {
-                for (t, n, s) in [(Tab::Tiga, "3D", None), (Tab::Kalibrasi, "Kalibrasi", Some(Simpul::Kalibrasi)), (Tab::GradeTonase, "Grade-tonase", Some(Simpul::GradeTonase)), (Tab::Simulasi, "Simulasi", Some(Simpul::Simulasi))] {
+                for (t, n, s) in [(Tab::Tiga, "3D", None), (Tab::TopCut, "Top-cut", None), (Tab::Vario, "Variogram", None), (Tab::Kalibrasi, "Kalibrasi", Some(Simpul::Kalibrasi)), (Tab::GradeTonase, "Grade-tonase", Some(Simpul::GradeTonase)), (Tab::Simulasi, "Simulasi", Some(Simpul::Simulasi))] {
                     if ui.add(egui::Button::selectable(self.tab == t, n)).clicked() {
                         self.tab = t;
                         if let Some(s) = s {
@@ -758,6 +805,11 @@ impl App {
         }
         egui::ScrollArea::both().auto_shrink(false).show(ui, |ui| {
             Frame::new().inner_margin(16).show(ui, |ui| {
+                match self.tab {
+                    Tab::TopCut => return self.isi_topcut(ui),
+                    Tab::Vario => return self.isi_vario(ui),
+                    _ => {}
+                }
                 if self.hasil.is_none() {
                     ui.label(tebal("Belum ada hasil").size(17.0));
                     catatan(ui, if !self.siap() { "Buka komposit dan block model, isi variogram tiap domain, lalu tekan Hitung." } else { "Isi variogram tiap domain, lalu tekan Hitung." });
@@ -840,7 +892,7 @@ impl App {
                         ada = true;
                         // nomor pass dari kriging aplikasi ini = urutan di parameternya
                         let mentok = self.krig.as_ref().and_then(|p| p.domain.get(&d.nama)?.pas.get(k.pas.as_ref()?.parse::<usize>().ok()?.checked_sub(1)?)).is_some_and(|p| p.maks == MAKS);
-                        let saran = if mentok && k.putusan == Putusan::TerlaluBeragam { "Batas 40 komposit sudah terpakai. Naikkan maksimum per lubang, atau periksa nugget dan range variogram." } else { k.putusan.saran() };
+                        let saran = if mentok && k.putusan == Putusan::TerlaluBeragam { "Batas 40 komposit sudah terpakai. Naikkan maksimum per lubang, atau periksa nugget dan range variogram." } else { k.putusan.saran_sesudah(self.krig.is_some() && self.krig_setel) };
                         ui.label(format!("• {n}: {}. {saran}", k.putusan.teks().to_lowercase()));
                     }
                     if k.bias().abs() > 0.05 {
@@ -860,6 +912,8 @@ impl App {
     }
 
     fn isi_gt(&mut self, ui: &mut Ui) {
+        let (sat, (mb, mt)) = (self.par.satuan(), self.par.metal());
+        let co = format!("Cut-off ({sat})");
         let h = self.hasil.as_ref().unwrap();
         ui.horizontal_wrapped(|ui| {
             ui.label(tebal("Grade-tonase").size(17.0));
@@ -880,21 +934,21 @@ impl App {
         ui.add_space(6.0);
         let lebar = ui.clip_rect().width().min(ui.available_width()) - 12.0;
         ui.allocate_ui(vec2(lebar, 0.0), |ui| {
-            grafik::garis(ui, 230.0, "Cut-off (g/t)", "Tonase (kt)", &seri(&|t| t.ton / 1000.0), None, None);
+            grafik::garis(ui, 230.0, &co, "Tonase (kt)", &seri(&|t| t.ton / 1000.0), None, None);
             ui.add_space(6.0);
-            grafik::garis(ui, 230.0, "Cut-off (g/t)", "Kadar (g/t)", &seri(&|t| t.kadar()), None, None);
+            grafik::garis(ui, 230.0, &co, &format!("Kadar {} ({sat})", self.par.unsur), &seri(&|t| t.kadar()), None, None);
         });
         ui.add_space(10.0);
         ui.label(tebal("Kriging dibanding teori SMU"));
         egui::Grid::new("gt").striped(true).spacing([18.0, 6.0]).show(ui, |ui| {
-            for t in ["Cut-off", "kt kriging", "kt SMU", "Selisih", "g/t kriging", "g/t SMU", "Selisih", "koz kriging", "koz SMU", "Selisih"] {
+            for t in ["Cut-off".into(), "kt kriging".into(), "kt SMU".into(), "Selisih".into(), format!("{sat} kriging"), format!("{sat} SMU"), "Selisih".into(), format!("{mt} kriging"), format!("{mt} SMU"), "Selisih".into()] {
                 ui.label(tebal(t));
             }
             ui.end_row();
             for (i, c) in h.cutoff.iter().enumerate() {
                 let (a, b) = (k.kriging[i], k.smu[i]);
                 ui.monospace(ribuan(*c, 2));
-                for (x, y, d) in [(a.ton / 1e3, b.ton / 1e3, 0), (a.kadar(), b.kadar(), 2), (a.metal / KOZ, b.metal / KOZ, 1)] {
+                for (x, y, d) in [(a.ton / 1e3, b.ton / 1e3, 0), (a.kadar(), b.kadar(), 2), (a.metal / mb, b.metal / mb, 1)] {
                     ui.monospace(ribuan(x, d));
                     ui.monospace(ribuan(y, d));
                     let s = (x / y - 1.0) * 100.0;
@@ -907,6 +961,8 @@ impl App {
     }
 
     fn isi_simulasi(&mut self, ui: &mut Ui) {
+        let (sat, (mb, mt)) = (self.par.satuan(), self.par.metal());
+        let co = format!("Cut-off ({sat})");
         let (Some(h), Some(s)) = (&self.hasil, &self.sim) else {
             ui.label(tebal("Belum ada simulasi").size(17.0));
             catatan(ui, "Simulasi memberi rentang P10, P50, P90 untuk tonase, kadar, dan metal.");
@@ -945,19 +1001,19 @@ impl App {
         ui.add_space(6.0);
         let lebar = ui.clip_rect().width().min(ui.available_width()) - 12.0;
         ui.allocate_ui(vec2(lebar, 0.0), |ui| {
-            grafik::garis(ui, 230.0, "Cut-off (g/t)", "Tonase (kt)", &seri(&|i| (r[i].ton.map(|t| t / 1e3), k[i].ton / 1e3)), None, Some((0, 2)));
+            grafik::garis(ui, 230.0, &co, "Tonase (kt)", &seri(&|i| (r[i].ton.map(|t| t / 1e3), k[i].ton / 1e3)), None, Some((0, 2)));
             ui.add_space(6.0);
-            grafik::garis(ui, 230.0, "Cut-off (g/t)", "Metal (koz)", &seri(&|i| (r[i].metal.map(|t| t / KOZ), k[i].metal / KOZ)), None, Some((0, 2)));
+            grafik::garis(ui, 230.0, &co, &format!("Metal ({mt})"), &seri(&|i| (r[i].metal.map(|t| t / mb), k[i].metal / mb)), None, Some((0, 2)));
         });
         ui.add_space(10.0);
         egui::Grid::new("sim").striped(true).spacing([18.0, 6.0]).show(ui, |ui| {
-            for t in ["Cut-off", "kt P10", "P50", "P90", "Kriging", "g/t P10", "P50", "P90", "Kriging", "koz P10", "P50", "P90", "Kriging"] {
+            for t in ["Cut-off".into(), "kt P10".into(), "P50".into(), "P90".into(), "Kriging".into(), format!("{sat} P10"), "P50".into(), "P90".into(), "Kriging".into(), format!("{mt} P10"), "P50".into(), "P90".into(), "Kriging".into()] {
                 ui.label(tebal(t));
             }
             ui.end_row();
             for &i in &isi {
                 ui.monospace(ribuan(s.cutoff[i], 2));
-                for (p, v, bagi, d) in [(r[i].ton, k[i].ton, 1e3, 0), (r[i].kadar, k[i].kadar(), 1.0, 2), (r[i].metal, k[i].metal, KOZ, 1)] {
+                for (p, v, bagi, d) in [(r[i].ton, k[i].ton, 1e3, 0), (r[i].kadar, k[i].kadar(), 1.0, 2), (r[i].metal, k[i].metal, mb, 1)] {
                     p.iter().for_each(|p| { ui.monospace(ribuan(p / bagi, d)); });
                     ui.label(RichText::new(ribuan(v / bagi, d)).monospace().color(if dalam(v, p) { tema::PRI } else { tema::AWAS }));
                 }
@@ -1020,12 +1076,18 @@ impl App {
         ui.painter().text(k.center(), Align2::CENTER_CENTER, if self.ringkas[i] { "+" } else { "–" }, FontId::proportional(16.0), c);
     }
     fn legenda(&mut self, ui: &Ui, r: Rect) {
+        let judul_kadar;
         let (judul, isi): (&str, Vec<(Color32, String)>) = match self.warna {
             Warna::Domain => ("Domain", self.tanda.nama.iter().enumerate().map(|(i, n)| (self.warna_domain(Some(i as u16)), n.clone())).collect()),
             Warna::Pass => ("Pass", self.daftar_pass().into_iter().enumerate().map(|(i, n)| (tema::DOMAIN[(i + 1) % tema::DOMAIN.len()], if n.is_empty() { "-".into() } else { n })).collect()),
             Warna::Nn if self.hasil.is_none() => ("Tekan Hitung dulu", vec![]),
             Warna::Sim(_) if self.sim.is_none() => ("Jalankan simulasi dulu", vec![]),
-            w => (match w { Warna::Nn => "NN, Au g/t", Warna::Sim(i) => ["P10, Au g/t", "P50, Au g/t", "P90, Au g/t"][i - 1], _ => "Au g/t" }, KELAS.iter().map(|k| (k.1, k.2.to_string())).collect()),
+            w => {
+                let b = self.kelas.map(|b| b.to_string().replace('.', ","));
+                let teks = [format!("< {}", b[0]), format!("{} – {}", b[0], b[1]), format!("{} – {}", b[1], b[2]), format!("{} – {}", b[2], b[3]), format!("≥ {}", b[3])];
+                judul_kadar = format!("{}{} {}", match w { Warna::Nn => "NN, ", Warna::Sim(i) => ["P10, ", "P50, ", "P90, "][i - 1], _ => "" }, self.par.unsur, self.par.satuan());
+                (judul_kadar.as_str(), KELAS.iter().zip(teks).map(|(k, t)| (k.1, t)).collect())
+            }
         };
         let isi = if self.ringkas[0] { vec![] } else { isi };
         let p = ui.painter();
@@ -1071,13 +1133,18 @@ impl App {
         egui::Window::new("Impor CSV").collapsible(false).resizable(false).anchor(Align2::CENTER_CENTER, vec2(0.0, 0.0)).default_width(lebar).max_width(lebar).show(ui.ctx(), |ui| {
             ui.label(tebal(&i.nama));
             catatan(ui, format!("{} baris{}", nw_core::js::ribuan(i.tabel.baris.len()), if sisa > 1 { format!(" · {} berkas lagi sesudah ini", sisa - 1) } else { String::new() }));
-            let lama = i.blok;
-            ui.horizontal(|ui| {
+            // 0 = komposit, 1 = block model, 2–5 = collar, survey, assay, geologi
+            let lama = i.bor.as_ref().map_or(i.blok as usize, |b| 2 + JENIS_BOR.iter().position(|j| *j == b.0).unwrap_or(0));
+            let mut isi = lama;
+            ui.horizontal_wrapped(|ui| {
                 ui.label("Isi berkas:");
-                ui.radio_value(&mut i.blok, false, "Komposit");
-                ui.radio_value(&mut i.blok, true, "Block model");
+                for (k, n) in ["Komposit", "Block model", "Collar", "Survey", "Assay", "Geologi"].into_iter().enumerate() {
+                    ui.radio_value(&mut isi, k, n);
+                }
             });
-            if lama != i.blok {
+            if lama != isi {
+                i.blok = isi == 1;
+                i.bor = (isi >= 2).then(|| (JENIS_BOR[isi - 2], nw_core::bor::PetaBor::tebak(&i.tabel)));
                 i.tebak();
             }
             ui.separator();
@@ -1097,6 +1164,33 @@ impl App {
                     ui.label(RichText::new(v.and_then(|k| contoh.get(k)).map_or("", |s| s)).monospace().color(tema::REDUP));
                     ui.end_row();
                 };
+                if let Some((j, p)) = &mut i.bor {
+                    pilih(ui, "Hole ID", &mut p.id, true);
+                    match j {
+                        JenisBor::Collar => {
+                            pilih(ui, "X (timur)", &mut p.x, true);
+                            pilih(ui, "Y (utara)", &mut p.y, true);
+                            pilih(ui, "Z (elevasi)", &mut p.z, true);
+                        }
+                        JenisBor::Survey => {
+                            pilih(ui, "Kedalaman", &mut p.dalam, true);
+                            pilih(ui, "Dip", &mut p.dip, true);
+                            pilih(ui, "Azimuth", &mut p.az, true);
+                        }
+                        JenisBor::Assay => {
+                            pilih(ui, "Dari", &mut p.dari, true);
+                            pilih(ui, "Sampai", &mut p.sampai, true);
+                            pilih(ui, "Kadar", &mut p.kadar, true);
+                            pilih(ui, "Litologi / domain", &mut p.domain, false);
+                        }
+                        JenisBor::Geologi => {
+                            pilih(ui, "Dari", &mut p.dari, true);
+                            pilih(ui, "Sampai", &mut p.sampai, true);
+                            pilih(ui, "Litologi / domain", &mut p.domain, true);
+                        }
+                    }
+                    return;
+                }
                 let p = &mut i.peta;
                 pilih(ui, "X (timur)", &mut p.x, true);
                 pilih(ui, "Y (utara)", &mut p.y, true);
@@ -1111,13 +1205,13 @@ impl App {
                     pilih(ui, "Density", &mut p.density, false);
                 }
             });
-            catatan(ui, if i.blok { "Tanpa kolom ukuran, ukuran blok ditebak dari jarak antar pusat blok. Nilai -99 dianggap kosong." } else { "Nilai <x dan negatif kecil dianggap di bawah batas deteksi dan dipakai separuhnya. Nilai -1 ke bawah dianggap kosong." });
+            catatan(ui, if i.bor.is_some() { "Dip negatif = ke bawah; bila semua dip positif, positif dianggap ke bawah. Kadar: nilai <x dan negatif kecil dipakai separuhnya, -1 ke bawah dianggap tanpa assay." } else if i.blok { "Tanpa kolom ukuran, ukuran blok ditebak dari jarak antar pusat blok. Nilai -99 dianggap kosong." } else { "Nilai <x dan negatif kecil dianggap di bawah batas deteksi dan dipakai separuhnya. Nilai -1 ke bawah dianggap kosong." });
             if let Some((false, t)) = &self.pesan {
                 awas(ui, t);
             }
             ui.separator();
             ui.horizontal(|ui| {
-                pakai = ui.add_enabled(i.peta.lengkap(), utama("Impor").min_size(vec2(90.0, 28.0))).clicked();
+                pakai = ui.add_enabled(i.bor.as_ref().map_or(i.peta.lengkap(), |b| b.1.lengkap(b.0)), utama("Impor").min_size(vec2(90.0, 28.0))).clicked();
                 batal = ui.add(egui::Button::new("Lewati").min_size(vec2(80.0, 28.0))).clicked();
             });
         });
@@ -1158,7 +1252,7 @@ mod uji {
     #[test]
     fn metal_dan_persen() {
         // 3.728 kt pada 1,74 g/t = 208,6 koz
-        assert_eq!(super::ribuan(3_728_000.0 * 1.74 / super::KOZ, 1), "208,6");
+        assert_eq!(super::ribuan(3_728_000.0 * 1.74 / nw_core::hitung::Par::default().metal().0, 1), "208,6");
         assert_eq!([0.3, -0.3, 12.6, f64::NAN].map(|v| super::persen(v, 0)), ["0 %", "0 %", "+13 %", "-"]);
     }
     /// Daftar cut-off yang diketik harus terpakai walau pengguna langsung pindah ke simpul lain.
@@ -1180,4 +1274,9 @@ mod uji {
         // tidak ada bingkai lagi: panelnya sudah diganti simpul lain
         assert_eq!(a.par.cutoff, [0.0, 0.5, 3.0]);
     }
+}
+
+/// Satu angka di belakang koma, cukup untuk sudut.
+fn libm_bulat(x: f64) -> f64 {
+    (x * 10.0).round() / 10.0
 }

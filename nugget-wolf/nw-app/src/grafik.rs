@@ -103,6 +103,123 @@ pub fn garis(ui: &mut egui::Ui, tinggi: f32, judul_x: &str, judul_y: &str, l: &[
     });
 }
 
+pub struct Seri<'a> {
+    pub nama: &'a str,
+    pub warna: Color32,
+    /// false = titik saja
+    pub garis: bool,
+    pub putus: bool,
+    pub titik: Vec<[f64; 2]>,
+}
+/// Tanda sumbu: otomatis (langkah bulat) atau daftar (nilai, tulisan).
+pub enum Tanda {
+    Otomatis,
+    Daftar(Vec<(f64, String)>),
+}
+/// Grafik titik dan garis dengan sumbu bebas. `dari_nol` memaksa sumbu y mulai dari nol. `datar` dan `tegak` = garis acuan.
+#[allow(clippy::too_many_arguments)]
+pub fn sebar(ui: &mut egui::Ui, tinggi: f32, judul_x: &str, judul_y: &str, l: &[Seri], dari_nol: bool, datar: Option<(f64, &str)>, tegak: Option<(f64, &str)>, tx: Tanda, ty: Tanda) {
+    let (r, _) = ui.allocate_exact_size(vec2(ui.available_width().max(160.0), tinggi), Sense::hover());
+    let p = ui.painter_at(r);
+    p.rect_filled(r, 4.0, tema::PANEL);
+    let kecil = FontId::proportional(11.0);
+    let g = Rect::from_min_max(r.min + vec2(58.0, 26.0), r.max - vec2(18.0, 42.0));
+    p.text(r.min + vec2(10.0, 7.0), Align2::LEFT_TOP, judul_y, kecil.clone(), tema::REDUP);
+    p.text(pos2(g.center().x, r.bottom() - 5.0), Align2::CENTER_BOTTOM, judul_x, kecil.clone(), tema::REDUP);
+    let semua = || l.iter().flat_map(|l| &l.titik).filter(|t| t[0].is_finite() && t[1].is_finite());
+    let rentang = |k: usize, lain: Option<f64>| semua().map(|t| t[k]).chain(lain).fold((f64::INFINITY, f64::NEG_INFINITY), |a, v| (a.0.min(v), a.1.max(v)));
+    let (xs, mut ys) = (rentang(0, tegak.map(|t| t.0)), rentang(1, datar.map(|t| t.0)));
+    if dari_nol {
+        ys.0 = 0.0;
+    }
+    if !(xs.1 > xs.0 && ys.1 > ys.0) {
+        return;
+    }
+    let ys = (ys.0 - if dari_nol { 0.0 } else { 0.04 * (ys.1 - ys.0) }, ys.1 + 0.06 * (ys.1 - ys.0));
+    let ke = |t: [f64; 2]| -> Pos2 { pos2(g.left() + ((t[0] - xs.0) / (xs.1 - xs.0)) as f32 * g.width(), g.bottom() - ((t[1] - ys.0) / (ys.1 - ys.0)) as f32 * g.height()) };
+    let daftar = |t: Tanda, a: (f64, f64), n: f64| match t {
+        Tanda::Daftar(d) => d.into_iter().filter(|d| d.0 >= a.0 && d.0 <= a.1).collect(),
+        Tanda::Otomatis => {
+            let s = langkah(a.1 - a.0, n);
+            ((a.0 / s).ceil() as i64..=(a.1 / s).floor() as i64).map(|i| (i as f64 * s, ribuan(i as f64 * s, desimal(s)))).collect::<Vec<_>>()
+        }
+    };
+    for (v, t) in daftar(ty, ys, (g.height() / 32.0).max(2.0) as f64) {
+        let y = ke([xs.0, v]).y;
+        p.hline(g.x_range(), y, Stroke::new(1.0, tema::BD));
+        p.text(pos2(g.left() - 6.0, y), Align2::RIGHT_CENTER, t, kecil.clone(), tema::REDUP);
+    }
+    for (v, t) in daftar(tx, xs, (g.width() / 60.0).max(2.0) as f64) {
+        let x = ke([v, ys.0]).x;
+        p.vline(x, egui::Rangef::new(g.bottom(), g.bottom() + 4.0), Stroke::new(1.0, tema::GARIS));
+        p.text(pos2(x, g.bottom() + 6.0), Align2::CENTER_TOP, t, kecil.clone(), tema::REDUP);
+    }
+    if let Some((y, t)) = datar {
+        let y = ke([xs.0, y]).y;
+        p.extend(egui::Shape::dashed_line(&[pos2(g.left(), y), pos2(g.right(), y)], Stroke::new(1.0, tema::REDUP), 4.0, 4.0));
+        p.text(pos2(g.right() - 2.0, y - 2.0), Align2::RIGHT_BOTTOM, t, kecil.clone(), tema::REDUP);
+    }
+    if let Some((x, t)) = tegak {
+        let x = ke([x, ys.0]).x;
+        p.extend(egui::Shape::dashed_line(&[pos2(x, g.top()), pos2(x, g.bottom())], Stroke::new(1.0, tema::REDUP), 4.0, 4.0));
+        p.text(pos2(x + 4.0, g.top()), Align2::LEFT_TOP, t, kecil.clone(), tema::REDUP);
+    }
+    for l in l {
+        let t: Vec<Pos2> = l.titik.iter().filter(|t| t[0].is_finite() && t[1].is_finite()).map(|t| ke(*t)).collect();
+        if l.garis {
+            let st = Stroke::new(2.0, l.warna);
+            if l.putus { p.extend(egui::Shape::dashed_line(&t, st, 6.0, 4.0)) } else { p.add(egui::Shape::line(t, st)); }
+        } else {
+            t.iter().for_each(|t| { p.circle_filled(*t, 3.0, l.warna); });
+        }
+    }
+    let mut x = r.right() - 12.0;
+    for l in l.iter().rev().filter(|l| !l.nama.is_empty()) {
+        let t = p.text(pos2(x, r.top() + 7.0), Align2::RIGHT_TOP, l.nama, kecil.clone(), tema::TX);
+        p.circle_filled(pos2(t.left() - 9.0, t.center().y), 3.5, l.warna);
+        x = t.left() - 24.0;
+    }
+}
+
+/// Histogram dengan batang sama lebar; `kelas` = (batas bawah, batas atas, jumlah). `tegak` = nilai yang ditandai (mis. top-cut).
+pub fn histogram(ui: &mut egui::Ui, tinggi: f32, judul_x: &str, kelas: &[(f64, f64, usize)], log: bool, tegak: Option<f64>) {
+    let (r, _) = ui.allocate_exact_size(vec2(ui.available_width().max(160.0), tinggi), Sense::hover());
+    let p = ui.painter_at(r);
+    p.rect_filled(r, 4.0, tema::PANEL);
+    let kecil = FontId::proportional(11.0);
+    let g = Rect::from_min_max(r.min + vec2(58.0, 26.0), r.max - vec2(18.0, 42.0));
+    p.text(r.min + vec2(10.0, 7.0), Align2::LEFT_TOP, "Jumlah komposit", kecil.clone(), tema::REDUP);
+    p.text(pos2(g.center().x, r.bottom() - 5.0), Align2::CENTER_BOTTOM, judul_x, kecil.clone(), tema::REDUP);
+    let maks = kelas.iter().map(|k| k.2).max().unwrap_or(0) as f64;
+    if maks <= 0.0 {
+        return;
+    }
+    let s = langkah(maks, (g.height() / 32.0).max(2.0) as f64).max(1.0);
+    for i in 0..=(maks / s) as usize {
+        let y = g.bottom() - (i as f64 * s / (maks * 1.06)) as f32 * g.height();
+        p.hline(g.x_range(), y, Stroke::new(1.0, tema::BD));
+        p.text(pos2(g.left() - 6.0, y), Align2::RIGHT_CENTER, ribuan(i as f64 * s, 0), kecil.clone(), tema::REDUP);
+    }
+    let w = g.width() / kelas.len() as f32;
+    let tiap = (kelas.len() as f32 / (g.width() / 70.0).max(1.0)).ceil().max(1.0) as usize;
+    for (i, k) in kelas.iter().enumerate() {
+        let x = g.left() + i as f32 * w;
+        let t = (k.2 as f64 / (maks * 1.06)) as f32 * g.height();
+        p.rect_filled(Rect::from_min_max(pos2(x + 1.0, g.bottom() - t), pos2(x + w - 1.0, g.bottom())), 0.0, tema::PRI);
+        if i % tiap == 0 {
+            p.vline(x, egui::Rangef::new(g.bottom(), g.bottom() + 4.0), Stroke::new(1.0, tema::GARIS));
+            p.text(pos2(x, g.bottom() + 6.0), Align2::CENTER_TOP, angka(k.0), kecil.clone(), tema::REDUP);
+        }
+    }
+    let (a, b) = (kelas[0].0, kelas[kelas.len() - 1].1);
+    let f = |v: f64| if log { v.max(1e-300).log10() } else { v };
+    if let Some(c) = tegak.filter(|c| *c >= a && *c <= b && b > a) {
+        let x = g.left() + ((f(c) - f(a)) / (f(b) - f(a))) as f32 * g.width();
+        p.extend(egui::Shape::dashed_line(&[pos2(x, g.top()), pos2(x, g.bottom())], Stroke::new(1.5, tema::AWAS), 4.0, 4.0));
+        p.text(pos2(x + 4.0, g.top()), Align2::LEFT_TOP, "top-cut", kecil, tema::AWAS);
+    }
+}
+
 /// Satu batang nisbah varians dengan target dan daerah toleransinya.
 pub fn batang(ui: &mut egui::Ui, lebar: f32, nilai: f64, target: f64, tol: f64, maks: f64, warna: Color32) {
     let (r, resp) = ui.allocate_exact_size(vec2(lebar, 20.0), Sense::hover());

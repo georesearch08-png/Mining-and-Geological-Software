@@ -108,7 +108,7 @@ fn acuan_simulasi() {
     let mut s = nw_core::simulasi::Simulasi::siapkan(&k, &b, &t, x.par(), &h).unwrap();
     while !s.jalan(900) {}
     let s = s.hasil();
-    let isi = nw_core::lapor::simulasi(&s, &h);
+    let isi = nw_core::lapor::simulasi(&s, &h, x.par());
     let jalur = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/acuan_simulasi.csv");
     if std::env::var("NW_TULIS_ACUAN").is_ok() {
         std::fs::write(jalur, &isi).unwrap();
@@ -116,4 +116,13 @@ fn acuan_simulasi() {
     assert_eq!(isi, std::fs::read_to_string(jalur).unwrap().replace("\r\n", "\n"));
     let l = nw_core::lapor::blok(&b, &t, &h, Some(&s));
     assert!(l.lines().all(|l| l.split(',').count() == 14) && l.lines().count() == b.len() + 1);
+}
+
+/// Sesudah Setel otomatis, pass yang masih terlalu beragam tidak lagi disuruh menambah maksimum komposit: itu sudah dicoba semua.
+#[test]
+fn saran_sesudah_setel() {
+    let s = Putusan::TerlaluBeragam.saran_sesudah(true);
+    assert!(s.contains("per lubang") && s.contains("radius") && !s.starts_with("Tambah jumlah maksimum"));
+    assert_eq!(Putusan::TerlaluBeragam.saran_sesudah(false), Putusan::TerlaluBeragam.saran());
+    assert_eq!(Putusan::TerlaluHalus.saran_sesudah(true), Putusan::TerlaluHalus.saran());
 }

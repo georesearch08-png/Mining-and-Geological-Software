@@ -64,6 +64,13 @@ fn contoh_lengkap() {
         std::fs::write(&acuan, &l).unwrap();
     }
     assert_eq!(l, std::fs::read_to_string(&acuan).unwrap().replace("\r\n", "\n"));
+    // kadar persen: laporan menyebut unsurnya dan metal ditulis dalam ton (ton x kadar / 100)
+    let ni = Par { unsur: "Ni".into(), persen: true, ..par.clone() };
+    let p = lapor::ringkasan(&h, &ni);
+    assert!(p.contains("\nUnsur,Ni,%\n") && p.contains("Metal kriging (t),") && !p.contains("(g)"));
+    let total = |l: &str| l.lines().find(|b| b.starts_with("TOTAL,0,")).unwrap().split(',').map(|v| v.parse::<f64>().unwrap_or(0.0)).collect::<Vec<_>>();
+    let (g, t) = (total(&l), total(&p));
+    assert!(g[4] > 0.0 && (t[4] / (g[2] * g[3] / 100.0) - 1.0).abs() < 1e-12 && t[2] == g[2] && t[3] == g[3]);
 }
 
 #[test]

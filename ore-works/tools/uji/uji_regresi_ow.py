@@ -14,6 +14,14 @@ Kasus (data sintetis dibuat di folder sementara; tidak ada data nyata):
   9. Layar mulai: tampil saat project kosong, impor lewat tombolnya, lalu hilang; ikut bahasa (0.40.5).
   10. Tampilan ringkas: pita kadar di toolbar, kelompok kosong satu baris, status tanpa isian kosong, penampang tanpa data, tanpa garis tebal di sisi kiri kartu (0.40.6).
   11. Bahasa Inggris: semua teks, petunjuk, dialog project dan kanvas bebas kata Indonesia; kompas N / E / S / W (0.40.6).
+  12. Kadar negatif di atas kadar terkecil kolomnya (-1, -2 di kolom Au berisi 0,01) = kode tanpa assay, bukan batas
+      deteksi 1 g/t; -0,005 dan -1 di kolom Cu_ppm berisi >= 3 tetap nilai DL                    (bug 0.40.6).
+      Pilihan impor "Separuh batas deteksi": nilai di bawah deteksi dibaca 1/2 DL            (fitur 0.40.7).
+  13. Desurvey minimum curvature (bawaan dialog impor): titik akhir lubang = rumus baku yang dihitung terpisah;
+      pilihan Tangent memberi hasil cara lama                                                    (fitur 0.40.7).
+  14. Komposit: Ekspor XYZ memberi titik tengah tiap komposit di lintasan lubang (E, N, RL)      (fitur 0.40.7).
+  15. Kadar utama mengikuti data: assay tanpa kolom emas (Ni, Fe) dipetakan sendiri dengan Ni sebagai kadar utama,
+      dan label memakai "Ni (%)" / "%·m", bukan "Au (g/t)"; data emas tetap "Au (g/t)"         (fitur 0.40.7).
 
 Pakai : python tools/uji/uji_regresi_ow.py [--html path/ke/index.html]
 Perlu : playwright + chromium (python -m playwright install chromium).
@@ -323,6 +331,84 @@ async def k11_inggris(br, GC):
     return ok, {'sisa': sisa[:25], 'jumlah sisa': len(sisa), 'teks': len(teks), 'kompas': kompas, 'nama': nama, 'galat': g[:3]}
 
 
+async def k15_kadar_utama(br, GC):
+    c = tulis('ni_collar.csv', [['Hole_ID', 'Easting', 'Northing', 'RL', 'Total_depth'], ['LT_01', 1000, 2000, 250, 6]])
+    a = tulis('ni_assay.csv', [['Hole_ID', 'From', 'To', 'Ni', 'Fe'], ['LT_01', 0, 2, 0.8, 45], ['LT_01', 2, 4, 1.9, 20], ['LT_01', 4, 6, 1.2, 12]])
+    baca = "()=>({nm:UNM(),ns:UNS(),gtu:UGTU(),sat:USAT(' '),au:DS[0]?[...DS[0].holes[0].au]:[],opsi:document.getElementById('uel').options[0].textContent,kotak:['opun','opus','egus'].map(i=>document.getElementById(i).textContent),peta:DS[0]&&DS[0].raw?DS[0].raw.t.assay.map:[]})"
+    ctx = await br.new_context(viewport={'width': 1400, 'height': 900}); pg, er = await buka(ctx)
+    await impor(pg, {'collar': c, 'assay': a}, 'Laterit')
+    n = await pg.evaluate(baca); g = await galat(pg, er); await ctx.close()
+    # data emas tidak berubah
+    ctx = await br.new_context(viewport={'width': 1400, 'height': 900}); pg, er = await buka(ctx)
+    await impor(pg, GC, 'GC')
+    e = await pg.evaluate(baca); g += await galat(pg, er); await ctx.close()
+    ok = n['nm'] == 'Ni (%)' and n['ns'] == 'Ni' and n['gtu'] == '%·m' and n['sat'] == ' %' and n['au'] == [0.8, 1.9, 1.2] and n['opsi'] == 'Ni (kadar bawaan)' and n['peta'][3:] == ['au', 'el'] and n['kotak'] == ['Ni', '%', '%·m'] and e['kotak'] == ['Au', 'g/t', 'g/t·m'] \
+        and e['nm'] == 'Au (g/t)' and e['ns'] == 'Au' and e['gtu'] == 'g/t·m' and e['opsi'] == 'Au (kadar bawaan)' and not g
+    return ok, {'ni': n, 'emas': {k: e[k] for k in ('nm', 'ns', 'gtu', 'opsi', 'kotak')}, 'galat': g[:3]}
+
+
+async def k12_kode_negatif(br):
+    c = tulis('neg_collar.csv', [['Hole_ID', 'Easting', 'Northing', 'RL', 'Total_depth'], ['GC_90', 1000, 2000, 250, 10]])
+    a = tulis('neg_assay.csv', [['Hole_ID', 'From', 'To', 'Au', 'Cu_ppm'], ['GC_90', 0, 2, 0.01, 5], ['GC_90', 2, 4, -1, -1],
+                                ['GC_90', 4, 6, -2, 12], ['GC_90', 6, 8, -0.005, 3], ['GC_90', 8, 10, 1.5, 8]])
+    ctx = await br.new_context(viewport={'width': 1400, 'height': 900}); pg, er = await buka(ctx)
+    await impor(pg, {'collar': c, 'assay': a}, 'Negatif')
+    r = await pg.evaluate("()=>({v:DS[0].ael.GC_90.map(q=>q.v),au:[...DS[0].holes[0].au],dlx:DS[0].dlx,log:document.body.textContent.includes('dibaca sebagai kode tanpa assay: Au 2')})")
+    g = await galat(pg, er); await ctx.close()
+    harap = [{'Au': 0.01, 'Cu_ppm': 5}, {'Cu_ppm': 1}, {'Cu_ppm': 12}, {'Au': 0.005, 'Cu_ppm': 3}, {'Au': 1.5, 'Cu_ppm': 8}]
+    ok = r['v'] == harap and r['au'] == [0.01, 0, 0, 0.005, 1.5] and r['dlx'] == {'Au': 0.005, 'Cu_ppm': 1} and r['log'] and not g
+    # pilihan impor "Separuh batas deteksi": nilai di bawah deteksi = 1/2 DL, dlx tetap DL penuh, ikut saat Bangun ulang
+    ctx = await br.new_context(viewport={'width': 1400, 'height': 900}); pg, er = await buka(ctx)
+    await pg.evaluate("()=>{document.getElementById('dsdl').value='half'}"); await impor(pg, {'collar': c, 'assay': a}, 'Separuh')
+    h = await pg.evaluate("()=>({v:DS[0].ael.GC_90.map(q=>q.v),dlx:DS[0].dlx,raw:DS[0].raw&&DS[0].raw.dl,log:document.body.textContent.includes('dibaca sebagai ½ nilai DL: ')})")
+    g2 = await galat(pg, er); await ctx.close()
+    harap2 = [{'Au': 0.01, 'Cu_ppm': 5}, {'Cu_ppm': 0.5}, {'Cu_ppm': 12}, {'Au': 0.0025, 'Cu_ppm': 3}, {'Au': 1.5, 'Cu_ppm': 8}]
+    ok = ok and h['v'] == harap2 and h['dlx'] == {'Au': 0.005, 'Cu_ppm': 1} and h['raw'] == 'half' and h['log'] and not g2
+    return ok, {**r, 'galat': g, 'separuh': h, 'galat2': g2}
+
+
+async def k13_desurvey(br):
+    c = tulis('mc_collar.csv', [['Hole_ID', 'Easting', 'Northing', 'RL', 'Total_depth'], ['GC_91', 1000, 2000, 250, 90]])
+    sv = tulis('mc_survey.csv', [['Hole_ID', 'Depth', 'Azimuth', 'Dip'], ['GC_91', 0, 45, -60], ['GC_91', 40.5, 47, -58.5], ['GC_91', 80, 50, -57]])
+    a = tulis('mc_assay.csv', [['Hole_ID', 'From', 'To', 'Au'], ['GC_91', 0, 90, 1]])
+    UJUNG = "()=>{const p=DS[0].holes[0].p,n=p.length;return {u:[0,1,2].map(j=>(p[n-3+j]-p[j])/10),ds:DS[0].raw&&DS[0].raw.ds||null}}"
+    hasil = {}
+    for nama, pilih in (('mc', 'mc'), ('tangent', '')):
+        ctx = await br.new_context(viewport={'width': 1400, 'height': 900}); pg, er = await buka(ctx)
+        if await pg.evaluate("()=>document.getElementById('dsds').value") != 'mc':
+            hasil['bawaan'] = 'bukan mc'
+        await pg.evaluate("v=>{document.getElementById('dsds').value=v}", pilih)
+        await impor(pg, {'collar': c, 'survey': sv, 'assay': a}, nama)
+        hasil[nama] = await pg.evaluate(UJUNG); hasil[nama]['galat'] = await galat(pg, er); await ctx.close()
+    mc = [34.860107834886975, 31.831184328834702, -76.60006179768125]   # rumus baku minimum curvature, dihitung terpisah
+    # tangent cara lama: selang 0-40.5 arah survey 0, 40.5-80 arah survey 40.5, 80-90 arah survey 80
+    tg = [0.0, 0.0, 0.0]
+    for L, dip, az in ((40.5, 60, 45), (39.5, 58.5, 47), (10, 57, 50)):
+        i, z = math.radians(dip), math.radians(az)
+        tg = [tg[0] + L * math.cos(i) * math.sin(z), tg[1] + L * math.cos(i) * math.cos(z), tg[2] - L * math.sin(i)]
+    dekat = lambda u, v: all(abs(p - q) < 0.06 for p, q in zip(u, v))   # p disimpan per 0,1 m
+    ok = ('bawaan' not in hasil and dekat(hasil['mc']['u'], mc) and hasil['mc']['ds'] == 'mc' and dekat(hasil['tangent']['u'], tg)
+          and hasil['tangent']['ds'] is None and not dekat(mc, tg) and not hasil['mc']['galat'] and not hasil['tangent']['galat'])
+    return ok, {**hasil, 'harap_mc': mc, 'harap_tangent': tg}
+
+
+async def k14_komposit_xyz(br, GC):
+    ctx = await br.new_context(viewport={'width': 1400, 'height': 900}); pg, er = await buka(ctx)
+    await impor(pg, GC, 'GC')
+    r = await pg.evaluate("()=>{document.getElementById('kmsave').click();return {xyz:KM.csvXyz(),csv:KM.csv(),tombol:!!document.getElementById('kmxyz')}}")
+    g = await galat(pg, er); await ctx.close()
+    brs = [l.split(',') for l in r['xyz'].strip().split('\r\n')]
+    salah = []
+    for b in brs[1:]:
+        i = int(b[0].split('_')[1]); m = (float(b[1]) + float(b[2])) / 2   # lubang GC_i: dip -60, azimuth 90
+        harap = [1000 + i * 12 + m * math.cos(math.radians(60)), 2000 + (i % 3) * 10, 250 - m * math.sin(math.radians(60))]
+        if any(abs(float(b[3 + j]) - harap[j]) > 0.06 for j in range(3)):
+            salah.append([b[:6], harap])
+    ok = (r['tombol'] and brs[0][:7] == ['HoleID', 'From', 'To', 'X', 'Y', 'Z', 'Status'] and len(brs) > 8
+          and len(brs) == len(r['csv'].strip().split('\r\n')) and not salah and not g)
+    return ok, {'baris': len(brs), 'kepala': brs[0], 'salah': salah[:3], 'galat': g}
+
+
 async def main():
     print(f'Uji regresi Ore Works: {HTML}')
     GC, EK = data_kampanye(); DR = data_drape(); BK = data_bukit()
@@ -339,7 +425,11 @@ async def main():
                  ('8 tema GC-Ex native bawaan, warna penampang asli', lambda: k8_tema(br, GC)),
                  ('9 layar mulai project kosong', lambda: k9_mulai(br, GC)),
                  ('10 tampilan ringkas', lambda: k10_ringkas(br, GC)),
-                 ('11 bahasa Inggris lengkap', lambda: k11_inggris(br, GC))]
+                 ('11 bahasa Inggris lengkap', lambda: k11_inggris(br, GC)),
+                 ('12 kadar negatif di atas kadar terkecil = kode tanpa assay', lambda: k12_kode_negatif(br)),
+                 ('13 desurvey minimum curvature', lambda: k13_desurvey(br)),
+                 ('14 komposit Ekspor XYZ', lambda: k14_komposit_xyz(br, GC)),
+                 ('15 kadar utama mengikuti data (Ni %)', lambda: k15_kadar_utama(br, GC))]
         for nm, fn in jalur:
             try:
                 r = await fn()

@@ -19,7 +19,7 @@ impl Tabel {
         Ok(Tabel { kolom, baris })
     }
     /// Kolom pertama yang namanya cocok, menurut urutan `nama`.
-    fn cari(&self, nama: &[&str]) -> Option<usize> {
+    pub(crate) fn cari(&self, nama: &[&str]) -> Option<usize> {
         let k: Vec<String> = self.kolom.iter().map(|k| k.to_uppercase().replace([' ', '-', '.'], "_")).collect();
         nama.iter().find_map(|n| k.iter().position(|k| k == n))
     }
@@ -27,12 +27,40 @@ impl Tabel {
         let k: Vec<String> = self.kolom.iter().map(|k| k.to_uppercase()).collect();
         nama.iter().find_map(|n| k.iter().position(|k| k.starts_with(n)))
     }
+    /// Kolom pertama yang judulnya nama unsur, mis. `Ni`, `NI_PCT`, `gold`.
+    fn kolom_unsur(&self) -> Option<usize> {
+        self.kolom.iter().position(|k| unsur_satuan(k).is_some())
+    }
 }
 
-const X: &[&str] = &["X", "EAST", "EASTING", "XC", "XCENTRE", "X_CENTRE", "XCENTER", "X_CENTER", "CENTROID_X", "XCEN", "XMID", "MID_X", "E", "TIMUR"];
-const Y: &[&str] = &["Y", "NORTH", "NORTHING", "YC", "YCENTRE", "Y_CENTRE", "YCENTER", "Y_CENTER", "CENTROID_Y", "YCEN", "YMID", "MID_Y", "N", "UTARA"];
-const Z: &[&str] = &["Z", "RL", "ELEV", "ELEVATION", "ZC", "ZCENTRE", "Z_CENTRE", "ZCENTER", "Z_CENTER", "CENTROID_Z", "ZCEN", "ZMID", "MID_Z", "ELEVASI"];
-const DOMAIN: &[&str] = &["DOMAIN", "DOM", "ZONE", "ZONA", "ORE_DOMAIN", "KODE_DOMAIN", "VEIN", "LODE", "OBJECT"];
+/// (kata di judul kolom, nama unsur, satuannya persen)
+const UNSUR: &[(&str, &str, bool)] = &[
+    ("AU", "Au", false), ("GOLD", "Au", false), ("EMAS", "Au", false), ("AG", "Ag", false), ("SILVER", "Ag", false), ("PERAK", "Ag", false),
+    ("PT", "Pt", false), ("PD", "Pd", false), ("NI", "Ni", true), ("NICKEL", "Ni", true), ("NIKEL", "Ni", true), ("CO", "Co", true),
+    ("FE", "Fe", true), ("CU", "Cu", true), ("PB", "Pb", true), ("ZN", "Zn", true), ("SN", "Sn", true), ("MN", "Mn", true), ("CR", "Cr", true),
+    ("AL", "Al", true), ("MGO", "MgO", true), ("SIO2", "SiO2", true), ("AL2O3", "Al2O3", true), ("FE2O3", "Fe2O3", true), ("CAO", "CaO", true),
+];
+
+/// Nama unsur dan satuan (true = persen) dari judul kolom kadar; `None` bila judulnya tidak menyebut unsur.
+/// Satuan di judul (`_PCT`, `%`, `_PPM`, `_GPT`) menang atas satuan lazim unsurnya.
+pub fn unsur_satuan(judul: &str) -> Option<(String, bool)> {
+    let j = judul.to_uppercase();
+    let mut kata = j.split(|c: char| !c.is_ascii_alphanumeric()).filter(|k| !k.is_empty());
+    let (_, nama, lazim) = UNSUR.iter().find(|u| Some(u.0) == kata.clone().next())?;
+    let persen = if j.contains('%') || kata.clone().any(|k| k == "PCT" || k == "PERCENT" || k == "PERSEN") {
+        true
+    } else if kata.any(|k| matches!(k, "PPM" | "GPT" | "G" | "GT")) {
+        false
+    } else {
+        *lazim
+    };
+    Some((nama.to_string(), persen))
+}
+
+pub(crate) const X: &[&str] = &["X", "EAST", "EASTING", "XC", "XCENTRE", "X_CENTRE", "XCENTER", "X_CENTER", "CENTROID_X", "XCEN", "XMID", "MID_X", "E", "TIMUR"];
+pub(crate) const Y: &[&str] = &["Y", "NORTH", "NORTHING", "YC", "YCENTRE", "Y_CENTRE", "YCENTER", "Y_CENTER", "CENTROID_Y", "YCEN", "YMID", "MID_Y", "N", "UTARA"];
+pub(crate) const Z: &[&str] = &["Z", "RL", "ELEV", "ELEVATION", "ZC", "ZCENTRE", "Z_CENTRE", "ZCENTER", "Z_CENTER", "CENTROID_Z", "ZCEN", "ZMID", "MID_Z", "ELEVASI"];
+pub(crate) const DOMAIN: &[&str] = &["DOMAIN", "DOM", "ZONE", "ZONA", "ORE_DOMAIN", "KODE_DOMAIN", "VEIN", "LODE", "OBJECT"];
 
 /// Kolom yang dipakai; `None` = tidak ada.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -53,7 +81,7 @@ impl Peta {
             x: t.cari(X),
             y: t.cari(Y),
             z: t.cari(Z),
-            kadar: t.cari(&["AU_CUT", "AU_TC", "AU_CAP", "AU", "AU_PPM", "AU_GPT", "AU_G_T", "GRADE", "KADAR"]).or_else(|| t.awalan(&["AU"])),
+            kadar: t.cari(&["AU_CUT", "AU_TC", "AU_CAP", "AU", "AU_PPM", "AU_GPT", "AU_G_T", "GRADE", "KADAR"]).or_else(|| t.awalan(&["AU"])).or_else(|| t.kolom_unsur()),
             domain: t.cari(DOMAIN),
             label: t.cari(&["HOLE_ID", "HOLEID", "BHID", "HOLE", "DHID", "HOLENAME", "LUBANG"]),
             ..Default::default()
@@ -62,7 +90,7 @@ impl Peta {
     pub fn blok(t: &Tabel) -> Peta {
         let u = |a: &str| t.cari(&[&format!("D{a}"), &format!("{a}INC"), &format!("{a}_INC"), &format!("DIM_{a}"), &format!("{a}SIZE"), &format!("{a}_SIZE"), &format!("SIZE_{a}"), &format!("{a}_EXTENT")]);
         Peta {
-            kadar: t.cari(&["AU_OK", "AU_FINAL", "EST_AU", "OK_AU", "AU_EST", "AU", "AU_PPM", "AU_GPT", "GRADE", "KADAR", "EST"]).or_else(|| t.awalan(&["AU"])),
+            kadar: t.cari(&["AU_OK", "AU_FINAL", "EST_AU", "OK_AU", "AU_EST", "AU", "AU_PPM", "AU_GPT", "GRADE", "KADAR", "EST"]).or_else(|| t.awalan(&["AU"])).or_else(|| t.kolom_unsur()),
             label: t.cari(&["PASS", "EST_PASS", "PASS_NO", "PS", "RUN", "EST_PS", "AU_PASS"]),
             ukuran: [u("X"), u("Y"), u("Z")],
             density: t.cari(&["DENSITY", "DENS", "SG", "BD", "DENSITAS"]),
@@ -101,13 +129,13 @@ pub struct Catatan {
     pub berhimpit: usize,
 }
 
-enum Kadar {
+pub(crate) enum Kadar {
     Ada(f64),
     Bdl(f64),
     Kosong,
 }
 /// `<x` dan nilai negatif kecil (konvensi -LOD) = di bawah batas deteksi, dipakai separuhnya. `<= -1` = kode kosong.
-fn kadar(s: &str) -> Kadar {
+pub(crate) fn kadar(s: &str) -> Kadar {
     let s = s.trim();
     if let Some(r) = s.strip_prefix('<') {
         return angka(r).map_or(Kadar::Kosong, |v| Kadar::Bdl(v / 2.0));
@@ -129,11 +157,11 @@ pub fn angka(s: &str) -> Option<f64> {
     v.is_finite().then_some(v)
 }
 
-fn isi<'a>(r: &'a [String], k: Option<usize>) -> &'a str {
+pub(crate) fn isi<'a>(r: &'a [String], k: Option<usize>) -> &'a str {
     k.and_then(|k| r.get(k)).map_or("", |s| s.as_str())
 }
 /// "1.0" dan "1" = domain yang sama.
-fn kode(s: &str) -> String {
+pub(crate) fn kode(s: &str) -> String {
     match s.trim().strip_suffix(".0") {
         Some(a) if a.bytes().all(|b| b.is_ascii_digit()) => a.into(),
         _ => s.trim().into(),
@@ -219,6 +247,23 @@ pub fn blok(t: &Tabel, m: &Peta, bawaan: Option<[f64; 3]>) -> Result<(Vec<Blok>,
 #[cfg(test)]
 mod uji {
     use super::*;
+    #[test]
+    fn unsur_dan_satuan_dari_judul_kolom() {
+        let u = |j| unsur_satuan(j).map(|(n, p)| (n, if p { "%" } else { "g/t" }));
+        assert_eq!(u("Ni"), Some(("Ni".into(), "%")));
+        assert_eq!(u("NI_PCT"), Some(("Ni".into(), "%")));
+        assert_eq!(u("gold"), Some(("Au".into(), "g/t")));
+        assert_eq!(u("Au_ppm"), Some(("Au".into(), "g/t")));
+        assert_eq!(u("Au (%)"), Some(("Au".into(), "%")));
+        assert_eq!(u("Co ppm"), Some(("Co".into(), "g/t")));
+        assert_eq!(u("SiO2"), Some(("SiO2".into(), "%")));
+        // kata yang hanya berawalan lambang unsur bukan kolom kadar
+        assert_eq!((u("Code"), u("Alteration"), u("GRADE"), u("Z")), (None, None, None, None));
+        let t = Tabel::baca(b"HoleID,X,Y,Z,Code,Ni,Fe\nA,1,2,3,LIM,1.4,40").unwrap();
+        assert_eq!((Peta::komposit(&t).kadar, Peta::blok(&t).kadar), (Some(5), Some(5)));
+        let t = Tabel::baca(b"HoleID,X,Y,Z,gold\nA,1,2,3,1.4").unwrap();
+        assert_eq!(Peta::komposit(&t).kadar, Some(4));
+    }
     #[test]
     fn komposit_dengan_data_bermasalah() {
         let t = Tabel::baca(b"Hole_ID;East;North;RL;Au;Domain\nA1;10,5;20;5;1,25;1.0\nA1;10,5;20;5;<0,02;1\nA2;11;20;5;-0.01;V2\nA3;;20;5;3;1\nA4;12;20;5;-99;1\nA5;12;20;6;;1\n\n").unwrap();

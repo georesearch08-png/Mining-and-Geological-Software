@@ -38,10 +38,28 @@ pub struct Par {
     /// tidak ada di berkas parameter versi 0.1
     #[serde(default)]
     pub simulasi: ParSim,
+    /// nama unsur kadar, dari judul kolom; tidak ada di berkas parameter sebelum 0.3
+    #[serde(default = "unsur_bawaan")]
+    pub unsur: String,
+    /// kadar dalam persen, bukan g/t: metal dilaporkan dalam ton
+    #[serde(default)]
+    pub persen: bool,
+}
+fn unsur_bawaan() -> String {
+    "Au".into()
+}
+impl Par {
+    pub fn satuan(&self) -> &'static str {
+        if self.persen { "%" } else { "g/t" }
+    }
+    /// Pembagi `Titik::metal` (ton x kadar) dan satuan metal di layar: koz untuk g/t, ton untuk persen.
+    pub fn metal(&self) -> (f64, &'static str) {
+        if self.persen { (100.0, "t") } else { (31_103.4768, "koz") }
+    }
 }
 impl Default for Par {
     fn default() -> Self {
-        Par { dari_wireframe: false, smu: [5.0; 3], toleransi: 0.10, cutoff: (0..=20).map(|i| i as f64 / 4.0).collect(), domain: BTreeMap::new(), simulasi: ParSim::default() }
+        Par { dari_wireframe: false, smu: [5.0; 3], toleransi: 0.10, cutoff: (0..=20).map(|i| i as f64 / 4.0).collect(), domain: BTreeMap::new(), simulasi: ParSim::default(), unsur: unsur_bawaan(), persen: false }
     }
 }
 
@@ -113,6 +131,13 @@ impl Putusan {
             Putusan::DataKurang => "Blok atau komposit terlalu sedikit untuk dinilai.",
         }
     }
+    /// Saran sesudah kriging. `disetel` = Setel otomatis sudah mencoba semua jumlah maksimum komposit, jadi menambahnya tidak menolong.
+    pub fn saran_sesudah(self, disetel: bool) -> &'static str {
+        match self {
+            Putusan::TerlaluBeragam if disetel => "Setel otomatis sudah mencoba semua jumlah maksimum komposit dan target belum tercapai. Naikkan maksimum per lubang atau radius pass ini, atau periksa nugget dan range variogram.",
+            _ => self.saran(),
+        }
+    }
 }
 /// Batas minimum supaya varians layak dinilai.
 pub const MIN_BLOK: usize = 30;
@@ -144,7 +169,7 @@ impl Kalibrasi {
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Titik {
     pub ton: f64,
-    /// gram
+    /// ton x kadar: gram bila kadar g/t, ton x 100 bila persen
     pub metal: f64,
 }
 impl Titik {

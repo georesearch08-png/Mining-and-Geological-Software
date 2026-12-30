@@ -133,7 +133,7 @@ impl App {
                         Some((_, m, _, _)) => m.get(&h.id).and_then(|v| v.get(k.seg)).copied().unwrap_or(f64::NAN),
                         None => h.au.get(k.seg).copied().unwrap_or(f64::NAN),
                     };
-                    let nilai = if v.is_finite() { format!("{} {}{}", el, fmt_angka(v, if v < 10.0 { 2 } else { 1 }), if el == "Au" { " g/t" } else { "" }) } else { format!("{el}: tanpa data") };
+                    let nilai = if v.is_finite() { format!("{} {}{}", el, fmt_angka(v, if v < 10.0 { 2 } else { 1 }), crate::ui_unsur::satuan(" ")) } else { format!("{el}: tanpa data") };
                     let rl = a[2] + (b[2] - a[2]) * k.t as f64 + o[2];
                     format!("{} · {}\nKedalaman {}–{} m · {}\nRL {}", h.id, Self::hv_jenis(&h.src), fmt_angka(d0, 1), fmt_angka(d1, 1), nilai, fmt_angka(rl, 0))
                 }

@@ -38,6 +38,8 @@ impl Padat {
                 *tepi.entry((a.min(b), a.max(b))).or_default() += 1;
             }
         }
+        // Tepi terbuka = dipakai ganjil kali. Tepi yang dipakai 4 kali adalah jepitan: dua dinding solid bertemu
+        // (tebal nol, lazim di ujung vein), permukaannya tetap tertutup.
         let mut k = [[f64::INFINITY; 3], [f64::NEG_INFINITY; 3]];
         for p in t.iter().flatten().map(|&i| v[i as usize]) {
             for d in 0..3 {
@@ -70,7 +72,11 @@ impl Padat {
                 }
             }
         }
-        Padat { nama: m.nama.clone(), volume, tepi_terbuka: tepi.values().filter(|&&c| c != 2).count(), v, t, kotak: k, sel, n, uk }
+        Padat { nama: m.nama.clone(), volume, tepi_terbuka: tepi.values().filter(|&&c| c % 2 == 1).count(), v, t, kotak: k, sel, n, uk }
+    }
+    /// Dip direction, dip, dan pitch arah terpanjang wireframe ini (`vario::arah_titik` atas titik-titiknya).
+    pub fn arah(&self) -> Option<(f64, f64, f64)> {
+        crate::vario::arah_titik(&self.v)
     }
     /// Sinar tegak ke atas, dihitung ganjil / genap.
     pub fn memuat(&self, p: [f64; 3]) -> bool {
@@ -132,5 +138,16 @@ mod uji {
         assert!(!p.memuat([500005.0, 9000010.0, 21.0]) && !p.memuat([500011.0, 9000010.0, 0.0]) && !p.memuat([500005.0, 9000010.0, -11.0]));
         m.t.pop();
         assert_eq!(Padat::baru(&m).tepi_terbuka, 3);
+    }
+    /// Dua balok yang bersentuhan pada satu rusuk (tebal nol di sana) tetap solid tertutup, bukan "tepi terbuka".
+    #[test]
+    fn jepitan_bukan_tepi_terbuka() {
+        let mut m = balok([0.0, 0.0, 0.0], [1.0, 1.0, 1.0]);
+        let b = balok([1.0, 1.0, 0.0], [2.0, 2.0, 1.0]);
+        m.t.extend(b.t.iter().map(|t| t.map(|i| i + 8)));
+        m.v.extend(b.v);
+        let p = Padat::baru(&m);
+        assert_eq!(p.tepi_terbuka, 0);
+        assert!((p.volume - 2.0).abs() < 1e-12 && p.memuat([0.5, 0.5, 0.5]) && p.memuat([1.5, 1.5, 0.5]) && !p.memuat([1.5, 0.5, 0.5]));
     }
 }

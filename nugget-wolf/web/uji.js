@@ -49,10 +49,10 @@ const contoh = ['komposit.csv', 'block_model.csv', 'VN_01.obj', 'VN_02.obj', 'pa
   await klik(p, 488, 496);
   await cocok(p, 'data contoh');
   // kriging dengan setel otomatis, lalu simulasi; bilah kemajuan bergerak terus, jadi layar diam = selesai
-  await klik(p, 43, 337);
-  await klik(p, 1175, 745, 120);
+  await klik(p, 43, 364);
+  await klik(p, 1175, 775, 120);
   await foto(p, 'kriging');
-  await klik(p, 45, 465);
+  await klik(p, 45, 492);
   await klik(p, 1185, 217, 600);
   await foto(p, 'simulasi');
   await cocok(p, 'kriging dan simulasi', 101, acuanSim);
@@ -62,9 +62,9 @@ const contoh = ['komposit.csv', 'block_model.csv', 'VN_01.obj', 'VN_02.obj', 'pa
   await f.setFiles(contoh);
   await tenang(p, kosong);
   await foto(p, 'impor1');
-  await klik(p, 541, 614);
+  await klik(p, 541, 629);
   await foto(p, 'impor2');
-  await klik(p, 541, 676);
+  await klik(p, 541, 691);
   await klik(p, 258, 19);
   await foto(p, 'impor3');
   await cocok(p, 'berkas dipilih');

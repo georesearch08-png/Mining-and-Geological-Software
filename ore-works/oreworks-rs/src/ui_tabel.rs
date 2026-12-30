@@ -139,7 +139,7 @@ fn bangun_tabel(p: &Project, s: Sumber) -> Tabel {
                     dari += pj;
                 }
             }
-            Tabel::baru(st(&["Hole ID", "Dari", "Sampai", "Panjang", "RL tengah", "Au (g/t)"]), baris)
+            Tabel::baru(st(&["Hole ID", "Dari", "Sampai", "Panjang", "RL tengah", &crate::ui_unsur::utama_satuan()]), baris)
         }
         Sumber::Gis(i) => {
             let t = &l.gis[i];

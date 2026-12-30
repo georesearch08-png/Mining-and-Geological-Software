@@ -5,6 +5,7 @@ mod berkas_io;
 mod grafik;
 mod kamera;
 mod panel;
+mod panel_bor;
 mod tema;
 mod tiga;
 

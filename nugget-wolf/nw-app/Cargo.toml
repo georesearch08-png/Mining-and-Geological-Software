@@ -1,6 +1,6 @@
 [package]
 name = "nw-app"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 
 [[bin]]
@@ -8,7 +8,7 @@ name = "NuggetWolf"
 path = "src/main.rs"
 
 [dependencies]
-nw-core = { version = "0.2.0", path = "../nw-core" }
+nw-core = { version = "0.3.0", path = "../nw-core" }
 bytemuck = { version = "1.25", features = ["derive"] }
 glam = "0.30"
 serde_json = "1"
