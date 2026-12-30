@@ -109,7 +109,7 @@ impl App {
             info(ui, "Jumlah blok", js::ribuan(m.n));
             info(ui, "Ukuran blok", &m.ukuran);
             if let Some(r) = &m.rot {
-                info(ui, "Rotasi", format!("bearing {}°", js::angka(js::r_fixed(r.b, 2))));
+                info(ui, "Rotasi", r.teks());
             }
             for (k, t) in ["E", "N", "Z"].iter().enumerate() {
                 info(ui, t, format!("{} – {}", js::angka(js::r_fixed(m.ext[2 * k], 1)), js::angka(js::r_fixed(m.ext[2 * k + 1], 1))));

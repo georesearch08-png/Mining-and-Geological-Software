@@ -391,10 +391,7 @@ pub struct Atap {
 impl Atap {
     pub fn dari(m: &Model, idx: &[u32], off: [f64; 2], tepi: f64) -> Option<Atap> {
         // blok terotasi: kotak pembatasnya
-        let h = |i: usize| {
-            let (a, b) = (m.sx[i] as f64 / 2.0, m.sy[i] as f64 / 2.0);
-            m.rot.as_ref().map_or([a, b], |r| [r.ex[0].abs() * a + r.ey[0].abs() * b, r.ex[1].abs() * a + r.ey[1].abs() * b])
-        };
+        let h = |i: usize| [m.jari(i, 0), m.jari(i, 1)];
         let kotak = |i: usize| {
             let (x, y, h) = (m.x[i] - off[0], m.y[i] - off[1], h(i));
             [x - h[0], x + h[0], y - h[1], y + h[1]]
@@ -419,7 +416,7 @@ impl Atap {
             let i = i as usize;
             let b = kotak(i);
             let sel = |v: f64, o: f64, n: usize| (((v - o) / c).floor().max(0.0) as usize).min(n - 1);
-            let atas = (m.z[i] + m.sz[i] as f64 / 2.0) as f32;
+            let atas = (m.z[i] + m.jari(i, 2)) as f32;
             for w in sel(b[2] - tepi, y0, ny)..=sel(b[3] + tepi, y0, ny) {
                 for u in sel(b[0] - tepi, x0, nx)..=sel(b[1] + tepi, x0, nx) {
                     let q = &mut z[w * nx + u];

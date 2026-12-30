@@ -253,7 +253,7 @@ def kasus_rotasi(pg, halaman, P):
     r = pg.evaluate(RINGKAS_RL, {'O': [O[0], O[1], 270.0], 'bytes': b, 'name': f.name})
     # ringkasan memuat semua blok, termasuk yang kadarnya kosong
     for nama, got, uji in (('bsLocal', r['lok'], None), ('bsStream di bawah topografi', r['arus'], lambda x, y, z: z <= 330 + .1 * (x - O[0]))):
-        h = MR.harapan(uji=uji, kosong=True)
+        h = MR.harapan(uji=uji, ringkas=True)
         ok = abs(got['vol'] / h['volume'] - 1) < 1e-9 and {int(k): round(v, 3) for k, v in got['bench'].items()} == {k: round(v, 3) for k, v in h['bench'].items()}
         cek('13e ringkasan per RL (%s): volume %.0f m3 (harus %.0f), per bench' % (nama, got['vol'], h['volume']), ok, '' if ok else got)
     A = pg.evaluate(SIDIK_BX)

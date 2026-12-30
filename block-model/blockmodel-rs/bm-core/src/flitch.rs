@@ -18,8 +18,13 @@ fn tambah(a: &mut f32, b: f64) {
 pub fn tengah(b: [f64; 2]) -> f64 {
     bulat((b[0] + b[1]) / 2.0 * 1000.0) / 1000.0
 }
+pub const MIRING: &str = "Block model ini miring (dari berkas .mdl). Flitch dan dig block belum mendukung model miring; pakai Reporting BM untuk volume dan kadarnya.";
+/// Model miring: selalu 0, blok tidak bertumpuk tegak di dalam flitch.
 /// `lyOv`: tebal blok di dalam flitch; mode bidang tengah = tinggi flitch bila blok memotong bidang itu
 pub fn tebal(m: &Model, i: usize, b: [f64; 2], komposit: bool) -> f64 {
+    if m.miring() {
+        return 0.0;
+    }
     let h = m.sz[i] as f64 / 2.0;
     let (lo, hi) = (m.z[i] - h, m.z[i] + h);
     if !komposit {
@@ -311,7 +316,7 @@ pub fn periksa(m: &Model, u: &Atur, s: &Setelan, b: [f64; 2]) -> Periksa {
         None => m.num.get(&u.attr).is_some_and(|a| (a[i] as f64).is_finite() && u.kelas_aktif().iter().any(|c| c.memuat(a[i] as f64))),
     };
     for i in 0..m.n {
-        let h = m.sz[i] as f64 / 2.0;
+        let h = m.jari(i, 2);
         let (z0, z1) = (m.z[i] - h, m.z[i] + h);
         r.lo = r.lo.min(z0);
         r.hi = r.hi.max(z1);

@@ -11,12 +11,14 @@ pub const MSAA: u32 = 4;
 const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 
 const SHADER: &str = r#"
+// potong: bidang iris (normal, jarak) untuk block model miring di penampang 2D; yang di depannya dibuang
 // op: x = opasitas; zw = ukuran layar (poin)
-struct U { mvp: mat4x4<f32>, sumbu: vec4<f32>, cahaya: vec4<f32>, op: vec4<f32> };
+struct U { mvp: mat4x4<f32>, sx: vec4<f32>, sy: vec4<f32>, sz: vec4<f32>, potong: vec4<f32>, cahaya: vec4<f32>, op: vec4<f32> };
 @group(0) @binding(0) var<uniform> u: U;
 struct V { @invariant @builtin(position) p: vec4<f32>, @location(0) c: vec4<f32> };
-// satu kotak per instansi: pusat, ukuran, warna. `sumbu` = arah sumbu x dan y model (block model terotasi)
-@vertex fn vs_kotak(@builtin(vertex_index) i: u32, @location(0) pos: vec3<f32>, @location(1) uk: vec3<f32>, @location(2) col: vec4<f32>) -> V {
+struct K { @invariant @builtin(position) p: vec4<f32>, @location(0) c: vec4<f32>, @location(1) j: f32 };
+// satu kotak per instansi: pusat, ukuran, warna. `sx`, `sy`, `sz` = arah sumbu model (block model terotasi)
+@vertex fn vs_kotak(@builtin(vertex_index) i: u32, @location(0) pos: vec3<f32>, @location(1) uk: vec3<f32>, @location(2) col: vec4<f32>) -> K {
   let sisi = i / 6u;
   var sudut = array<vec2<f32>, 6>(vec2(-0.5, -0.5), vec2(0.5, -0.5), vec2(0.5, 0.5), vec2(-0.5, -0.5), vec2(0.5, 0.5), vec2(-0.5, 0.5));
   let q = sudut[i % 6u];
@@ -29,9 +31,10 @@ struct V { @invariant @builtin(position) p: vec4<f32>, @location(0) c: vec4<f32>
     default: { k = vec3(q.x, q.y, t); n = vec3(0.0, 0.0, 1.0); }
   }
   let d = k * uk;
-  let w = vec3(u.sumbu.xy * d.x + u.sumbu.zw * d.y, d.z);
-  let nw = vec3(u.sumbu.xy * n.x + u.sumbu.zw * n.y, n.z);
-  var o: V;
+  let w = u.sx.xyz * d.x + u.sy.xyz * d.y + u.sz.xyz * d.z;
+  let nw = u.sx.xyz * n.x + u.sy.xyz * n.y + u.sz.xyz * n.z;
+  var o: K;
+  o.j = u.potong.w - dot(u.potong.xyz, pos + w);
   o.p = u.mvp * vec4<f32>(pos + w, 1.0);
   // cahaya.w = 0: warna rata (penampang 2D, supaya warnanya sama dengan legenda)
   let l = mix(1.0, 0.62 + 0.38 * abs(dot(nw, normalize(u.cahaya.xyz))), u.cahaya.w);
@@ -90,6 +93,10 @@ struct T { @builtin(position) p: vec4<f32>, @location(0) uv: vec2<f32> };
   let c = textureSample(gambar, penyaring, i.uv);
   if any(i.uv < vec2(0.0)) || any(i.uv > vec2(1.0)) { discard; }
   return vec4<f32>(c.rgb * u.op.x, u.op.x);
+}
+@fragment fn fs_kotak(i: K) -> @location(0) vec4<f32> {
+  if i.j < 0.0 { discard; }
+  return vec4<f32>(i.c.rgb * i.c.a, i.c.a);
 }
 @fragment fn fs(i: V) -> @location(0) vec4<f32> { return vec4<f32>(i.c.rgb * i.c.a, i.c.a); }
 "#;
@@ -175,7 +182,7 @@ struct Gpu {
 }
 
 fn seragam(dev: &wgpu::Device, bgl: &wgpu::BindGroupLayout) -> (wgpu::Buffer, wgpu::BindGroup) {
-    let b = dev.create_buffer(&wgpu::BufferDescriptor { label: None, size: 112, usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
+    let b = dev.create_buffer(&wgpu::BufferDescriptor { label: None, size: 160, usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
     let g = dev.create_bind_group(&wgpu::BindGroupDescriptor { label: None, layout: bgl, entries: &[wgpu::BindGroupEntry { binding: 0, resource: b.as_entire_binding() }] });
     (b, g)
 }
@@ -215,7 +222,7 @@ pub fn pasang(rs: &egui_wgpu::RenderState) {
             multisample: wgpu::MultisampleState { count: MSAA, ..Default::default() },
             fragment: Some(wgpu::FragmentState {
                 module: &sm,
-                entry_point: Some(if tek { "fs_tekstur" } else { "fs" }),
+                entry_point: Some(if tek { "fs_tekstur" } else if vs == "vs_kotak" { "fs_kotak" } else { "fs" }),
                 compilation_options: Default::default(),
                 targets: &[Some(wgpu::ColorTargetState {
                     format: rs.target_format,
@@ -258,7 +265,10 @@ pub fn pasang(rs: &egui_wgpu::RenderState) {
 /// Satu frame. Kotak dan lapisan hanya diunggah bila `versi` baru; ruas dan segitiga (sedikit) setiap frame.
 pub struct Gambar {
     pub mvp: Mat4,
-    pub sumbu: [f32; 4],
+    /// arah sumbu x, y, z blok
+    pub sumbu: [[f32; 3]; 3],
+    /// bidang iris [normal, jarak] terhadap `asal` kotak
+    pub potong: Option<[f32; 4]>,
     pub cahaya: bool,
     pub dua_d: bool,
     pub op: f32,
@@ -339,12 +349,15 @@ impl Gpu {
 }
 
 impl Gambar {
-    fn seragam(&self, mvp: &Mat4, op: f32) -> [f32; 28] {
-        let mut u = [0f32; 28];
+    fn seragam(&self, mvp: &Mat4, op: f32) -> [f32; 40] {
+        let mut u = [0f32; 40];
         u[..16].copy_from_slice(&mvp.to_cols_array());
-        u[16..20].copy_from_slice(&self.sumbu);
-        u[20..24].copy_from_slice(&[0.35, -0.45, 0.82, self.cahaya as u8 as f32]);
-        u[24..].copy_from_slice(&[op, 0.0, self.layar[0], self.layar[1]]);
+        for (k, e) in self.sumbu.iter().enumerate() {
+            u[16 + 4 * k..19 + 4 * k].copy_from_slice(e);
+        }
+        u[28..32].copy_from_slice(&self.potong.unwrap_or([0.0, 0.0, 0.0, 1.0]));
+        u[32..36].copy_from_slice(&[0.35, -0.45, 0.82, self.cahaya as u8 as f32]);
+        u[36..].copy_from_slice(&[op, 0.0, self.layar[0], self.layar[1]]);
         u
     }
 }

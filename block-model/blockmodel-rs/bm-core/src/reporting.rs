@@ -700,6 +700,9 @@ pub fn hitung(m: &Model, u: &AturBlok, o: &Atur, src: &Sumber, ganti: Option<&Ga
     };
     let perlu = z0.is_finite() || z1.is_finite() || poli.is_some() || ada_batas || o.domain_membatasi(m) || o.grup == Kelompok::Bench;
     let sub = perlu.then(|| SubMin::dari(m, u));
+    if m.rot.is_some() && o.proporsi && ada_batas {
+        return Err("Proporsi volume terhadap permukaan belum mendukung block model berotasi. Matikan pilihan proporsi: laporan memakai pusat sub-blok (cara Surpac).".into());
+    }
     let solid = matches!(o.domain, Domain::Solid(_));
     let (per_xy, mut n_kolom) = (cincin.is_some() || !sisi.is_empty() || solid, 0);
     // bagian terlapor: (blok, grup, ton, proporsi, dihitung sebagai blok)
@@ -715,7 +718,7 @@ pub fn hitung(m: &Model, u: &AturBlok, o: &Atur, src: &Sumber, ganti: Option<&Ga
         n_induk += (n != [1; 3]) as usize;
         if o.proporsi && ada_batas {
             n = subblok::batas(n);
-        } else if !per_xy {
+        } else if !per_xy && m.rot.is_none() {
             // hanya letak tegaknya yang menentukan
             (n[0], n[1]) = (1, 1);
         }
@@ -726,7 +729,31 @@ pub fn hitung(m: &Model, u: &AturBlok, o: &Atur, src: &Sumber, ganti: Option<&Ga
         // bagian volume yang lolos per grup; alasan sub-blok pertama bila tidak ada yang lolos
         let mut lolos: Vec<(Grup, f64)> = vec![];
         let (mut alasan, mut punya, mut potong) = (None, None, false);
-        if !(o.proporsi && ada_batas) {
+        if let Some(r) = &m.rot {
+            // blok berotasi: sub-blok dibagi di sumbu blok, pusatnya diputar ke lapangan, lalu dinilai satu per satu
+            if let Some(s) = &sub {
+                n_kolom += nc;
+                s.jaga(n_kolom)?;
+            }
+            for j in 0..nc {
+                let t = [j / (n[1] * n[2]), j / n[2] % n[1], j % n[2]];
+                let g = r.ke_lapangan(std::array::from_fn(|k| (t[k] as f64 + 0.5) * d[k] - b[k] / 2.0));
+                let [xw, yw, z] = std::array::from_fn(|k| c[k] + g[k]);
+                match nasib(i, [xw - src.off[0], yw - src.off[1], z], [xw, yw], d, &mut kolom) {
+                    Nasib::Buang(r) => drop(alasan.get_or_insert(r)),
+                    Nasib::Lolos(_) => match *punya.get_or_insert_with(|| milik(i)) {
+                        Err(r) => drop(alasan.get_or_insert(r)),
+                        Ok(_) => {
+                            let k = kunci(i, z);
+                            match lolos.iter_mut().find(|g| g.0 == k) {
+                                Some(g) => g.1 += 1.0,
+                                None => lolos.push((k, 1.0)),
+                            }
+                        }
+                    },
+                }
+            }
+        } else if !(o.proporsi && ada_batas) {
             // Per kolom XY: batas RL dan permukaan menjadi satu rentang Z, banyaknya pusat sub-blok di dalamnya dihitung langsung
             if let Some(s) = &sub {
                 n_kolom += n[0] * n[1];

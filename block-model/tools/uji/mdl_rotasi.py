@@ -80,15 +80,15 @@ def tulis(path, azimuth=120.0, dip=40.0, des=b'Model fiktif'):
     return out
 
 
-def harapan(azimuth=120.0, dip=40.0, uji=None, bench=5.0, kosong=False):
-    """Cara Surpac: tiap sub-blok terkecil dinilai dari pusatnya. uji(x, y, z) = lolos? Hanya blok berkadar, kecuali kosong=True
-    (kadar kosong dihitung 0).
+def harapan(azimuth=120.0, dip=40.0, uji=None, bench=5.0, ringkas=False):
+    """Cara Surpac: tiap sub-blok terkecil dinilai dari pusatnya. uji(x, y, z) = lolos? Hanya blok berkadar, kecuali ringkas=True
+    (ringkasan per RL: kadar kosong dihitung 0, dan pusat tepat di batas bench ikut bench di bawahnya).
     Hasil: volume, kadar tertimbang ton, volume per bench floor(z / bench)."""
     R, mn, V, A, per = matriks(azimuth, dip), ukuran(8), 0.0, 0.0, {}
     v = mn[0] * mn[1] * mn[2]
     for l, idx, au, _ in blok():
         if au == KOSONG:
-            if not kosong:
+            if not ringkas:
                 continue
             au = 0.0
         s = ukuran(l)
@@ -100,6 +100,31 @@ def harapan(azimuth=120.0, dip=40.0, uji=None, bench=5.0, kosong=False):
                     if uji is None or uji(x, y, z):
                         V += v
                         A += v * au
-                        q = math.floor(z / bench + 1e-9)
+                        q = math.ceil(z / bench - 1e-9) - 1 if ringkas else math.floor(z / bench + 1e-9)
                         per[q] = per.get(q, 0.0) + v
     return {'volume': V, 'au': A / V if V else 0.0, 'bench': per}
+
+
+# batas laporan untuk jawaban emas: topografi [z0, a, b] = z0 + a (x - ASAL x) + b (y - ASAL y); poligon di lapangan
+KOTAK = [[4950, 7950], [5200, 7950], [5200, 8300], [4950, 8300]]
+
+
+def lapor(dz=0.0):
+    """dz = geseran batas RL dan topografi"""
+    return {'seluruh': ({}, None), 'rl': ({'z1': 350 + dz}, lambda x, y, z: z <= 350 + dz),
+            'topo': ({'topo': [340 + dz, .1, -.05]}, lambda x, y, z: z <= 340 + dz + .1 * (x - ASAL[0]) - .05 * (y - ASAL[1])),
+            'poligon': ({'poly': KOTAK}, lambda x, y, z: 4950 < x < 5200 and 7950 < y < 8300)}
+
+
+if __name__ == '__main__':
+    import json
+    from pathlib import Path
+    d = Path(__file__).resolve().parents[2] / 'uji_emas' / 'rotasi'
+    J = []
+    for nama, az, dip, dz in (('miring', 120.0, 40.0, 0.0), ('bearing', 30.0, 0.0, 70.0)):  # yang tidak miring seluruhnya di RL 400 ke atas
+        B = tulis(d / ('rotasi_%s.mdl' % nama), az, dip)
+        J.append({'model': 'rotasi_%s' % nama, 'azimuth': az, 'dip': dip,
+                  'blok': [[*c, *s, None if a == KOSONG else a, r] for c, s, a, r in B],
+                  'lapor': [{'nama': k, 'batas': l, 'harap': harapan(az, dip, uji)} for k, (l, uji) in lapor(dz).items()],
+                  'ringkas': harapan(az, dip, lapor(dz)['topo'][1], ringkas=True)})
+    (d / 'jawaban_rotasi.json').write_text(json.dumps(J, indent=0), encoding='utf-8')

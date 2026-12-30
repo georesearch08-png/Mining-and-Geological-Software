@@ -372,12 +372,12 @@ impl IndeksZ {
         if m.n < 200_000 {
             return None;
         }
-        let bawah = |i: usize| m.z[i] - m.sz[i] as f64 / 2.0;
+        let bawah = |i: usize| m.z[i] - m.jari(i, 2);
         let (mut z0, mut z1, mut maks) = (f64::INFINITY, f64::NEG_INFINITY, 0f64);
         for i in 0..m.n {
             z0 = z0.min(bawah(i));
             z1 = z1.max(bawah(i));
-            maks = maks.max(m.sz[i] as f64);
+            maks = maks.max(2.0 * m.jari(i, 2));
         }
         if !(z1 - z0 < 1e6) {
             return None;
@@ -429,7 +429,7 @@ pub fn pilih(m: &Model, u: &Atur, zix: Option<&IndeksZ>, off: [f64; 2], k: &[Sla
     let w: Vec<[f64; 3]> = k
         .iter()
         .map(|q| match &m.rot {
-            Some(r) => [(q.n[0] * r.ex[0] + q.n[1] * r.ex[1]).abs(), (q.n[0] * r.ey[0] + q.n[1] * r.ey[1]).abs(), q.n[2].abs()],
+            Some(r) => r.sumbu().map(|e| (q.n[0] * e[0] + q.n[1] * e[1] + q.n[2] * e[2]).abs()),
             None => q.n.map(f64::abs),
         })
         .collect();
@@ -564,13 +564,10 @@ pub struct Sederhana {
 }
 
 /// Kubus yang digambar di 3D. Bila blok melebihi `batas`, blok digabung ke sel yang lebih besar, berwarna kelas dengan volume
-/// terbanyak; statistik tetap memakai blok asli. Pada model terotasi posisinya di kerangka model terhadap (ext[0], ext[2]).
+/// terbanyak; statistik tetap memakai blok asli. Pada model terotasi posisinya di kerangka model terhadap (ext[0], ext[2], 0) (`Model::ke_model3`).
 pub fn kubus(m: &Model, p: &Pilihan, batas: usize) -> (Vec<Kubus>, Option<Sederhana>) {
     let titik = |i: usize| match &m.rot {
-        Some(r) => {
-            let (dx, dy) = (m.x[i] - m.ext[0], m.y[i] - m.ext[2]);
-            [dx * r.ex[0] + dy * r.ex[1], dx * r.ey[0] + dy * r.ey[1], m.z[i]]
-        }
+        Some(_) => m.ke_model3([m.x[i], m.y[i], m.z[i]]),
         None => [m.x[i], m.y[i], m.z[i]],
     };
     let sisi = |i: usize| [m.sx[i] as f64, m.sy[i] as f64, m.sz[i] as f64];
@@ -580,9 +577,9 @@ pub fn kubus(m: &Model, p: &Pilihan, batas: usize) -> (Vec<Kubus>, Option<Sederh
     }
     let asal = match m.rot {
         // batas kerangka model = nilai terkecil semua blok, bukan hanya yang terpilih
-        Some(_) => (0..m.n).fold([1e18, 1e18, m.ext[4]], |a, i| {
+        Some(_) => (0..m.n).fold([1e18, 1e18, if m.miring() { 1e18 } else { m.ext[4] }], |a, i| {
             let t = titik(i);
-            [f64::min(a[0], t[0]), f64::min(a[1], t[1]), a[2]]
+            [f64::min(a[0], t[0]), f64::min(a[1], t[1]), f64::min(a[2], t[2])]
         }),
         None => [m.ext[0], m.ext[2], m.ext[4]],
     };

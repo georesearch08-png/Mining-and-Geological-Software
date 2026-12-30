@@ -4053,7 +4053,7 @@ SA.readMDL=async function(f,prog,opt){opt=opt||{};var H=opt.head||await SA.mdlHe
   alloc(cap);
   /* 0.24.129 (P08 4c): blok INDUK (tingkat < L) dipertahankan bila KOTAKNYA menyentuh area pit / topografi, bukan hanya pusatnya;
      pemotongan tepat dilakukan di laporan */
-  var lvMin=Q&&Q.miring?99:SA.mdlLv(H.hraw,H.nmB)||99;
+  var lvMin=Q&&Q.miring?99:ax?Math.max.apply(null,ax):SA.mdlLv(H.hraw,H.nmB)||99;
   var nRead=0,nZ=0,nPit=0,nTopo=0,nTopoOut=0,maxF=0,maxL=0,off=H.data,CH=SA.MDL_CH,done=false,lastY=Date.now();
   /* 0.24.83: opt.maxN = batas blok yang disimpan; kelebihannya hanya dihitung per RL puncak blok (HB, pias 0,25 m) supaya memori tidak habis */
   /* 0.24.84: opt.scan(cx,cy,cz,level,VAL) = pindai saja; blok TIDAK disimpan (nilai atribut blok itu di VAL[k][0]). Dipakai
