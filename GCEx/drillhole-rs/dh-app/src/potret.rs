@@ -239,7 +239,7 @@ const ADEGAN: [Adegan; 56] = [
         k.pasang_kelas(o);
         let r = k.lapor.atur.as_mut().unwrap();
         (r.grup, r.kat_attr) = (dh_core::reporting::Kelompok::Kategori, dh_core::kelas::ATRIBUT.into());
-        r.cutoff = "0; 0,5; 1; 2; 3".into();
+        r.cutoff = "0, 0.5, 1, 2, 3".into();
         k.hitung_lapor(&Default::default());
     }),
     ("55-inggris-3d", |a| a.ke_tab(Tab::Split)),

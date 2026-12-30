@@ -74,7 +74,7 @@ Sengaja disalin, bukan dirujuk: tiap software di repo ini berdiri sendiri.
 - Validasi silang skenario dengan batas soft tidak mengeluarkan komposit yang letaknya persis sama, jadi hasilnya cenderung terlalu baik. Sama dengan HTML.
 - Reporting: atribut `ppm` dan `%` ditebak dari isinya (HTML menganggap Zn dan Cu selalu %), dan SG tidak ikut sebagai kadar. "[DTM]" hanya ditulis
   untuk permukaan yang memang DTM. Aturan batas permukaan mengikuti `../spesifikasi/03_BATAS_PERMUKAAN.md` bagian 4.
-- Cut-off `0,5` dibaca setengah; HTML membacanya sebagai 0 dan 5. Pemisahnya titik koma, spasi, atau koma berspasi.
+- Cut-off `0,5` yang diketik menjadi setengah; HTML membacanya sebagai 0 dan 5. Cut-off dari proyek HTML tetap dibaca seperti di HTML. Pemisahnya titik koma, spasi, atau koma berspasi.
 - Laporan pit dan progres jalan di native. Di HTML 0.25.2 halaman itu selalu gagal: satu komentar tidak ditutup di `web-src/rppit.js`.
 - Klasifikasi: ambangnya tersimpan bersama block model (`clsO`, sama dengan HTML); kelasnya disusun ulang saat proyek dibuka. Grafiknya dua
   bidang (tonase bertumpuk, kadar) tanpa sumbu ganda.

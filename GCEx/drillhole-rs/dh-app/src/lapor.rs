@@ -464,7 +464,7 @@ impl Kerja {
             } else {
                 ui.data_mut(|d| d.remove_temp::<String>(id));
                 if r.lost_focus() && isi != rapi {
-                    o.cutoff = rp::cutoff(&isi).iter().map(|v| js::angka(*v)).collect::<Vec<_>>().join(", ");
+                    o.cutoff = rp::cutoff_ketikan(&isi);
                 }
             }
         });

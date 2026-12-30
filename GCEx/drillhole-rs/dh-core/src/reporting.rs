@@ -479,14 +479,14 @@ impl Atur {
     }
 }
 pub fn cutoff(t: &str) -> Vec<f64> {
-    // koma di dalam satu angka = desimal (`0,5; 1`), koma lain = pemisah seperti di HTML (`0, 0.3, 1`); HTML membaca `0,5` sebagai 0 dan 5
-    let mut c: Vec<f64> = vec![];
-    for k in t.split([';', ' ']).map(|k| k.trim_matches(',')) {
-        let k = if k.matches(',').count() == 1 && !k.contains('.') { k.replace(',', ".") } else { k.into() };
-        c.extend(k.split(',').map(js::parse_float).filter(|v| v.is_finite()));
-    }
+    let mut c: Vec<f64> = t.split([';', ',', ' ']).map(js::parse_float).filter(|v| v.is_finite()).collect();
     c.sort_by(f64::total_cmp);
     if c.is_empty() { vec![0.0] } else { c }
+}
+/// Ketikan pengguna menjadi teks yang dibaca sama oleh `cutoff` dan HTML. Koma di dalam satu angka = desimal (`0,5; 1`), koma lain = pemisah.
+pub fn cutoff_ketikan(t: &str) -> String {
+    let t = t.split([';', ' ']).map(|k| k.trim_matches(',')).map(|k| if k.matches(',').count() == 1 && !k.contains('.') { k.replace(',', ".") } else { k.into() });
+    cutoff(&t.collect::<Vec<_>>().join(" ")).into_iter().map(js::angka).collect::<Vec<_>>().join(", ")
 }
 
 // ---------- hasil ----------
@@ -1407,11 +1407,8 @@ impl HasilPit {
 mod uji {
     #[test]
     fn batas_cutoff() {
-        assert_eq!(super::cutoff("0; 0,5; 1"), [0.0, 0.5, 1.0]);
-        assert_eq!(super::cutoff("0, 0.3, 1"), [0.0, 0.3, 1.0]);
-        assert_eq!(super::cutoff("2;0.5"), [0.5, 2.0]);
-        assert_eq!(super::cutoff("0,5"), [0.5]);
-        assert_eq!(super::cutoff("0,1,2"), [0.0, 1.0, 2.0]);
-        assert_eq!(super::cutoff(""), [0.0]);
+        for (t, h) in [("0; 0,5; 1", "0, 0.5, 1"), ("0, 0.3, 1", "0, 0.3, 1"), ("2;0.5", "0.5, 2"), ("0,5", "0.5"), ("0,1,2", "0, 1, 2"), ("", "0")] {
+            assert_eq!(super::cutoff_ketikan(t), h);
+        }
     }
 }
