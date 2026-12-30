@@ -13,9 +13,9 @@ Tanda: **[bukti]** menunggu hasil Surpac Anda, **[kode]** bisa dikerjakan sekara
 | A5 | *Partial percentage* belum ada; pecahan per tingkat ketelitian belum diketahui | bukti | P09 |
 | A6 | Jejak lubang memakai cara tangen; Surpac kemungkinan memakai cara lain (uji D) | bukti | P09 |
 | A7 | Cocokkan Reporting satu bulan nyata dengan Surpac sesudah blok induk dipecah. **Dikerjakan di komputer Anda**, data tidak masuk repo | bukti | manual |
-| A8 | Rotasi di `.mdl` belum dibaca. Butuh `uji_b.mdl` yang disimpan Surpac | bukti | P10 |
+| A8 | Rotasi di `.mdl` belum dibaca; ditolak dengan pesan jelas. Butuh `uji_b.mdl` yang disimpan Surpac | bukti | P10 |
 | A9 | Bearing bawaan Surpac (0 atau 90) belum dicatat; aplikasi menganggap 90 = tidak diputar | bukti | P10 |
-| A10 | Ukuran minimum dari header `.mdl` asli Surpac belum diperiksa (akar ÷ 2ᴸ hanya terbukti pada berkas GC-Ex). Buka satu `.mdl` Surpac di aplikasi, lalu kirim ukuran dan peringatan di kotak *Sub-blok minimum* panel Block Model | bukti | P08 |
+| A10 | Ukuran minimum dari header `.mdl` asli Surpac belum diperiksa (akar ÷ 2ᴸ terbukti pada berkas GC-Ex dan ekspor Leapfrog Geo; sejak 0.25.5 L = int32 ketiga sesudah deskripsi model). Buka satu `.mdl` Surpac di aplikasi, lalu kirim ukuran dan peringatan di kotak *Sub-blok minimum* panel Block Model | bukti | P08 |
 | A11 | Hasil kriging per blok belum pernah dibandingkan bobot demi bobot dengan Surpac | bukti | P09 |
 | A12 | Laporan poligon bertumpang-tindih saat proyek dibuka dari folder: belum tereproduksi. Catatan: `rujukan/KEPUTUSAN_BERLAKU.md` bagian 10 | kode | P11 |
 | A13 | Rekonsiliasi kadar GC lama dan hasil estimasi baru per periode belum ada | putusan | P11 |

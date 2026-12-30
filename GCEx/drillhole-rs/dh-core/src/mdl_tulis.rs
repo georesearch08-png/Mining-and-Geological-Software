@@ -141,8 +141,8 @@ fn kepala_asli(m: &Model) -> Option<(Kepala, Vec<String>)> {
     baru.push(Atribut::real("klasifikasi_kode", 0, 0.0));
     baru.push(Atribut::teks("klasifikasi", "-"));
     baru.retain(|a| (m.num.contains_key(&a.dari) || m.kat.contains_key(&a.dari)) && !atribut.iter().any(|b| b.nama.eq_ignore_ascii_case(&a.nama)));
-    // jumlah atribut 90 byte sesudah nama model; definisi baru sebelum penutup 4 byte
-    let (p, akhir) = (nama[1] + 90, h.len() - 4);
+    // jumlah atribut 88 byte (3 int32, 9 float64, rotasi) sesudah deskripsi model; definisi baru sebelum penutup 4 byte
+    let (p, akhir) = (crate::subblok::letak_angka(&h, nama[1]) + 88, h.len() - 4);
     let n = i32::from_be_bytes(h.get(p..p + 4)?.try_into().ok()?) + baru.len() as i32;
     h[p..p + 4].copy_from_slice(&n.to_be_bytes());
     h.splice(akhir..akhir, baru.iter().flat_map(Atribut::definisi));
