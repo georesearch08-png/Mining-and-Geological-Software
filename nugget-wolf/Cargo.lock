@@ -1341,15 +1341,19 @@ dependencies = [
 
 [[package]]
 name = "nw-app"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "bytemuck",
  "eframe",
+ "epaint_default_fonts",
  "glam",
  "js-sys",
+ "miniz_oxide 0.8.9",
  "nw-core",
+ "png",
  "rfd",
  "serde_json",
+ "skrifa",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
@@ -1359,7 +1363,7 @@ dependencies = [
 
 [[package]]
 name = "nw-core"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "libm",
  "serde",

@@ -251,11 +251,11 @@ impl App {
     /// Kelas tiap blok dari mutu kriging unsur penentu.
     pub fn isi_kelas(&mut self) {
         let a = self.par.ambang;
-        let nilai = |m: &Option<Mutu>, pas: &str| Some(a.nilai(pas.parse().ok()?, m.as_ref()?));
+        let nilai = |m: &Option<Mutu>| Some(a.nilai(m.as_ref()?));
         self.golongan = if self.unsur_kelas() == self.par.unsur {
-            self.mutu.iter().zip(&self.b.isi).map(|(m, b)| nilai(m, &b.pas)).collect()
+            self.mutu.iter().map(nilai).collect()
         } else {
-            self.lembar.iter().find(|l| l.unsur == self.par.unsur_kelas).map_or(vec![], |l| l.mutu.iter().zip(&l.nilai).map(|(m, n)| nilai(m, &n.1)).collect())
+            self.lembar.iter().find(|l| l.unsur == self.par.unsur_kelas).map_or(vec![], |l| l.mutu.iter().map(nilai).collect())
         };
         self.golongan.resize(self.b.isi.len(), None);
         self.kelas_lama();

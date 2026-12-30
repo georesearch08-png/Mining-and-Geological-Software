@@ -71,7 +71,7 @@ impl App {
             }
         });
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Sub-blok minimum").color(tema::REDUP));
+            ui.label(RichText::new("Sub-blok minimum").color(tema::redup()));
             let nama = |s: u8| if s == 0 { "tanpa sub-blok".to_string() } else { format!("÷{}: {}", 1 << s, ukuran(self.par.blok().map(|u| u / (1u32 << s) as f64))) };
             let kini = nama(self.par.sub.min(MAKS_SUB));
             let pilihan: Vec<String> = (0..=MAKS_SUB).map(nama).collect();
@@ -130,7 +130,7 @@ impl App {
             catatan(ui, "Terisi sendiri dari sebaran data bor sesudah collar atau komposit dibuka.");
         }
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Boundary").color(tema::REDUP));
+            ui.label(RichText::new("Boundary").color(tema::redup()));
             ui.label(if self.par.poligon.is_empty() { "tidak ada".to_string() } else { self.par.poligon.len().to_string() });
             if ui.button("Gambar di peta").clicked() {
                 self.tab = Tab::Aoi;
@@ -182,7 +182,7 @@ impl App {
 
     /// Peta dari atas: bor, tepi wireframe, AOI, dan poligon yang digambar.
     pub(crate) fn isi_denah(&mut self, ui: &mut Ui) {
-        egui::Panel::top("alat_denah").frame(egui::Frame::new().fill(tema::PANEL).inner_margin(egui::Margin::symmetric(12, 7))).show(ui, |ui| {
+        egui::Panel::top("alat_denah").frame(egui::Frame::new().fill(tema::panel()).inner_margin(egui::Margin::symmetric(12, 7))).show(ui, |ui| {
             ui.horizontal_wrapped(|ui| {
                 if let Some(g) = &mut self.denah.gambar {
                     let n = g.len();
@@ -255,9 +255,9 @@ impl App {
                 let v = i as f64 * l;
                 let q = if d == 0 { s([v, tengah[1]]) } else { s([tengah[0], v]) };
                 let (u, w) = if d == 0 { (pos2(q.x, r.top()), pos2(q.x, r.bottom())) } else { (pos2(r.left(), q.y), pos2(r.right(), q.y)) };
-                p.line_segment([u, w], Stroke::new(1.0, tema::BD.gamma_multiply(0.6)));
+                p.line_segment([u, w], Stroke::new(1.0, tema::bd().gamma_multiply(0.6)));
                 let t = ribuan(v, if l < 1.0 { 1 } else { 0 });
-                if d == 0 { p.text(pos2(q.x + 3.0, r.bottom() - 3.0), Align2::LEFT_BOTTOM, t, kecil.clone(), tema::REDUP) } else { p.text(pos2(r.left() + 4.0, q.y - 2.0), Align2::LEFT_BOTTOM, t, kecil.clone(), tema::REDUP) };
+                if d == 0 { p.text(pos2(q.x + 3.0, r.bottom() - 3.0), Align2::LEFT_BOTTOM, t, kecil.clone(), tema::redup()) } else { p.text(pos2(r.left() + 4.0, q.y - 2.0), Align2::LEFT_BOTTOM, t, kecil.clone(), tema::redup()) };
             }
         }
         let siluet = self.denah.siluet.get_or_insert_with(|| self.mesh.iter().map(siluet).collect());
@@ -271,22 +271,22 @@ impl App {
             if self.bor.collar.is_empty() { self.k.isi.iter().filter(|k| k.lubang.is_empty() || ada.insert(&k.lubang)).map(|k| [k.p[0], k.p[1]]).collect() } else { self.bor.collar.iter().map(|c| [c.p[0], c.p[1]]).collect() }
         });
         for h in lubang.iter().map(|h| s(*h)).filter(|h| r.contains(*h)) {
-            p.circle_filled(h, 2.5, tema::TX);
+            p.circle_filled(h, 2.5, tema::tx());
         }
         if let Some(a) = aoi {
             let q = [[a[0], a[2]], [a[1], a[2]], [a[1], a[3]], [a[0], a[3]], [a[0], a[2]]].map(s);
-            p.extend(egui::Shape::dashed_line(&q, Stroke::new(1.5, tema::EMAS), 7.0, 5.0));
+            p.extend(egui::Shape::dashed_line(&q, Stroke::new(1.5, tema::emas()), 7.0, 5.0));
         }
         for g in &self.par.poligon {
-            p.add(egui::Shape::closed_line(g.iter().map(|q| s(*q)).collect(), Stroke::new(2.0, tema::PRI)));
+            p.add(egui::Shape::closed_line(g.iter().map(|q| s(*q)).collect(), Stroke::new(2.0, tema::pri())));
         }
         if let Some(g) = &self.denah.gambar {
             let mut t: Vec<Pos2> = g.iter().map(|q| s(*q)).collect();
-            t.iter().for_each(|t| { p.circle_filled(*t, 4.0, tema::PRI); });
+            t.iter().for_each(|t| { p.circle_filled(*t, 4.0, tema::pri()); });
             t.extend(resp.hover_pos());
-            p.add(egui::Shape::line(t, Stroke::new(2.0, tema::PRI)));
+            p.add(egui::Shape::line(t, Stroke::new(2.0, tema::pri())));
         }
-        p.text(r.right_top() + vec2(-12.0, 10.0), Align2::RIGHT_TOP, "Titik = lubang bor · garis putus emas = AOI · biru = boundary", kecil, tema::REDUP);
+        p.text(r.right_top() + vec2(-12.0, 10.0), Align2::RIGHT_TOP, "Titik = lubang bor · garis putus emas = AOI · biru = boundary", kecil, tema::redup());
     }
 
     // ------------------------------------------------------------ klasifikasi
@@ -298,7 +298,7 @@ impl App {
         if !self.lembar.is_empty() {
             let kini = self.unsur_kelas().to_string();
             ui.horizontal(|ui| {
-                ui.label(RichText::new("Menurut kriging unsur").color(tema::REDUP));
+                ui.label(RichText::new("Menurut kriging unsur").color(tema::redup()));
                 egui::ComboBox::from_id_salt("ukelas").selected_text(&kini).show_ui(ui, |ui| {
                     for u in self.daftar_unsur() {
                         if ui.selectable_label(u == kini, &u).clicked() {
@@ -315,7 +315,7 @@ impl App {
                 ui.colored_label(c, "■");
                 ui.label(tebal(n));
             });
-            ubah |= isian(ui, "Pass paling besar", &mut s.pass, 0.1, 1..=5, "");
+            ubah |= isian(ui, "Jarak paling jauh", &mut s.jarak, 0.05, 0.1..=5.0, " × range");
             ubah |= isian(ui, "Komposit paling sedikit", &mut s.komposit, 0.1, 1..=40, "");
             ubah |= isian(ui, "Slope of regression paling kecil", &mut s.sor, 0.01, 0.0..=1.0, "");
             ubah |= isian(ui, "Lubang paling sedikit", &mut s.lubang, 0.1, 1..=20, "");
@@ -335,7 +335,7 @@ impl App {
     pub(crate) fn isi_klasifikasi(&mut self, ui: &mut Ui) {
         ui.label(tebal("Tonase per kelas").size(17.0));
         if self.golongan.iter().all(|k| k.is_none()) {
-            return catatan(ui, "Jalankan kriging dulu. Kelas dihitung dari jumlah komposit, jumlah lubang, pass, slope of regression, dan spasi bor tiap blok, jadi tidak bisa dinilai dari CSV block model.");
+            return catatan(ui, "Jalankan kriging dulu. Kelas dihitung dari jumlah komposit dan lubang di dalam jarak tertentu, slope of regression, dan spasi bor tiap blok, jadi tidak bisa dinilai dari CSV block model.");
         }
         if let Some((n, m)) = self.kelas_mentok() {
             awas(ui, format!("{n}: pass 1 hanya memakai {m} komposit, di bawah syarat Indicated ({}), jadi bloknya pasti Inferred. Setel otomatis sengaja mengurangi komposit supaya varians cocok dengan SMU. Untuk klasifikasi, naikkan maksimum komposit di panel Kriging, lalu Jalankan apa adanya.", self.par.ambang.indicated.komposit));
@@ -367,7 +367,7 @@ impl App {
             ui.end_row();
             for (k, blok, ton, l) in t {
                 ui.horizontal(|ui| {
-                    ui.colored_label(k.map_or(tema::REDUP, |k| WARNA_GOLONGAN[k as usize]), "■");
+                    ui.colored_label(k.map_or(tema::redup(), |k| WARNA_GOLONGAN[k as usize]), "■");
                     ui.label(k.map_or("Belum dinilai", Kelas::nama));
                 });
                 ui.monospace(nw_core::js::ribuan(*blok));
@@ -432,7 +432,7 @@ impl App {
     fn isi_rata(&mut self, ui: &mut Ui) {
         let (h, sat) = (self.hasil.as_ref().unwrap(), self.par.satuan());
         ui.label(tebal(format!("Rata-rata {} ({sat})", self.par.unsur)).size(17.0));
-        let sel = |ui: &mut Ui, v: f64| { ui.label(RichText::new(persen(v * 100.0, 1)).monospace().color(if v.abs() > 0.05 { tema::AWAS } else { tema::TX })); };
+        let sel = |ui: &mut Ui, v: f64| { ui.label(RichText::new(persen(v * 100.0, 1)).monospace().color(if v.abs() > 0.05 { tema::awas() } else { tema::tx() })); };
         egui::Grid::new("vrata").striped(true).spacing([18.0, 6.0]).show(ui, |ui| {
             for t in ["Domain", "Kriging", "Nearest neighbour", "Selisih", "Komposit", "Selisih", "Volume blok (m³)", "Volume wireframe (m³)", "Selisih"] {
                 ui.label(tebal(t));
@@ -488,12 +488,12 @@ impl App {
         let w = ui.clip_rect().width().min(ui.available_width()) - 12.0;
         ui.allocate_ui(vec2(w, 0.0), |ui| {
             grafik::sebar(ui, 300.0, sumbu, &format!("{} ({})", self.par.unsur, self.par.satuan()), &[
-                Seri { nama: "Kriging", warna: tema::PRI, garis: true, putus: false, titik: kr },
+                Seri { nama: "Kriging", warna: tema::pri(), garis: true, putus: false, titik: kr },
                 Seri { nama: "Nearest neighbour", warna: NN, garis: true, putus: true, titik: nn },
-                Seri { nama: "Komposit", warna: tema::EMAS, garis: false, putus: false, titik: ko },
+                Seri { nama: "Komposit", warna: tema::emas(), garis: false, putus: false, titik: ko },
             ], true, None, None, Tanda::Otomatis, Tanda::Otomatis);
             ui.add_space(6.0);
-            grafik::sebar(ui, 170.0, sumbu, "Jumlah komposit", &[Seri { nama: "", warna: tema::EMAS, garis: true, putus: false, titik: l.iter().map(|s| [s.s, s.n_komposit as f64]).collect() }], true, None, None, Tanda::Otomatis, Tanda::Otomatis);
+            grafik::sebar(ui, 170.0, sumbu, "Jumlah komposit", &[Seri { nama: "", warna: tema::emas(), garis: true, putus: false, titik: l.iter().map(|s| [s.s, s.n_komposit as f64]).collect() }], true, None, None, Tanda::Otomatis, Tanda::Otomatis);
         });
         catatan(ui, format!("Tiap titik = rata-rata satu irisan selebar {} m, berbobot volume blok. Garis kriging semestinya mengikuti arah naik turun nearest neighbour dengan ayunan lebih halus; irisan dengan sedikit komposit boleh menyimpang.", angka(lebar)));
     }
@@ -522,7 +522,7 @@ impl App {
                 ui.monospace(nw_core::js::ribuan(r.tertaksir));
                 ui.monospace(angka(r.rata_benar));
                 ui.monospace(angka(r.rata_taksir));
-                ui.label(RichText::new(persen(r.bias() * 100.0, 1)).monospace().color(if r.bias().abs() > 0.05 { tema::AWAS } else { tema::TX }));
+                ui.label(RichText::new(persen(r.bias() * 100.0, 1)).monospace().color(if r.bias().abs() > 0.05 { tema::awas() } else { tema::tx() }));
                 [r.rmse, r.r, r.regresi, r.baku].into_iter().for_each(|v| { ui.monospace(ribuan(v, 2)); });
                 ui.end_row();
             }
@@ -535,8 +535,8 @@ impl App {
         let w = ui.clip_rect().width().min(ui.available_width()) - 12.0;
         ui.allocate_ui(vec2(w, 0.0), |ui| {
             grafik::sebar(ui, 320.0, &format!("Taksiran ({})", self.par.satuan()), "Sebenarnya", &[
-                Seri { nama: "Komposit", warna: tema::PRI, garis: false, putus: false, titik },
-                Seri { nama: "Taksiran = sebenarnya", warna: tema::EMAS, garis: true, putus: true, titik: vec![[0.0, 0.0], [maks, maks]] },
+                Seri { nama: "Komposit", warna: tema::pri(), garis: false, putus: false, titik },
+                Seri { nama: "Taksiran = sebenarnya", warna: tema::emas(), garis: true, putus: true, titik: vec![[0.0, 0.0], [maks, maks]] },
             ], true, None, None, Tanda::Otomatis, Tanda::Otomatis);
         });
         catatan(ui, "Yang diharapkan: selisih rata-rata mendekati 0 %, kemiringan mendekati 1, dan galat baku² mendekati 1. Galat baku² jauh di atas 1 berarti varians kriging terlalu optimis, biasanya karena nugget terlalu kecil. Korelasi rendah wajar pada emas dengan nugget tinggi.");

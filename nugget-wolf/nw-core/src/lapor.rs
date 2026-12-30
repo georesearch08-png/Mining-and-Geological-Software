@@ -191,9 +191,9 @@ pub fn tonase(b: &[Blok], t: &Tanda, l: &[Lembar], density: &[f64], kelas: &[Opt
 }
 /// Laporan tonase per domain dan kelas untuk satu unsur acuan, di setiap cut-off.
 pub fn sumber_daya(b: &[Blok], t: &Tanda, l: &[Lembar], density: &[f64], kelas: &[Option<Kelas>], acuan: usize, cutoff: &[f64], a: &Ambang) -> String {
-    let mut o = format!("Nugget Wolf {}\nBahan pertimbangan Competent Person, bukan pernyataan Mineral Resource (JORC / KCMI)\nCut-off memakai,{}\n\nKelas,Pass paling besar,Komposit paling sedikit,Slope of regression,Lubang paling sedikit,Spasi bor paling besar (m)\n", env!("CARGO_PKG_VERSION"), petik(l[acuan].unsur));
+    let mut o = format!("Nugget Wolf {}\nBahan pertimbangan Competent Person, bukan pernyataan Mineral Resource (JORC / KCMI)\nCut-off memakai,{}\n\nKelas,Jarak paling jauh (x range),Komposit paling sedikit,Slope of regression,Lubang paling sedikit,Spasi bor paling besar (m)\n", env!("CARGO_PKG_VERSION"), petik(l[acuan].unsur));
     for (n, s) in [("Measured", a.measured), ("Indicated", a.indicated)] {
-        let _ = writeln!(o, "{n},{},{},{},{},{}", s.pass, s.komposit, s.sor, s.lubang, s.spasi);
+        let _ = writeln!(o, "{n},{},{},{},{},{}", s.jarak, s.komposit, s.sor, s.lubang, s.spasi);
     }
     o.push_str("Inferred,blok terisi lainnya\n\nCut-off,Domain,Kelas,Blok,Volume (m3),Ton");
     for l in l {

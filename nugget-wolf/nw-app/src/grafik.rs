@@ -39,14 +39,14 @@ pub fn ribuan(v: f64, d: usize) -> String {
 pub fn garis(ui: &mut egui::Ui, tinggi: f32, judul_x: &str, judul_y: &str, l: &[Garis], tegak: Option<(f64, &str)>, pita: Option<(usize, usize)>) {
     let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width().max(160.0), tinggi), Sense::hover());
     let p = ui.painter_at(r);
-    p.rect_filled(r, 4.0, tema::PANEL);
+    p.rect_filled(r, 4.0, tema::panel());
     let kecil = FontId::proportional(11.0);
     let g = Rect::from_min_max(r.min + vec2(58.0, 26.0), r.max - vec2(18.0, 42.0));
     let semua = || l.iter().flat_map(|l| &l.titik).filter(|t| t[0].is_finite() && t[1].is_finite());
     let xs = semua().fold((f64::INFINITY, f64::NEG_INFINITY), |a, t| (a.0.min(t[0]), a.1.max(t[0])));
     let ym = semua().map(|t| t[1]).fold(0.0, f64::max) * 1.06;
-    p.text(r.min + vec2(10.0, 7.0), Align2::LEFT_TOP, judul_y, kecil.clone(), tema::REDUP);
-    p.text(pos2(g.center().x, r.bottom() - 5.0), Align2::CENTER_BOTTOM, judul_x, kecil.clone(), tema::REDUP);
+    p.text(r.min + vec2(10.0, 7.0), Align2::LEFT_TOP, judul_y, kecil.clone(), tema::redup());
+    p.text(pos2(g.center().x, r.bottom() - 5.0), Align2::CENTER_BOTTOM, judul_x, kecil.clone(), tema::redup());
     if !(xs.1 > xs.0 && ym > 0.0) {
         return;
     }
@@ -54,19 +54,19 @@ pub fn garis(ui: &mut egui::Ui, tinggi: f32, judul_x: &str, judul_y: &str, l: &[
     let s = langkah(ym, (g.height() / 32.0).max(2.0) as f64);
     for i in 0..=(ym / s) as usize {
         let y = ke([xs.0, i as f64 * s]).y;
-        p.hline(g.x_range(), y, Stroke::new(1.0, tema::BD));
-        p.text(pos2(g.left() - 6.0, y), Align2::RIGHT_CENTER, ribuan(i as f64 * s, desimal(s)), kecil.clone(), tema::REDUP);
+        p.hline(g.x_range(), y, Stroke::new(1.0, tema::bd()));
+        p.text(pos2(g.left() - 6.0, y), Align2::RIGHT_CENTER, ribuan(i as f64 * s, desimal(s)), kecil.clone(), tema::redup());
     }
     let s = langkah(xs.1 - xs.0, (g.width() / 60.0).max(2.0) as f64);
     for i in (xs.0 / s).ceil() as i64..=(xs.1 / s).floor() as i64 {
         let x = ke([i as f64 * s, 0.0]).x;
-        p.vline(x, egui::Rangef::new(g.bottom(), g.bottom() + 4.0), Stroke::new(1.0, tema::GARIS));
-        p.text(pos2(x, g.bottom() + 6.0), Align2::CENTER_TOP, ribuan(i as f64 * s, desimal(s)), kecil.clone(), tema::REDUP);
+        p.vline(x, egui::Rangef::new(g.bottom(), g.bottom() + 4.0), Stroke::new(1.0, tema::garis()));
+        p.text(pos2(x, g.bottom() + 6.0), Align2::CENTER_TOP, ribuan(i as f64 * s, desimal(s)), kecil.clone(), tema::redup());
     }
     if let Some((x, t)) = tegak.filter(|t| t.0 >= xs.0 && t.0 <= xs.1) {
         let x = ke([x, 0.0]).x;
-        p.extend(egui::Shape::dashed_line(&[pos2(x, g.top()), pos2(x, g.bottom())], Stroke::new(1.0, tema::REDUP), 4.0, 4.0));
-        p.text(pos2(x + 4.0, g.top()), Align2::LEFT_TOP, t, kecil.clone(), tema::REDUP);
+        p.extend(egui::Shape::dashed_line(&[pos2(x, g.top()), pos2(x, g.bottom())], Stroke::new(1.0, tema::redup()), 4.0, 4.0));
+        p.text(pos2(x + 4.0, g.top()), Align2::LEFT_TOP, t, kecil.clone(), tema::redup());
     }
     if let Some((a, b)) = pita {
         let (a, b) = (&l[a], &l[b]);
@@ -82,14 +82,14 @@ pub fn garis(ui: &mut egui::Ui, tinggi: f32, judul_x: &str, judul_y: &str, l: &[
     }
     let mut x = r.right() - 12.0;
     for l in l.iter().rev() {
-        let t = p.text(pos2(x, r.top() + 7.0), Align2::RIGHT_TOP, l.nama, kecil.clone(), tema::TX);
+        let t = p.text(pos2(x, r.top() + 7.0), Align2::RIGHT_TOP, l.nama, kecil.clone(), tema::tx());
         let (a, b, st) = (pos2(t.left() - 21.0, t.center().y), pos2(t.left() - 5.0, t.center().y), Stroke::new(3.0, l.warna));
         if l.putus { p.extend(egui::Shape::dashed_line(&[a, b], st, 4.0, 2.0)) } else { p.line_segment([a, b], st); }
         x = t.left() - 32.0;
     }
     let Some(k) = resp.hover_pos().filter(|k| g.expand(6.0).contains(*k)) else { return };
     let Some(d) = l.first().and_then(|l| l.titik.iter().min_by(|a, b| (ke(**a).x - k.x).abs().total_cmp(&(ke(**b).x - k.x).abs()))) else { return };
-    p.vline(ke(*d).x, g.y_range(), Stroke::new(1.0, tema::GARIS));
+    p.vline(ke(*d).x, g.y_range(), Stroke::new(1.0, tema::garis()));
     resp.on_hover_ui_at_pointer(|ui| {
         ui.label(tema::tebal(format!("{judul_x} {}", angka(d[0]))));
         for l in l {
@@ -121,11 +121,11 @@ pub enum Tanda {
 pub fn sebar(ui: &mut egui::Ui, tinggi: f32, judul_x: &str, judul_y: &str, l: &[Seri], dari_nol: bool, datar: Option<(f64, &str)>, tegak: Option<(f64, &str)>, tx: Tanda, ty: Tanda) {
     let (r, _) = ui.allocate_exact_size(vec2(ui.available_width().max(160.0), tinggi), Sense::hover());
     let p = ui.painter_at(r);
-    p.rect_filled(r, 4.0, tema::PANEL);
+    p.rect_filled(r, 4.0, tema::panel());
     let kecil = FontId::proportional(11.0);
     let g = Rect::from_min_max(r.min + vec2(58.0, 26.0), r.max - vec2(18.0, 42.0));
-    p.text(r.min + vec2(10.0, 7.0), Align2::LEFT_TOP, judul_y, kecil.clone(), tema::REDUP);
-    p.text(pos2(g.center().x, r.bottom() - 5.0), Align2::CENTER_BOTTOM, judul_x, kecil.clone(), tema::REDUP);
+    p.text(r.min + vec2(10.0, 7.0), Align2::LEFT_TOP, judul_y, kecil.clone(), tema::redup());
+    p.text(pos2(g.center().x, r.bottom() - 5.0), Align2::CENTER_BOTTOM, judul_x, kecil.clone(), tema::redup());
     let semua = || l.iter().flat_map(|l| &l.titik).filter(|t| t[0].is_finite() && t[1].is_finite());
     let rentang = |k: usize, lain: Option<f64>| semua().map(|t| t[k]).chain(lain).fold((f64::INFINITY, f64::NEG_INFINITY), |a, v| (a.0.min(v), a.1.max(v)));
     let (xs, mut ys) = (rentang(0, tegak.map(|t| t.0)), rentang(1, datar.map(|t| t.0)));
@@ -146,23 +146,23 @@ pub fn sebar(ui: &mut egui::Ui, tinggi: f32, judul_x: &str, judul_y: &str, l: &[
     };
     for (v, t) in daftar(ty, ys, (g.height() / 32.0).max(2.0) as f64) {
         let y = ke([xs.0, v]).y;
-        p.hline(g.x_range(), y, Stroke::new(1.0, tema::BD));
-        p.text(pos2(g.left() - 6.0, y), Align2::RIGHT_CENTER, t, kecil.clone(), tema::REDUP);
+        p.hline(g.x_range(), y, Stroke::new(1.0, tema::bd()));
+        p.text(pos2(g.left() - 6.0, y), Align2::RIGHT_CENTER, t, kecil.clone(), tema::redup());
     }
     for (v, t) in daftar(tx, xs, (g.width() / 60.0).max(2.0) as f64) {
         let x = ke([v, ys.0]).x;
-        p.vline(x, egui::Rangef::new(g.bottom(), g.bottom() + 4.0), Stroke::new(1.0, tema::GARIS));
-        p.text(pos2(x, g.bottom() + 6.0), Align2::CENTER_TOP, t, kecil.clone(), tema::REDUP);
+        p.vline(x, egui::Rangef::new(g.bottom(), g.bottom() + 4.0), Stroke::new(1.0, tema::garis()));
+        p.text(pos2(x, g.bottom() + 6.0), Align2::CENTER_TOP, t, kecil.clone(), tema::redup());
     }
     if let Some((y, t)) = datar {
         let y = ke([xs.0, y]).y;
-        p.extend(egui::Shape::dashed_line(&[pos2(g.left(), y), pos2(g.right(), y)], Stroke::new(1.0, tema::REDUP), 4.0, 4.0));
-        p.text(pos2(g.right() - 2.0, y - 2.0), Align2::RIGHT_BOTTOM, t, kecil.clone(), tema::REDUP);
+        p.extend(egui::Shape::dashed_line(&[pos2(g.left(), y), pos2(g.right(), y)], Stroke::new(1.0, tema::redup()), 4.0, 4.0));
+        p.text(pos2(g.right() - 2.0, y - 2.0), Align2::RIGHT_BOTTOM, t, kecil.clone(), tema::redup());
     }
     if let Some((x, t)) = tegak {
         let x = ke([x, ys.0]).x;
-        p.extend(egui::Shape::dashed_line(&[pos2(x, g.top()), pos2(x, g.bottom())], Stroke::new(1.0, tema::REDUP), 4.0, 4.0));
-        p.text(pos2(x + 4.0, g.top()), Align2::LEFT_TOP, t, kecil.clone(), tema::REDUP);
+        p.extend(egui::Shape::dashed_line(&[pos2(x, g.top()), pos2(x, g.bottom())], Stroke::new(1.0, tema::redup()), 4.0, 4.0));
+        p.text(pos2(x + 4.0, g.top()), Align2::LEFT_TOP, t, kecil.clone(), tema::redup());
     }
     for l in l {
         let t: Vec<Pos2> = l.titik.iter().filter(|t| t[0].is_finite() && t[1].is_finite()).map(|t| ke(*t)).collect();
@@ -175,7 +175,7 @@ pub fn sebar(ui: &mut egui::Ui, tinggi: f32, judul_x: &str, judul_y: &str, l: &[
     }
     let mut x = r.right() - 12.0;
     for l in l.iter().rev().filter(|l| !l.nama.is_empty()) {
-        let t = p.text(pos2(x, r.top() + 7.0), Align2::RIGHT_TOP, l.nama, kecil.clone(), tema::TX);
+        let t = p.text(pos2(x, r.top() + 7.0), Align2::RIGHT_TOP, l.nama, kecil.clone(), tema::tx());
         p.circle_filled(pos2(t.left() - 9.0, t.center().y), 3.5, l.warna);
         x = t.left() - 24.0;
     }
@@ -185,11 +185,11 @@ pub fn sebar(ui: &mut egui::Ui, tinggi: f32, judul_x: &str, judul_y: &str, l: &[
 pub fn histogram(ui: &mut egui::Ui, tinggi: f32, judul_x: &str, kelas: &[(f64, f64, usize)], log: bool, tegak: Option<f64>) {
     let (r, _) = ui.allocate_exact_size(vec2(ui.available_width().max(160.0), tinggi), Sense::hover());
     let p = ui.painter_at(r);
-    p.rect_filled(r, 4.0, tema::PANEL);
+    p.rect_filled(r, 4.0, tema::panel());
     let kecil = FontId::proportional(11.0);
     let g = Rect::from_min_max(r.min + vec2(58.0, 26.0), r.max - vec2(18.0, 42.0));
-    p.text(r.min + vec2(10.0, 7.0), Align2::LEFT_TOP, "Jumlah komposit", kecil.clone(), tema::REDUP);
-    p.text(pos2(g.center().x, r.bottom() - 5.0), Align2::CENTER_BOTTOM, judul_x, kecil.clone(), tema::REDUP);
+    p.text(r.min + vec2(10.0, 7.0), Align2::LEFT_TOP, "Jumlah komposit", kecil.clone(), tema::redup());
+    p.text(pos2(g.center().x, r.bottom() - 5.0), Align2::CENTER_BOTTOM, judul_x, kecil.clone(), tema::redup());
     let maks = kelas.iter().map(|k| k.2).max().unwrap_or(0) as f64;
     if maks <= 0.0 {
         return;
@@ -197,26 +197,26 @@ pub fn histogram(ui: &mut egui::Ui, tinggi: f32, judul_x: &str, kelas: &[(f64, f
     let s = langkah(maks, (g.height() / 32.0).max(2.0) as f64).max(1.0);
     for i in 0..=(maks / s) as usize {
         let y = g.bottom() - (i as f64 * s / (maks * 1.06)) as f32 * g.height();
-        p.hline(g.x_range(), y, Stroke::new(1.0, tema::BD));
-        p.text(pos2(g.left() - 6.0, y), Align2::RIGHT_CENTER, ribuan(i as f64 * s, 0), kecil.clone(), tema::REDUP);
+        p.hline(g.x_range(), y, Stroke::new(1.0, tema::bd()));
+        p.text(pos2(g.left() - 6.0, y), Align2::RIGHT_CENTER, ribuan(i as f64 * s, 0), kecil.clone(), tema::redup());
     }
     let w = g.width() / kelas.len() as f32;
     let tiap = (kelas.len() as f32 / (g.width() / 70.0).max(1.0)).ceil().max(1.0) as usize;
     for (i, k) in kelas.iter().enumerate() {
         let x = g.left() + i as f32 * w;
         let t = (k.2 as f64 / (maks * 1.06)) as f32 * g.height();
-        p.rect_filled(Rect::from_min_max(pos2(x + 1.0, g.bottom() - t), pos2(x + w - 1.0, g.bottom())), 0.0, tema::PRI);
+        p.rect_filled(Rect::from_min_max(pos2(x + 1.0, g.bottom() - t), pos2(x + w - 1.0, g.bottom())), 0.0, tema::pri());
         if i % tiap == 0 {
-            p.vline(x, egui::Rangef::new(g.bottom(), g.bottom() + 4.0), Stroke::new(1.0, tema::GARIS));
-            p.text(pos2(x, g.bottom() + 6.0), Align2::CENTER_TOP, angka(k.0), kecil.clone(), tema::REDUP);
+            p.vline(x, egui::Rangef::new(g.bottom(), g.bottom() + 4.0), Stroke::new(1.0, tema::garis()));
+            p.text(pos2(x, g.bottom() + 6.0), Align2::CENTER_TOP, angka(k.0), kecil.clone(), tema::redup());
         }
     }
     let (a, b) = (kelas[0].0, kelas[kelas.len() - 1].1);
     let f = |v: f64| if log { v.max(1e-300).log10() } else { v };
     if let Some(c) = tegak.filter(|c| *c >= a && *c <= b && b > a) {
         let x = g.left() + ((f(c) - f(a)) / (f(b) - f(a))) as f32 * g.width();
-        p.extend(egui::Shape::dashed_line(&[pos2(x, g.top()), pos2(x, g.bottom())], Stroke::new(1.5, tema::AWAS), 4.0, 4.0));
-        p.text(pos2(x + 4.0, g.top()), Align2::LEFT_TOP, "top-cut", kecil, tema::AWAS);
+        p.extend(egui::Shape::dashed_line(&[pos2(x, g.top()), pos2(x, g.bottom())], Stroke::new(1.5, tema::awas()), 4.0, 4.0));
+        p.text(pos2(x + 4.0, g.top()), Align2::LEFT_TOP, "top-cut", kecil, tema::awas());
     }
 }
 
@@ -225,12 +225,12 @@ pub fn batang(ui: &mut egui::Ui, lebar: f32, nilai: f64, target: f64, tol: f64, 
     let (r, resp) = ui.allocate_exact_size(vec2(lebar, 20.0), Sense::hover());
     let p = ui.painter_at(r);
     let x = |v: f64| r.left() + (v / maks).clamp(0.0, 1.0) as f32 * r.width();
-    p.rect_filled(r.shrink2(vec2(0.0, 2.0)), 2.0, tema::KOTAK);
-    p.rect_filled(Rect::from_x_y_ranges(x(target * (1.0 - tol))..=x(target * (1.0 + tol)), r.shrink2(vec2(0.0, 2.0)).y_range()), 0.0, tema::SOROT);
+    p.rect_filled(r.shrink2(vec2(0.0, 2.0)), 2.0, tema::kotak());
+    p.rect_filled(Rect::from_x_y_ranges(x(target * (1.0 - tol))..=x(target * (1.0 + tol)), r.shrink2(vec2(0.0, 2.0)).y_range()), 0.0, tema::sorot());
     if nilai.is_finite() {
         p.rect_filled(Rect::from_x_y_ranges(r.left()..=x(nilai), r.shrink2(vec2(0.0, 6.0)).y_range()), 2.0, warna);
     }
-    p.vline(x(target), r.y_range(), Stroke::new(2.0, tema::TX));
+    p.vline(x(target), r.y_range(), Stroke::new(2.0, tema::tx()));
     resp.on_hover_text(format!("Nisbah varians {}, target f {}", angka(nilai), angka(target)));
 }
 
@@ -276,13 +276,13 @@ pub fn vein(ui: &mut egui::Ui, lebar: f32) {
     let y = r.top() + sel * BARIS as f32 + 10.0;
     let kecil = lebar < 600.0;
     for (x, a, warna, n, ket) in [
-        (r.left(), Align2::LEFT_TOP, tema::MERAH, "Terlalu beragam", "seperti nearest neighbour"),
-        (r.center().x, Align2::CENTER_TOP, tema::OKE, "Sesuai", "varians pada ukuran SMU"),
-        (r.right(), Align2::RIGHT_TOP, tema::AWAS, "Terlalu halus", "komposit terlalu banyak"),
+        (r.left(), Align2::LEFT_TOP, tema::merah(), "Terlalu beragam", "seperti nearest neighbour"),
+        (r.center().x, Align2::CENTER_TOP, tema::oke(), "Sesuai", "varians pada ukuran SMU"),
+        (r.right(), Align2::RIGHT_TOP, tema::awas(), "Terlalu halus", "komposit terlalu banyak"),
     ] {
         p.text(pos2(x, y), a, n, FontId::new(if kecil { 13.0 } else { 15.0 }, egui::FontFamily::Name(tema::TEBAL.into())), warna);
         if !kecil {
-            p.text(pos2(x, y + 20.0), a, ket, FontId::proportional(12.0), tema::REDUP);
+            p.text(pos2(x, y + 20.0), a, ket, FontId::proportional(12.0), tema::redup());
         }
     }
     resp.on_hover_text("Ilustrasi: urat yang sama dengan tiga tingkat kehalusan");

@@ -105,7 +105,7 @@ jobs:
         with:
           path: rilis
           merge-multiple: true
-      - name: Terbitkan / perbarui Release
+      - name: Terbitkan Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -114,8 +114,8 @@ jobs:
           cp nugget-wolf/legal/LISENSI_*.txt rilis/
           printf 'Nugget Wolf %s: exe Windows portabel (zip) dan satu berkas HTML, tanpa instalasi.\n\nCommit %s.\n' "$v" "${GITHUB_SHA::7}" > catatan.md
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release edit "$tag" --notes-file catatan.md
-            gh release upload "$tag" rilis/* --clobber
+            # Release di repo ini terkunci begitu terbit (immutable), jadi yang sudah ada dibiarkan
+            echo "::warning::Release $tag sudah ada dan tidak diubah; naikkan versi bila isinya berubah"
           else
             gh release create "$tag" rilis/* --target "$GITHUB_SHA" --title "Nugget Wolf $v" --notes-file catatan.md
           fi

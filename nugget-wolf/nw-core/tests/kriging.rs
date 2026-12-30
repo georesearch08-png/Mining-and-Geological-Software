@@ -114,7 +114,7 @@ fn acuan_simulasi() {
         std::fs::write(jalur, &isi).unwrap();
     }
     assert_eq!(isi, std::fs::read_to_string(jalur).unwrap().replace("\r\n", "\n"));
-    let kelas: Vec<_> = b.iter().zip(&x.mutu).map(|(b, m)| m.as_ref().map(|m| x.par().ambang.nilai(b.pas.parse().unwrap(), m))).collect();
+    let kelas: Vec<_> = x.mutu.iter().map(|m| m.as_ref().map(|m| x.par().ambang.nilai(m))).collect();
     let density = vec![2.5; b.len()];
     let u = [nw_core::lapor::Lembar { unsur: "Au", persen: false, kadar: b.iter().map(|b| b.kadar).collect(), pas: b.iter().map(|b| b.pas.as_str()).collect(), nn: &h.nn, mutu: &x.mutu, sim: Some(&s) }];
     let a = nw_core::lapor::atribut(&b, &t, &u, &density, &kelas);
@@ -136,7 +136,7 @@ fn acuan_simulasi() {
         assert_eq!(h.cutoff[no], c);
         assert!((ton / h.total.kriging[no].ton - 1.0).abs() < 1e-9 && (metal / h.total.kriging[no].metal - 1.0).abs() < 1e-9);
     }
-    assert!(nw_core::lapor::sumber_daya(&b, &t, &u, &density, &kelas, 0, &[0.0, 1.0], &x.par().ambang).contains("Indicated,2,7,0.45,2,50"));
+    assert!(nw_core::lapor::sumber_daya(&b, &t, &u, &density, &kelas, 0, &[0.0, 1.0], &x.par().ambang).contains("Indicated,1,7,0.6,2,50"));
 }
 
 /// Sesudah Setel otomatis, pass yang masih terlalu beragam tidak lagi disuruh menambah maksimum komposit: itu sudah dicoba semua.

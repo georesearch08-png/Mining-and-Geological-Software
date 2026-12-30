@@ -354,6 +354,27 @@ pub struct CatatanBor {
     pub sampel: usize,
 }
 
+/// Lintasan tiap lubang dari collar sampai interval terdalam, satu titik tiap 5 m; untuk digambar.
+pub fn jejak(b: &DataBor) -> Vec<(String, Vec<[f64; 3]>)> {
+    let mut dalam: HashMap<&str, f64> = HashMap::new();
+    for (id, d) in b.assay.iter().chain(&b.geo).map(|s| (s.id.as_str(), s.sampai)).chain(b.survey.iter().map(|s| (s.id.as_str(), s.d))) {
+        let x = dalam.entry(id).or_default();
+        *x = x.max(d);
+    }
+    let mut survey: HashMap<&str, Vec<(f64, f64, f64)>> = HashMap::new();
+    b.survey.iter().for_each(|s| survey.entry(s.id.as_str()).or_default().push((s.d, s.dip, s.az)));
+    let turun_positif = !b.survey.is_empty() && b.survey.iter().all(|s| s.dip >= 0.0);
+    b.collar
+        .iter()
+        .filter_map(|c| {
+            let d = *dalam.get(c.id.as_str()).filter(|d| **d > 0.0)?;
+            let l = Lintasan::baru(c.p, survey.get(c.id.as_str()).map_or(&[][..], |v| v), turun_positif);
+            let n = libm::ceil(d / 5.0) as usize;
+            Some((c.id.clone(), (0..=n).map(|i| l.posisi(d * i as f64 / n as f64)).collect()))
+        })
+        .collect()
+}
+
 /// Komposit panjang tetap. Tiap rangkaian sampel berurutan dengan domain yang sama dipotong dari atas;
 /// kadar = rata-rata berbobot panjang bagian yang ber-assay; posisi = titik tengah komposit di lintasan lubang.
 pub fn komposit(b: &DataBor, w: &[Padat], o: &OpsiKomposit) -> Result<(Vec<Komposit>, Catatan, CatatanBor), String> {

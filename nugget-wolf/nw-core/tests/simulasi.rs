@@ -130,3 +130,25 @@ fn jujur_pada_banyak_endapan() {
     // semestinya 0,80; sedikit kurang karena histogram dan variogram dianggap pasti
     assert!((0.70..0.86).contains(&(dalam / semua)) && ton >= 0.5);
 }
+
+/// Target f tidak boleh bergantung pada blok mana yang kebetulan pertama: sub-blok memakai f ukurannya sendiri, dibobot volume.
+#[test]
+fn target_f_dengan_sub_blok() {
+    let (k, b, mut par) = contoh();
+    par.simulasi.realisasi = 20;
+    let (mut b, mut pecah): (Vec<Blok>, Vec<Blok>) = (b.into_iter().step_by(25).collect(), vec![]);
+    let v = &par.domain[&b[0].domain].vario;
+    let (induk, anak) = (v.faktor_f(b[0].uk), v.faktor_f(b[0].uk.map(|u| u / 4.0)));
+    assert!(anak > induk + 0.02);
+    let a = b.remove(0);
+    pecah.extend((0..64).map(|q| Blok { p: [0, 1, 2].map(|d| a.p[d] + a.uk[d] * ([q % 4, q / 4 % 4, q / 16][d] as f64 - 1.5) / 4.0), uk: a.uk.map(|u| u / 4.0), ..a.clone() }));
+    let n = b.iter().filter(|x| x.domain == a.domain).count() as f64;
+    for depan in [true, false] {
+        let b: Vec<Blok> = if depan { pecah.iter().chain(&b).cloned().collect() } else { b.iter().chain(&pecah).cloned().collect() };
+        let t = tandai(&k, &b, &[], false);
+        let h = hitung(&k, &b, &t, &par).unwrap();
+        let s = jalan(&k, &b, &t, &par, &h, 1000);
+        let f = s.domain.iter().find(|d| d.nama == a.domain).unwrap().f;
+        assert!((f - (induk * n + anak) / (n + 1.0)).abs() < 1e-9, "sub-blok di depan {depan}: {f}, induk {induk}, sub-blok {anak}");
+    }
+}

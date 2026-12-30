@@ -22,7 +22,7 @@ instalasi, tanpa internet, dan data tidak dikirim ke mana pun.
    *Arah dari wireframe* di panel Variogram model mengisi dip direction, dip dan pitch dari bidang terbaik lewat wireframe domain itu.
    Alur yang dianjurkan: wireframe domain dibuat di Ore Works dari data bor yang sama (solid vein atau solid lapisan, ekspor STR + DTM),
    lalu wireframe dan tabel bor dibuka bersama di sini; komposit dibuat di dalam wireframe.
-   Di panel Kriging, tombol *Tipe deposit* mengisi nilai awal pencarian semua domain: **Vein** (pass 0,5 / 1 / 3 × range, 4 komposit per
+   Di panel Kriging, tombol *Tipe deposit* mengisi nilai awal pencarian semua domain: **Vein** (pass 2 / 3 / 4 × range, 4 komposit per
    lubang, tinggi blok sama dengan lebarnya) atau **Laterit** (pass 1 / 2 / 3 × range, 2 komposit per lubang, blok setinggi komposit). Lebar blok bawaan
    keduanya seperdelapan spasi bor, dibulatkan ke 0,5 m; ukuran blok tetap ditentukan pengguna.
    Tabel dengan beberapa kolom kadar dibaca sekaligus; unsur yang dikerjakan dipilih di bilah atas, dan tiap unsur punya variogram,
@@ -36,6 +36,17 @@ instalasi, tanpa internet, dan data tidak dikirim ke mana pun.
 6. **Validasi**: rata-rata terhadap nearest neighbour dan komposit, volume blok terhadap wireframe, swath plot, validasi silang, dan
    kalibrasi pass. **Klasifikasi**: usulan Measured, Indicated, Inferred dengan ambang yang bisa diubah.
 7. **Simulasi** untuk rentang P10 / P50 / P90. Semua laporan bisa disimpan sebagai CSV.
+
+## Section, gambar, dan laporan PDF
+- *Mode terang* di menu atas memberi latar putih di semua tab dan di 3D. Warna kadar otomatis: jingga untuk g/t, biru untuk kadar persen;
+  palet dan batas kelas bisa diganti di panel **Section & PDF**.
+- Tab **Section**: cross section, long section, horizontal section, dan peta tebal. Azimut bawaan cross section searah dip wireframe terbesar
+  (dibulatkan ke timur atau utara bila selisihnya paling banyak 3°); azimut, koridor bor, dan vertical exaggeration bisa diubah.
+- Long section dan peta menampilkan kadar rata-rata berbobot tebal dan tebal tegak lurus bidang gambar (horizontal di long section, tegak di
+  peta), bukan true thickness.
+- *Simpan gambar* (PNG) dan *Simpan PDF* untuk satu section; *Laporan PDF* untuk semuanya: ringkasan, denah letak section, semua section, peta
+  tebal, swath plot, dan grade-tonase. Density bawaan yang belum diganti disebut di halaman pertama. Vertical exaggeration otomatis naik
+  untuk lapisan tipis. Kertas A4 mendatar, skala bulat, selalu berlatar putih.
 
 ## Pembaruan bulanan
 1. **Buka data**: `.mdl` bulan lalu, berkas parameter bulan lalu (`.nwolf.json`), data bor dan wireframe terbaru, dan boundary bila perlu.
@@ -58,7 +69,9 @@ instalasi, tanpa internet, dan data tidak dikirim ke mana pun.
 - Sub-blok: tiap sub-blok minimum dinilai dari titik pusatnya, delapan yang domainnya sama digabung lagi. Kadarnya = kadar blok induk.
 - Density per blok: inverse distance kuadrat dari pengukuran (kolom density di komposit atau assay, atau tabel density) di dalam domain
   yang sama; blok yang tidak terjangkau memakai angka density domain.
-- Klasifikasi: pass, jumlah komposit, jumlah lubang, slope of regression, dan spasi bor setempat; ambang awal sama dengan GC-Ex Drill Hole.
+- Klasifikasi: jumlah komposit dan lubang di dalam jarak tertentu (Measured 0,5 × range, Indicated 1 × range), slope of regression, dan
+  spasi bor setempat. Jarak menggantikan nomor pass, jadi radius pencarian yang lebih besar tidak melonggarkan kelas. Slope of regression
+  Indicated paling kecil 0,6 (Drill Hole 0,45); ambang lainnya sama dengan GC-Ex Drill Hole. Berkas parameter lama membawa ambangnya sendiri.
 - Validasi silang: satu komposit atau satu lubang disembunyikan, lalu ditaksir dengan variogram dan pencarian yang sama seperti blok.
 - Simulasi: turning bands pada normal score, dikondisikan ke komposit. P10 = nilai rendah (10 % realisasi di bawahnya).
 - Data bor: desurvey minimum curvature; komposit panjang tetap dipotong dari atas tiap rangkaian sampel berdomain sama, kadar berbobot
@@ -76,6 +89,7 @@ instalasi, tanpa internet, dan data tidak dikirim ke mana pun.
 - Information effect belum dihitung.
 - Setel otomatis mengurangi jumlah komposit, sehingga blok bisa turun menjadi Inferred. Untuk klasifikasi, jalankan kriging dengan
   komposit yang cukup (paling sedikit 7 untuk Indicated, 12 untuk Measured).
+- Radius bawaan **Vein** (2 / 3 / 4 × range) baru diuji di satu data gold: varians 104 % dari target f, bias sekitar +5 %.
 - Pencarian belum mengikuti lengkungan vein (dynamic anisotropy).
 - Pas otomatis variogram memakai satu struktur dan tidak mengubah arah sumbu; sill total dikunci ke varians komposit. Hasilnya titik awal,
   bukan pengganti pemeriksaan kurva di tiap arah. Model dua struktur tetap diisi dengan tangan.

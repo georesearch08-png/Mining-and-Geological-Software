@@ -9,10 +9,10 @@ pub const MSAA: u32 = if cfg!(target_arch = "wasm32") { 1 } else { 4 };
 const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 
 const SHADER: &str = r#"
-// op: x = opasitas; zw = ukuran layar (poin)
+// op: x = opasitas; y = 1: garis tepi blok digambar; zw = ukuran layar (poin)
 struct U { mvp: mat4x4<f32>, sumbu: mat3x3<f32>, cahaya: vec4<f32>, op: vec4<f32> };
 @group(0) @binding(0) var<uniform> u: U;
-struct V { @invariant @builtin(position) p: vec4<f32>, @location(0) c: vec4<f32> };
+struct V { @invariant @builtin(position) p: vec4<f32>, @location(0) c: vec4<f32>, @location(1) uv: vec2<f32> };
 // satu kotak per instansi: pusat, ukuran, warna. kolom `sumbu` = arah sumbu x, y, z model (block model terotasi atau miring)
 @vertex fn vs_kotak(@builtin(vertex_index) i: u32, @location(0) pos: vec3<f32>, @location(1) uk: vec3<f32>, @location(2) col: vec4<f32>) -> V {
   let sisi = i / 6u;
@@ -33,6 +33,7 @@ struct V { @invariant @builtin(position) p: vec4<f32>, @location(0) c: vec4<f32>
   // cahaya.w = 0: warna rata (penampang 2D, supaya warnanya sama dengan legenda)
   let l = mix(1.0, 0.62 + 0.38 * abs(dot(nw, normalize(u.cahaya.xyz))), u.cahaya.w);
   o.c = vec4<f32>(col.rgb * l, 1.0);
+  o.uv = q;
   return o;
 }
 // permukaan berlapis: opasitasnya dari `u`, warnanya sudah memuat bayangan
@@ -68,7 +69,13 @@ struct V { @invariant @builtin(position) p: vec4<f32>, @location(0) c: vec4<f32>
   o.p.z = o.p.z - 0.0005 * o.p.w;
   return o;
 }
-@fragment fn fs(i: V) -> @location(0) vec4<f32> { return vec4<f32>(i.c.rgb * i.c.a, i.c.a); }
+@fragment fn fs(i: V) -> @location(0) vec4<f32> {
+  // tepi blok sedikit lebih gelap, setebal satu piksel; memudar bila bloknya hanya beberapa piksel
+  let w = max(fwidth(i.uv), vec2(1e-6));
+  let e = (vec2(0.5) - abs(i.uv)) / w;
+  let t = u.op.y * (1.0 - smoothstep(0.4, 1.3, min(e.x, e.y))) * (1.0 - smoothstep(0.08, 0.3, max(w.x, w.y)));
+  return vec4<f32>(i.c.rgb * (1.0 - 0.3 * t) * i.c.a, i.c.a);
+}
 "#;
 
 #[repr(C)]
@@ -96,6 +103,8 @@ pub struct Ruas {
 /// Isi adegan, diunggah ke kartu grafis hanya bila `versi` berubah.
 #[derive(Default)]
 pub struct Adegan {
+    /// garis tepi blok
+    pub tepi: bool,
     pub versi: u64,
     pub kotak: Vec<Kotak>,
     pub ruas: Vec<Ruas>,
@@ -204,7 +213,7 @@ impl egui_wgpu::CallbackTrait for Gambar {
             }
         }
         u[28..32].copy_from_slice(&[0.35, -0.45, 0.82, 1.0]);
-        u[32..].copy_from_slice(&[self.op, 0.0, self.layar[0], self.layar[1]]);
+        u[32..].copy_from_slice(&[self.op, self.adegan.tepi as u8 as f32, self.layar[0], self.layar[1]]);
         q.write_buffer(&g.ubuf, 0, bytemuck::cast_slice(&u));
         vec![]
     }

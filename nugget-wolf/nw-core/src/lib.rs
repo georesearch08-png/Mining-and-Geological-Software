@@ -17,6 +17,7 @@ pub mod mesh;
 pub mod padat;
 pub mod perbarui;
 pub mod pohon;
+pub mod section;
 pub mod simulasi;
 pub mod topcut;
 pub mod validasi;

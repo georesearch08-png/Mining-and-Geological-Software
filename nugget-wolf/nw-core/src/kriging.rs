@@ -29,11 +29,12 @@ pub enum Tipe {
     Vein,
     Laterit,
 }
-/// Pass awal menurut tipe deposit. Laterit: lapisan tipis dengan bor tegak, jadi radius pass pertama satu range penuh dan
+/// Pass awal menurut tipe deposit. Vein: radius lebih besar dari jarak antar lubang, sebab range vein sering lebih pendek darinya;
+/// dengan 0,5 / 1 / 3 x range varians kriging jauh di atas target f. Laterit: lapisan tipis dengan bor tegak, jadi radius pass pertama satu range penuh dan
 /// paling banyak dua komposit per lubang, supaya setiap blok ditaksir dari lebih dari satu lubang.
 pub fn pas_tipe(t: Tipe) -> Vec<Pas> {
     match t {
-        Tipe::Vein => pas_bawaan(),
+        Tipe::Vein => [2.0, 3.0, 4.0].map(|radius| Pas { radius, min: 3, maks: 16, per_lubang: 4 }).into(),
         Tipe::Laterit => [1.0, 2.0, 3.0].map(|radius| Pas { radius, min: 3, maks: 16, per_lubang: 2 }).into(),
     }
 }
@@ -41,6 +42,8 @@ pub fn pas_tipe(t: Tipe) -> Vec<Pas> {
 pub const MAKS: usize = 40;
 /// komposit terdekat yang diperiksa sebelum batas per lubang
 const CARI: usize = 200;
+/// satuan `Mutu::jarak`, dalam kelipatan range
+const LANGKAH: f64 = 0.02;
 /// titik per sisi blok
 const SISI: usize = 4;
 
@@ -107,6 +110,18 @@ pub struct Mutu {
     pub dekat: f32,
     /// spasi bor setempat: rata-rata jarak mendatar tiap lubang yang dipakai ke lubang terdekatnya; NaN bila kurang dari dua lubang
     pub spasi: f32,
+    /// jarak komposit yang dipakai, terurut dari yang terdekat, dan jarak tiap lubangnya; satuan 0,02 x range menurut variogram,
+    /// dibulatkan ke atas, 255 = tidak ada atau lebih jauh
+    pub jarak: [u8; MAKS],
+    pub jarak_lubang: [u8; 20],
+}
+impl Mutu {
+    /// Jumlah komposit dan lubang yang dipakai di dalam `r` x range.
+    pub fn dalam(&self, r: f64) -> (usize, usize) {
+        let b = (r / LANGKAH + 1e-6).min(254.0) as u8;
+        let n = |l: &[u8]| l.iter().filter(|j| **j <= b).count();
+        (n(&self.jarak), n(&self.jarak_lubang))
+    }
 }
 /// Satu taksiran: nomor pass, kadar untuk maksimum 1, 2, 3, ... komposit, dan mutu taksiran yang memakai semuanya.
 type Taksiran = (usize, Vec<f64>, Mutu);
@@ -145,7 +160,7 @@ impl Domain {
         let jarak: Vec<f64> = dekat.iter().map(|&i| satuan(&self.v, &self.sumbu, self.data[i])).map(|a| (0..3).map(|k| (a[k] - q[k]) * (a[k] - q[k])).sum::<f64>().sqrt()).collect();
         let (no, l) = self.pas.iter().enumerate().find_map(|(no, x)| {
             let mut n: HashMap<usize, usize> = HashMap::new();
-            let l: Vec<usize> = dekat
+            let l: Vec<(usize, f64)> = dekat
                 .iter()
                 .zip(&jarak)
                 .take_while(|a| *a.1 <= x.radius)
@@ -158,11 +173,22 @@ impl Domain {
                     }
                     _ => true,
                 })
-                .map(|a| *a.0)
+                .map(|a| (*a.0, *a.1))
                 .take(cukup.max(x.maks))
                 .collect();
             (l.len() >= x.min.max(1)).then_some((no, l))
         })?;
+        let (mut jauh, mut jauh_lubang, mut lihat) = ([u8::MAX; MAKS], [u8::MAX; 20], vec![]);
+        for (n, (i, j)) in l.iter().enumerate() {
+            let j = (j / LANGKAH - 1e-6).ceil().clamp(0.0, 255.0) as u8;
+            jauh.iter_mut().skip(n).take(1).for_each(|x| *x = j);
+            // komposit tanpa Hole ID dianggap lubang sendiri-sendiri
+            if self.lubang[*i].is_none() || !lihat.contains(&self.lubang[*i]) {
+                jauh_lubang.iter_mut().skip(lihat.len()).take(1).for_each(|x| *x = j);
+                lihat.push(self.lubang[*i]);
+            }
+        }
+        let l: Vec<usize> = l.into_iter().map(|a| a.0).collect();
         let m = l.len();
         let kov = |a: [f64; 3], b: [f64; 3]| self.v.kovarians([a[0] - b[0], a[1] - b[1], a[2] - b[2]], &self.sumbu);
         let mut k = vec![0.0; m * m];
@@ -195,7 +221,7 @@ impl Domain {
         let kv = (cbb - kov_tb + mu).max(0.0);
         let sor = kov_tb / (kov_tb + mu);
         let (lubang, spasi) = self.spasi(&l, p);
-        let mutu = Mutu { komposit: m as u16, lubang: lubang as u16, kv: kv as f32, sor: sor as f32, ke: ((cbb - kv) / cbb) as f32, dekat: self.jarak(l.iter().copied(), p) as f32, spasi: spasi as f32 };
+        let mutu = Mutu { komposit: m as u16, lubang: lubang as u16, kv: kv as f32, sor: sor as f32, ke: ((cbb - kv) / cbb) as f32, dekat: self.jarak(l.iter().copied(), p) as f32, spasi: spasi as f32, jarak: jauh, jarak_lubang: jauh_lubang };
         Some((no, e, mutu))
     }
     fn jarak(&self, l: impl Iterator<Item = usize>, p: [f64; 3]) -> f64 {
