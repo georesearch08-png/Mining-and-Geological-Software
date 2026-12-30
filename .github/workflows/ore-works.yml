@@ -3,7 +3,7 @@ name: Ore Works (Windows 64-bit)
 # Dua aplikasi dalam satu repo:
 #   native  = oreworks-rs/ (Rust + egui + wgpu) -> Ore-Works-Native-Portabel-<v>.zip   (versi: oreworks-rs/Cargo.toml)
 #   html    = app-ow/index.html + Electron       -> Ore-Works-Setup-<v>.exe             (versi: builder-ow.json extraMetadata.version)
-# Uji regresi wajib LULUS sebelum masing-masing dikemas. Release `ore-works-v<versi native>` diterbitkan / diperbarui pada push ke main.
+# Uji regresi wajib LULUS sebelum masing-masing dikemas. Release `ore-works-v<versi native>` diterbitkan pada push ke main bila versinya belum ada.
 # Repo gabungan (Mining-and-Geological-Software): workflow ini hanya jalan bila ore-works/ berubah.
 on:
   push:
@@ -120,7 +120,7 @@ jobs:
         with:
           path: rilis
           merge-multiple: true
-      - name: Terbitkan / perbarui Release
+      - name: Terbitkan Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -129,9 +129,9 @@ jobs:
           tag="ore-works-v$vn"   # awalan ore-works- supaya tidak bertabrakan dengan tag aplikasi lain di repo gabungan
           printf 'Ore Works native %s (zip portabel, tanpa instalasi) dan Ore Works HTML/Electron %s (installer).\n\nCommit %s.\n' "$vn" "$vh" "${GITHUB_SHA::7}" > catatan.md
           ls -la rilis
+          # Release di repo ini terkunci begitu terbit (immutable): Release yang sudah ada dibiarkan
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release edit "$tag" --notes-file catatan.md
-            gh release upload "$tag" rilis/* --clobber
+            echo "::warning::Release $tag sudah ada dan tidak diubah; naikkan versi native bila isi aplikasi berubah"
           else
             gh release create "$tag" rilis/* --target "$GITHUB_SHA" --title "Ore Works $vn" --notes-file catatan.md
           fi
