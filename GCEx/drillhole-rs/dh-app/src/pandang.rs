@@ -26,6 +26,8 @@ struct Kunci {
     tampil: bool,
     muka: u64,
     blok: Option<KunciBlok>,
+    /// mode terang menggelapkan ruas yang berwarna terang
+    gelap: bool,
 }
 #[derive(Default)]
 struct Simpan<T> {
@@ -117,6 +119,13 @@ pub fn susun_ruas(b: &Bor, unsur: usize, kelas: &Kelas, slab: Option<&Slab>, pil
     r
 }
 
+/// Ruas berwarna terang supaya terbaca di atas kertas dan di mode terang.
+pub fn gelapkan(r: &mut Ruas) {
+    if r.warna[..3].iter().all(|c| *c > 200) {
+        r.warna = [0x33, 0x36, 0x3e, 255];
+    }
+}
+
 /// Perpotongan bidang sayatan dengan kotak data: sudut berurutan.
 fn segi(s: &Bidang, pos: f64, g: &[f64; 6]) -> Vec<P3> {
     irisan(&s.rangka(), pos, &std::array::from_fn(|i| [g[i & 1], g[2 + (i >> 1 & 1)], g[4 + (i >> 2 & 1)]]))
@@ -167,7 +176,7 @@ impl Kerja {
     fn kunci(&self, slab: bool, pilih: bool) -> Kunci {
         let (b, p) = self.sayatan();
         let s = [b.dip, b.dip_az, b.pusat[0], b.pusat[1], b.pusat[2], p, self.tebal].map(f64::to_bits);
-        Kunci { bor: Arc::as_ptr(&self.bor) as usize, unsur: self.unsur, batas: self.kelas.batas.clone(), slab: slab.then_some(s), pilih: self.lubang.filter(|_| pilih), tampil: self.tampil_bor, muka: self.versi_muka, blok: self.bm_lihat().map(|b| (Arc::as_ptr(&b.m) as usize, b.atribut.clone(), b.mulai, b.tampak)) }
+        Kunci { bor: Arc::as_ptr(&self.bor) as usize, unsur: self.unsur, batas: self.kelas.batas.clone(), slab: slab.then_some(s), pilih: self.lubang.filter(|_| pilih), tampil: self.tampil_bor, gelap: tema::gelap(), muka: self.versi_muka, blok: self.bm_lihat().map(|b| (Arc::as_ptr(&b.m) as usize, b.atribut.clone(), b.mulai, b.tampak)) }
     }
     /// `None` bila project tidak punya unsur.
     pub fn statistik(&mut self, slab: bool) -> Arc<Option<Statistik>> {
@@ -194,6 +203,9 @@ impl Kerja {
                 isi.extend(susun_ruas(&self.bor, self.unsur, &self.kelas, s, self.lubang));
             }
             isi.extend(self.model.garis(s));
+            if !tema::gelap() {
+                isi.iter_mut().for_each(gelapkan);
+            }
             self.g.versi_ruas[area] = nomor_baru();
             self.g.ruas[area] = Simpan { kunci: k, isi: Arc::new(isi) };
         }
@@ -296,7 +308,7 @@ impl Kerja {
 
 pub fn kotak(ui: &egui::Ui, id: &str, di: Pos2, a: Align2, isi: impl FnOnce(&mut egui::Ui)) -> Rect {
     egui::Area::new(egui::Id::unique(id)).fixed_pos(di).pivot(a).constrain(false).show(ui.ctx(), |ui| {
-        egui::Frame::new().fill(tema::ATAS.gamma_multiply(0.94)).stroke(Stroke::new(1.0, tema::GARIS)).corner_radius(6).inner_margin(egui::Margin::symmetric(10, 7)).show(ui, isi);
+        egui::Frame::new().fill(tema::atas().gamma_multiply(0.94)).stroke(Stroke::new(1.0, tema::garis())).corner_radius(6).inner_margin(egui::Margin::symmetric(10, 7)).show(ui, isi);
     }).response.rect
 }
 /// Skala dan kompas (permintaan pemilik): tanpa latar dan border, bisa digeser ke mana saja di area gambar; klik ganda mengembalikannya.
@@ -318,9 +330,9 @@ fn tulis_bayang(ui: &mut egui::Ui, t: &str, f: FontId, w: Color32) {
 }
 pub fn bayang(p: &egui::Painter, di: Pos2, g: Arc<egui::Galley>) {
     for d in [vec2(-1.0, 0.0), vec2(1.0, 0.0), vec2(0.0, -1.0), vec2(0.0, 1.0)] {
-        p.add(egui::epaint::TextShape::new(di + d, g.clone(), tema::DASAR).with_override_text_color(tema::DASAR));
+        p.add(egui::epaint::TextShape::new(di + d, g.clone(), tema::dasar()).with_override_text_color(tema::dasar()));
     }
-    p.galley(di, g, tema::TX);
+    p.galley(di, g, tema::tx());
 }
 fn kecilkan(ui: &mut egui::Ui, t: &str, h: &str) -> bool {
     ui.spacing_mut().interact_size.y = 16.0;
@@ -402,7 +414,7 @@ impl App {
                 let x = l.center().x;
                 self.ui_3d(ui, Rect::from_min_max(l.min, pos2(x - 0.5, l.bottom())));
                 self.ui_2d(ui, Rect::from_min_max(pos2(x + 0.5, l.top()), l.max));
-                ui.painter().vline(x, l.y_range(), Stroke::new(1.0, tema::GARIS));
+                ui.painter().vline(x, l.y_range(), Stroke::new(1.0, tema::garis()));
             }
             Tab::TigaD => self.ui_3d(ui, l),
             _ => self.ui_2d(ui, l),
@@ -446,7 +458,7 @@ impl App {
         }
         let p = ui.painter_at(l);
         let mut m = egui::Mesh::default();
-        for (q, w) in [(l.left_top(), tema::LANGIT), (l.right_top(), tema::LANGIT), (l.right_bottom(), tema::DASAR), (l.left_bottom(), tema::DASAR)] {
+        for (q, w) in [(l.left_top(), tema::langit()), (l.right_top(), tema::langit()), (l.right_bottom(), tema::dasar()), (l.left_bottom(), tema::dasar())] {
             m.colored_vertex(q, w);
         }
         m.add_triangle(0, 1, 2);
@@ -462,7 +474,7 @@ impl App {
             segitiga = (1..s.len().saturating_sub(1)).flat_map(|i| [s[0], s[i], s[i + 1]]).map(titik).collect();
             for i in 0..s.len() {
                 if let (Some(a), Some(c)) = (pr.titik(s[i]), pr.titik(s[(i + 1) % s.len()])) {
-                    p.line_segment([a, c], Stroke::new(1.0, tema::KUNING.gamma_multiply(0.7)));
+                    p.line_segment([a, c], Stroke::new(1.0, tema::kuning().gamma_multiply(0.7)));
                 }
             }
         }
@@ -470,7 +482,7 @@ impl App {
         if k.model.og_tampil && !k.potong {
             for x in k.model.shoot() {
                 if let Some(q) = pr.titik(x.s.p[1]) {
-                    bayang(&p, q + vec2(6.0, -7.0), p.layout_no_wrap(format!("{} {}", x.nama, tunjam(&x.s)), FontId::proportional(11.5), tema::TX));
+                    bayang(&p, q + vec2(6.0, -7.0), p.layout_no_wrap(format!("{} {}", x.nama, tunjam(&x.s)), FontId::proportional(11.5), tema::tx()));
                 }
             }
         }
@@ -496,12 +508,12 @@ impl App {
         }
         let v = k.g.p2[iv].clone();
         let p = ui.painter_at(l);
-        p.rect_filled(l, 0.0, tema::DASAR);
+        p.rect_filled(l, 0.0, tema::dasar());
         // kisi koordinat
         let [a, c] = [v.dari_layar(l.left_bottom(), l, 1.0), v.dari_layar(l.right_top(), l, 1.0)];
         let lk = langkah(v.mpp * 90.0);
-        let kisi = Stroke::new(1.0, Color32::from_rgb(0x2A, 0x2C, 0x33));
-        let tulis = |q: Pos2, al: Align2, t: String| { p.text(q, al, t, FontId::proportional(11.0), tema::REDUP); };
+        let kisi = Stroke::new(1.0, tema::kisi());
+        let tulis = |q: Pos2, al: Align2, t: String| { p.text(q, al, t, FontId::proportional(11.0), tema::abu()); };
         let [(nama, s, o), tegak] = k.sumbu_2d();
         let (x0, x1) = (o + s * a[0], o + s * c[0]);
         for t in tanda(x0.min(x1), x0.max(x1), lk) {
@@ -525,11 +537,11 @@ impl App {
             // arah kedua ujung penampang
             let [kiri, kanan] = k.ujung_2d();
             for (x, al, t) in [(l.left() + 10.0, Align2::LEFT_CENTER, kiri), (l.right() - 10.0, Align2::RIGHT_CENTER, kanan)] {
-                p.text(pos2(x, l.center().y), al, t, tema::huruf_tebal(15.0), tema::KUNING);
+                p.text(pos2(x, l.center().y), al, t, tema::huruf_tebal(15.0), tema::kuning());
             }
         }
         if kosong {
-            p.text(l.center(), Align2::CENTER_CENTER, "Tidak ada data bor di sayatan ini. Geser posisinya atau tambah tebalnya.", FontId::proportional(13.0), tema::REDUP);
+            p.text(l.center(), Align2::CENTER_CENTER, "Tidak ada data bor di sayatan ini. Geser posisinya atau tambah tebalnya.", FontId::proportional(13.0), tema::abu());
         }
         if let Some(c) = r.hover_pos() {
             let q = v.dari_layar(c, l, 1.0);
@@ -623,7 +635,7 @@ impl App {
             let n = mpp * 96.0 / 0.0254;
             let b = 10f64.powf((n.log10() - 1.0).floor());
             ui.horizontal(|ui| {
-                tulis_bayang(ui, &format!("Skala ≈ 1 : {}", tema::angka((n / b).round() * b, 0)), tema::huruf_tebal(12.5), tema::TX);
+                tulis_bayang(ui, &format!("Skala ≈ 1 : {}", tema::angka((n / b).round() * b, 0)), tema::huruf_tebal(12.5), tema::tx());
                 *buka = !kecilkan(ui, "−", "Kecilkan skala");
             });
             let m = langkah(mpp * 80.0);
@@ -631,10 +643,10 @@ impl App {
             let (r, _) = ui.allocate_exact_size(vec2(w, 6.0), Sense::hover());
             for i in 0..4 {
                 let q = Rect::from_min_size(r.min + vec2(w / 4.0 * i as f32, 0.0), vec2(w / 4.0, 6.0));
-                ui.painter().rect(q, 0.0, if i % 2 == 0 { tema::TX } else { tema::ATAS }, Stroke::new(1.0, tema::TX), egui::StrokeKind::Inside);
+                ui.painter().rect(q, 0.0, if i % 2 == 0 { tema::tx() } else { tema::atas() }, Stroke::new(1.0, tema::tx()), egui::StrokeKind::Inside);
             }
             let t = format!("{} m{}", tema::angka(m, if m < 1.0 { 1 } else { 0 }), if tiga && !k.g.kam.orto { " di pusat pandangan" } else { "" });
-            tulis_bayang(ui, &t, FontId::proportional(11.0), tema::TX);
+            tulis_bayang(ui, &t, FontId::proportional(11.0), tema::tx());
         });
     }
     fn ui_kompas(&mut self, ui: &egui::Ui, di: Pos2) {
@@ -659,9 +671,9 @@ impl App {
                 let (c, p) = (r.center(), ui.painter());
                 let s = utara.rot90() * 5.0 / utara.length().max(0.2);
                 for (t, w) in [(1.0, Color32::from_rgb(0xE0, 0x48, 0x3C)), (-1.0, Color32::from_rgb(0xC9, 0xCC, 0xD3))] {
-                    p.add(egui::Shape::convex_polygon(vec![c + utara * 22.0 * t, c + s, c - s], w, Stroke::new(1.0, tema::DASAR)));
+                    p.add(egui::Shape::convex_polygon(vec![c + utara * 22.0 * t, c + s, c - s], w, Stroke::new(1.0, tema::dasar())));
                 }
-                let g = p.layout_no_wrap("U".into(), tema::huruf_tebal(12.0), tema::TX);
+                let g = p.layout_no_wrap("U".into(), tema::huruf_tebal(12.0), tema::tx());
                 bayang(p, c + utara * 29.0 - g.size() / 2.0, g);
                 *buka = !kecilkan(ui, "−", "Kecilkan kompas");
             });
@@ -749,7 +761,7 @@ impl App {
             let kol = |j: usize| 60.0 + 120.0 * j as f32;
             let xb = kol(atr.len());
             let (kepala, _) = ui.allocate_exact_size(vec2(ui.available_width(), 20.0), Sense::hover());
-            let judul = |x: f32, t: &str| { ui.painter().text(kepala.left_center() + vec2(x, 0.0), Align2::LEFT_CENTER, t, tema::huruf_tebal(12.0), tema::REDUP); };
+            let judul = |x: f32, t: &str| { ui.painter().text(kepala.left_center() + vec2(x, 0.0), Align2::LEFT_CENTER, t, tema::huruf_tebal(12.0), tema::abu()); };
             judul(0.0, "Dalam (m)");
             for (j, a) in &atr {
                 judul(kol(*j) + 4.0, &a.0);
@@ -764,8 +776,8 @@ impl App {
                 let tampak = |a: f64, c: f64| y(c) >= r.top() + vp.top() && y(a) <= r.top() + vp.bottom();
                 let f = FontId::proportional(11.0);
                 for d in tanda(0.0, h.dasar, langkah(28.0 / pm as f64)) {
-                    p.hline(o.x..=r.right(), y(d), Stroke::new(1.0, tema::PANEL2));
-                    p.text(pos2(o.x + 44.0, y(d)), Align2::RIGHT_CENTER, tema::angka(d, 0), f.clone(), tema::REDUP);
+                    p.hline(o.x..=r.right(), y(d), Stroke::new(1.0, tema::panel2()));
+                    p.text(pos2(o.x + 44.0, y(d)), Align2::RIGHT_CENTER, tema::angka(d, 0), f.clone(), tema::abu());
                 }
                 for (j, a) in &atr {
                     // interval berurutan dengan kode yang sama digambar sebagai satu kotak
@@ -777,13 +789,13 @@ impl App {
                             p.rect_filled(q, 0.0, warna_kode(c as usize));
                             let q = q.intersect(ui.clip_rect());
                             if q.height() >= 11.0 {
-                                p.with_clip_rect(q).text(q.left_center() + vec2(6.0, 0.0), Align2::LEFT_CENTER, &a.1[c as usize], tema::huruf_tebal(12.0), tema::ATAS);
+                                p.with_clip_rect(q).text(q.left_center() + vec2(6.0, 0.0), Align2::LEFT_CENTER, &a.1[c as usize], tema::huruf_tebal(12.0), tema::atas());
                             }
                         }
                     }
                 }
                 let lebar = (r.right() - o.x - xb - 90.0).max(40.0);
-                p.vline(o.x + xb, y(0.0)..=y(h.dasar), Stroke::new(1.0, tema::GARIS));
+                p.vline(o.x + xb, y(0.0)..=y(h.dasar), Stroke::new(1.0, tema::garis()));
                 for a in h.assay.iter().filter(|a| tampak(a.dari, a.ke)) {
                     let v = a.kadar.get(u).copied().unwrap_or(f64::NAN);
                     if v.is_nan() {
@@ -793,7 +805,7 @@ impl App {
                     let c = kelas.dari(v);
                     p.rect_filled(Rect::from_min_max(pos2(o.x + xb, y(a.dari)), pos2(o.x + xb + w, y(a.ke) - if pm > 4.0 { 1.0 } else { 0.0 })), 0.0, warna_kelas(c));
                     if (a.ke - a.dari) as f32 * pm >= 11.0 {
-                        p.text(pos2(o.x + xb + w + 5.0, y((a.dari + a.ke) / 2.0)), Align2::LEFT_CENTER, tema::angka(v, 3), f.clone(), if c == 0 { tema::REDUP } else { tema::TX });
+                        p.text(pos2(o.x + xb + w + 5.0, y((a.dari + a.ke) / 2.0)), Align2::LEFT_CENTER, tema::angka(v, 3), f.clone(), if c == 0 { tema::abu() } else { tema::tx() });
                     }
                 }
             });

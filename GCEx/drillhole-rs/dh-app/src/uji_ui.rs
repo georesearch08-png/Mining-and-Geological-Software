@@ -814,3 +814,20 @@ fn syarat_dan_lisensi_menjaga_pintu() {
     assert_eq!(m.a.gerbang, crate::gerbang::Gerbang::Aktivasi);
     std::fs::remove_dir_all(d).unwrap();
 }
+
+/// Tema dipilih dari menu, tersimpan per komputer, dan dipakai lagi saat dibuka berikutnya.
+#[test]
+fn tema_tersimpan_per_komputer() {
+    let f = std::env::temp_dir().join(format!("dhpref_{}", std::process::id())).join("native.json");
+    let mut m = Meja::baru();
+    m.a.pasang_pref(Some(f.clone()), &m.ctx.clone());
+    assert_eq!(tema::kini(), (0, true));
+    m.klik("Tampilan ▾");
+    m.klik("Tema");
+    m.klik("Azurit");
+    assert_eq!(tema::kini(), (5, false));
+    tema::setel(&m.ctx, 0, true);
+    m.a.pasang_pref(Some(f.clone()), &m.ctx.clone());
+    assert_eq!(tema::kini(), (5, false));
+    std::fs::remove_dir_all(f.parent().unwrap()).unwrap();
+}

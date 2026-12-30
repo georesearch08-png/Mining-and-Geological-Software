@@ -73,7 +73,9 @@ fn tabel_pass(ui: &mut egui::Ui, id: &str, l: &mut Vec<Pass>) -> Option<(usize, 
 fn arah(v: [f64; 2]) -> String {
     format!("{}° → {:03}°", a(v[1], 0), v[0].round() as i64 % 360)
 }
-const TINGKAT: [(&str, egui::Color32); 3] = [("baik", egui::Color32::from_rgb(0x58, 0xC0, 0x82)), ("perlu perhatian", tema::KUNING), ("belum layak", tema::MERAH)];
+fn tingkat(lv: usize) -> (&'static str, egui::Color32) {
+    [("baik", tema::hijau()), ("perlu perhatian", tema::kuning()), ("belum layak", tema::merah())][lv]
+}
 
 impl Kerja {
     /// Buka satu tahap Studio beserta panel kanannya.
@@ -113,11 +115,11 @@ impl Kerja {
             }
         });
         if let Some(e) = &self.taksir.galat_gs {
-            ui.colored_label(tema::KUNING, e);
+            ui.colored_label(tema::kuning(), e);
         }
         let mut terap: Option<Saran> = None;
         for (i, l) in self.taksir.langkah.iter().enumerate() {
-            let (n, w) = TINGKAT[l.lv.min(2) as usize];
+            let (n, w) = tingkat(l.lv.min(2) as usize);
             ui.horizontal_wrapped(|ui| {
                 ui.label(tema::tebal(format!("{}. {}", i + 1, l.judul)));
                 ui.label(tema::redup(n).size(11.5).color(w));
@@ -205,7 +207,7 @@ impl Kerja {
             None => {}
         }
         if ui.data(|d| d.get_temp::<bool>(egui::Id::unique("tanpa-vein"))) == Some(true) {
-            ui.colored_label(tema::KUNING, "Bidang vein belum diketahui. Bangun solid domainnya dulu, atau isi dip sendiri.");
+            ui.colored_label(tema::kuning(), "Bidang vein belum diketahui. Bangun solid domainnya dulu, atau isi dip sendiri.");
         }
     }
     fn ui_atur_gs(&mut self, ui: &mut egui::Ui) {
@@ -395,7 +397,7 @@ impl Kerja {
                     }
                     ui.end_row();
                     for (i, h) in k.hasil.iter().enumerate().filter(|h| h.1.blok > 0) {
-                        let t = |s: String| if k.usul == Some(i) { tema::tebal(s).color(tema::AKSEN_TX) } else { tema::mono(s) };
+                        let t = |s: String| if k.usul == Some(i) { tema::tebal(s).color(tema::aksen_tx()) } else { tema::mono(s) };
                         for s in [format!("{}×", a(h.radius, 2)), h.maks.to_string(), a(h.sor, 3), a(h.ke, 3), format!("{}%", a(100.0 * h.neg, 1))] {
                             ui.label(t(s));
                         }
@@ -427,7 +429,7 @@ impl Kerja {
         };
         ui.label(tema::redup("Variogram, elipsoid, pass, top-cut, dan panjang komposit dipakai Model Estimation."));
         if !self.taksir.dalam_domain {
-            ui.colored_label(tema::KUNING, "Variogram ini memakai semua sampel, bukan hanya sampel domainnya.");
+            ui.colored_label(tema::kuning(), "Variogram ini memakai semua sampel, bukan hanya sampel domainnya.");
         }
         if lebar(ui, tema::utama(&format!("Simpan parameter ke {n}"))).clicked() {
             self.taksir.pesan = Some(match self.simpan_parameter(&id) {
@@ -439,7 +441,7 @@ impl Kerja {
     }
     pub fn ui_pesan(&self, ui: &mut egui::Ui) {
         if let Some((awas, t)) = &self.taksir.pesan {
-            ui.label(if *awas { egui::RichText::new(t).color(tema::KUNING) } else { tema::redup(t) });
+            ui.label(if *awas { egui::RichText::new(t).color(tema::kuning()) } else { tema::redup(t) });
         }
     }
 
@@ -489,7 +491,7 @@ impl Kerja {
         fakta(ui, &[("Nama", m.nama.clone()), ("Blok", format!("{}{}", a(m.n as f64, 0), if tambah > 0 { format!(" + {}", a(tambah as f64, 0)) } else { String::new() })), ("Ukuran", m.ukuran.replace('.', ","))]);
         let hilang = self.taksir.pas.as_ref().map_or(0, |p| p.letak.iter().filter(|l| l.is_none()).count());
         if hilang > 0 {
-            ui.colored_label(tema::KUNING, format!("{} blok hasil tersimpan tidak ada di block model ini. Jalankan lagi dengan semua blok.", a(hilang as f64, 0)));
+            ui.colored_label(tema::kuning(), format!("{} blok hasil tersimpan tidak ada di block model ini. Jalankan lagi dengan semua blok.", a(hilang as f64, 0)));
         }
         let asal = estimasi::atribut_asal(&m, t.as_deref());
         if let Some(asal) = &asal {
@@ -708,7 +710,7 @@ impl Kerja {
             ui.label(tema::redup(format!("{}: {t}", d.nama)));
         }
         if awas && !self.taksir.opsi.paksa {
-            ui.colored_label(tema::KUNING, "Parameter berubah sejak run terakhir. Centang estimasi ulang semua blok supaya hasilnya seragam.");
+            ui.colored_label(tema::kuning(), "Parameter berubah sejak run terakhir. Centang estimasi ulang semua blok supaya hasilnya seragam.");
         }
         if ikut.is_empty() {
             ui.label(tema::redup("Belum ada domain yang siap. Setiap domain perlu solid dan parameter."));
@@ -748,7 +750,7 @@ impl Kerja {
                 if v.komposit > 0.0 {
                     let s = 100.0 * (v.mean - v.komposit) / v.komposit;
                     if s.abs() > 10.0 {
-                        ui.colored_label(tema::KUNING, format!("Estimasi {}% {} dari rata-rata komposit. Periksa batas domain, top-cut, dan sebaran lubangnya.", a(s.abs(), 0), if s > 0.0 { "lebih tinggi" } else { "lebih rendah" }));
+                        ui.colored_label(tema::kuning(), format!("Estimasi {}% {} dari rata-rata komposit. Periksa batas domain, top-cut, dan sebaran lubangnya.", a(s.abs(), 0), if s > 0.0 { "lebih tinggi" } else { "lebih rendah" }));
                     }
                 }
                 if ui.small_button("Hapus hasil domain ini").on_hover_text("Blok kembali ke kadar asli dan blok tambahan dihapus. Bisa dibatalkan.").clicked() {
@@ -813,7 +815,7 @@ impl Kerja {
         if ada {
             ui.checkbox(&mut o.isi, "Pertahankan blok yang ada, isi kekosongannya");
             if !o.isi {
-                ui.colored_label(tema::KUNING, "Block model yang ada diganti seluruhnya.");
+                ui.colored_label(tema::kuning(), "Block model yang ada diganti seluruhnya.");
             }
         }
         baris(ui, "Nama", |ui| drop(ui.add(egui::TextEdit::singleline(&mut o.nama).desired_width(150.0).hint_text("otomatis"))));
@@ -829,7 +831,7 @@ impl Kerja {
                     ui.label(tema::redup(format!("{} sudah ada bloknya", a(h.tercakup as f64, 0))));
                 }
             }
-            Some(Err(e)) => drop(ui.colored_label(tema::KUNING, e)),
+            Some(Err(e)) => drop(ui.colored_label(tema::kuning(), e)),
             None => drop(ui.label(tema::redup("Menghitung jumlah blok…"))),
         }
         if self.ui_maju(ui) {

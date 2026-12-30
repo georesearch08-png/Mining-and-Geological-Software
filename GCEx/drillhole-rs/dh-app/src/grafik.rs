@@ -10,7 +10,7 @@ use dh_core::reporting::{self, Hasil};
 use dh_core::geostat::{self, Analisis, Isi, Lag, Trans};
 use eframe::egui::{self, Align2, Color32, FontId, Painter, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, pos2, vec2};
 
-/// Tiga warna deret; sudah diperiksa terbaca oleh yang buta warna di atas `tema::DASAR`.
+/// Tiga warna deret; sudah diperiksa terbaca oleh yang buta warna di atas `tema::dasar()`.
 const BIRU: Color32 = Color32::from_rgb(0x39, 0x87, 0xE5);
 const JINGGA: Color32 = Color32::from_rgb(0xD9, 0x59, 0x26);
 const HIJAU: Color32 = Color32::from_rgb(0x19, 0x9E, 0x70);
@@ -48,11 +48,11 @@ impl Bidang {
         self.p.with_clip_rect(self.r.expand(1.0)).extend(Shape::dashed_line(&q, s, 5.0, 4.0));
     }
     fn tulis(&self, di: Pos2, al: Align2, t: String) {
-        self.p.text(di, al, t, FontId::proportional(11.0), tema::REDUP);
+        self.p.text(di, al, t, FontId::proportional(11.0), tema::abu());
     }
     /// Garis bantu mendatar dan angka kedua sumbu.
     fn kisi(&self, nama_x: &str) {
-        let g = Stroke::new(1.0, Color32::from_rgb(0x2A, 0x2C, 0x33));
+        let g = Stroke::new(1.0, tema::kisi());
         let l = langkah((self.y[1] - self.y[0]) / (self.r.height() as f64 / 44.0).max(1.0));
         for v in crate::pandang::tanda(self.y[0], self.y[1], l) {
             let y = self.di(self.x[0], v).y;
@@ -63,15 +63,15 @@ impl Bidang {
         for v in crate::pandang::tanda(self.x[0], self.x[1], l) {
             self.tulis(pos2(self.di(v, 0.0).x, self.r.bottom() + 4.0), Align2::CENTER_TOP, sumbu(v, l));
         }
-        self.p.hline(self.r.x_range(), self.r.bottom(), Stroke::new(1.0, tema::GARIS));
+        self.p.hline(self.r.x_range(), self.r.bottom(), Stroke::new(1.0, tema::garis()));
         self.tulis(pos2(self.r.center().x, self.r.bottom() + 18.0), Align2::CENTER_TOP, nama_x.into());
     }
 }
 /// Judul dan legenda di atas, lalu bidang gambarnya.
 fn bingkai(ui: &egui::Ui, l: Rect, judul: &str, kunci: &[(Color32, Tanda, &str)], x: [f64; 2], y: [f64; 2]) -> Bidang {
     let p = ui.painter_at(l);
-    p.rect(l.shrink(3.0), 6.0, tema::DASAR, Stroke::new(1.0, tema::GARIS), StrokeKind::Inside);
-    p.text(l.left_top() + vec2(14.0, 12.0), Align2::LEFT_TOP, judul, tema::huruf_tebal(12.5), tema::TX);
+    p.rect(l.shrink(3.0), 6.0, tema::dasar(), Stroke::new(1.0, tema::garis()), StrokeKind::Inside);
+    p.text(l.left_top() + vec2(14.0, 12.0), Align2::LEFT_TOP, judul, tema::huruf_tebal(12.5), tema::tx());
     let mut q = l.left_top() + vec2(14.0, 39.0);
     for (w, t, n) in kunci {
         match t {
@@ -79,15 +79,15 @@ fn bingkai(ui: &egui::Ui, l: Rect, judul: &str, kunci: &[(Color32, Tanda, &str)]
             Tanda::Garis => drop(p.line_segment([q, q + vec2(12.0, 0.0)], Stroke::new(2.0, *w))),
             Tanda::Putus => drop(p.extend(Shape::dashed_line(&[q, q + vec2(12.0, 0.0)], Stroke::new(1.5, *w), 4.0, 3.0))),
         }
-        let g = p.layout_no_wrap(n.to_string(), FontId::proportional(11.0), tema::REDUP);
+        let g = p.layout_no_wrap(n.to_string(), FontId::proportional(11.0), tema::abu());
         let w = g.size().x;
-        p.galley(q + vec2(17.0, -7.0), g, tema::REDUP);
+        p.galley(q + vec2(17.0, -7.0), g, tema::abu());
         q.x += w + 32.0;
     }
     Bidang { p, r: Rect::from_min_max(l.min + vec2(52.0, 54.0), l.max - vec2(18.0, 40.0)), x, y }
 }
 pub fn kosong(ui: &egui::Ui, l: Rect, t: &str) {
-    ui.painter_at(l).text(l.center(), Align2::CENTER_CENTER, t, FontId::proportional(13.0), tema::REDUP);
+    ui.painter_at(l).text(l.center(), Align2::CENTER_CENTER, t, FontId::proportional(13.0), tema::abu());
 }
 /// Keterangan titik terdekat dari kursor.
 fn sorot(ui: &egui::Ui, l: Rect, id: &str, b: &Bidang, titik: &[(Pos2, String)]) {
@@ -123,7 +123,7 @@ fn variogram(ui: &egui::Ui, l: Rect, i: &Isi, lubang: bool) {
     let hx = deret.iter().flat_map(|d| d.2.iter().filter(ada)).map(|e| e.h).fold(0.0, f64::max) * 1.05;
     let hy = deret.iter().flat_map(|d| d.2.iter().filter(ada)).filter(|e| e.n >= i.p.min_pasang).map(|e| e.g).fold(sill, f64::max) * 1.12;
     let mut kunci: Vec<(Color32, Tanda, &str)> = deret.iter().map(|d| (d.1, Tanda::Titik, d.0)).collect();
-    kunci.push((tema::REDUP, Tanda::Putus, "Sill"));
+    kunci.push((tema::abu(), Tanda::Putus, "Sill"));
     let judul = if lubang { "Variogram searah lubang" } else { "Variogram di bidang sayatan" };
     if hx <= 0.0 || hy.is_nan() || hy <= 0.0 {
         bingkai(ui, l, judul, &[], [0.0, 1.0], [0.0, 1.0]);
@@ -131,14 +131,14 @@ fn variogram(ui: &egui::Ui, l: Rect, i: &Isi, lubang: bool) {
     }
     let b = bingkai(ui, l, judul, &kunci, [0.0, hx], [0.0, hy]);
     b.kisi("Jarak (m)");
-    b.putus([0.0, hx].into_iter().map(|x| (x, sill)), Stroke::new(1.2, tema::REDUP));
+    b.putus([0.0, hx].into_iter().map(|x| (x, sill)), Stroke::new(1.2, tema::abu()));
     let mut t = vec![];
     for (n, w, e, r) in &deret {
         b.garis((0..=120).map(|k| (k as f64 / 120.0 * hx).max(1e-6)).map(|h| (h, model(i, *r, h))), Stroke::new(2.0, *w));
         for e in e.iter().filter(ada) {
             let q = b.di(e.h, e.g.min(hy));
             // titik dengan pasangan kurang: bulatan kosong, tidak dipakai mencocokkan model
-            if e.n >= i.p.min_pasang { b.p.circle(q, 4.0, *w, Stroke::new(1.5, tema::DASAR)) } else { b.p.circle_stroke(q, 3.5, Stroke::new(1.2, *w)) };
+            if e.n >= i.p.min_pasang { b.p.circle(q, 4.0, *w, Stroke::new(1.5, tema::dasar())) } else { b.p.circle_stroke(q, 3.5, Stroke::new(1.2, *w)) };
             t.push((q, format!("{n}: jarak {} m, gamma {}, {} pasangan", a(e.h, 1), a(e.g, 3), a(e.n, 0))));
         }
     }
@@ -146,7 +146,7 @@ fn variogram(ui: &egui::Ui, l: Rect, i: &Isi, lubang: bool) {
 }
 /// Range tiap arah di bidang sayatan; klik = arah major baru.
 fn kipas(ui: &egui::Ui, l: Rect, an: &Analisis, i: &Isi) -> Option<f64> {
-    let b = bingkai(ui, l, "Range per arah", &[(BIRU, Tanda::Titik, "Range dari data"), (tema::KUNING, Tanda::Garis, "Elips model")], [0.0, 1.0], [0.0, 1.0]);
+    let b = bingkai(ui, l, "Range per arah", &[(BIRU, Tanda::Titik, "Range dari data"), (tema::kuning(), Tanda::Garis, "Elips model")], [0.0, 1.0], [0.0, 1.0]);
     let (ra, rb) = (i.m.terjauh(&i.m.a), i.m.terjauh(&i.m.b));
     let maks = i.kipas.iter().flatten().copied().fold(ra.max(rb), f64::max).max(1e-6);
     let c = b.r.center() + vec2(0.0, 6.0);
@@ -157,7 +157,7 @@ fn kipas(ui: &egui::Ui, l: Rect, an: &Analisis, i: &Isi) -> Option<f64> {
         let (x, y) = (sudut.to_radians().cos() * r * s, sudut.to_radians().sin() * r * s);
         c + if datar { vec2(y as f32, -x as f32) } else { vec2(x as f32, y as f32) }
     };
-    let g = Stroke::new(1.0, Color32::from_rgb(0x2F, 0x32, 0x3A));
+    let g = Stroke::new(1.0, tema::kisi());
     let st = langkah(maks / 2.5);
     for v in crate::pandang::tanda(st, maks, st) {
         b.p.circle_stroke(c, (v * s) as f32, g);
@@ -169,8 +169,8 @@ fn kipas(ui: &egui::Ui, l: Rect, an: &Analisis, i: &Isi) -> Option<f64> {
     }
     let (p, q) = (i.m.pitch, i.m.pitch + 90.0);
     let e: Vec<Pos2> = (0..72).map(|k| (k as f64 * 5.0).to_radians()).map(|t| di(p, ra * t.cos()) + (di(q, rb * t.sin()) - c)).collect();
-    b.p.add(Shape::closed_line(e, Stroke::new(2.0, tema::KUNING)));
-    b.p.line_segment([di(p, ra), di(p, -ra)], Stroke::new(1.2, tema::KUNING));
+    b.p.add(Shape::closed_line(e, Stroke::new(2.0, tema::kuning())));
+    b.p.line_segment([di(p, ra), di(p, -ra)], Stroke::new(1.2, tema::kuning()));
     let mut t = vec![];
     for (j, r) in i.kipas.iter().enumerate() {
         let Some(r) = r else { continue };
@@ -209,9 +209,9 @@ fn sebaran(ui: &egui::Ui, l: Rect, an: &Analisis, i: &Isi) {
     }
     let maks = *h.iter().max().unwrap() as f64;
     let judul = format!("Sebaran {} komposit {}", a(i.st.n as f64, 0), an.el);
-    let mut kunci = vec![(tema::KUNING, Tanda::Garis, "Rata-rata")];
+    let mut kunci = vec![(tema::kuning(), Tanda::Garis, "Rata-rata")];
     if an.tc.is_some() {
-        kunci.push((tema::MERAH, Tanda::Garis, "Top-cut"));
+        kunci.push((tema::merah(), Tanda::Garis, "Top-cut"));
     }
     let b = bingkai(ui, l, &judul, &kunci, x, [0.0, maks * 1.08]);
     kisi_kadar(&b, log, &format!("Kadar {}", an.el));
@@ -224,7 +224,7 @@ fn sebaran(ui: &egui::Ui, l: Rect, an: &Analisis, i: &Isi) {
         let k = |v: f64| a(if log { 10f64.powf(v) } else { v }, 2);
         t.push((r.center(), format!("{} sampai {}: {n} komposit", k(p), k(q))));
     }
-    for (v, w) in [(Some(i.stat().mean), tema::KUNING), (an.tc, tema::MERAH)] {
+    for (v, w) in [(Some(i.stat().mean), tema::kuning()), (an.tc, tema::merah())] {
         if let Some(v) = v.filter(|v| *v > 0.0) {
             b.garis([(f(v), 0.0), (f(v), maks * 1.08)].into_iter(), Stroke::new(1.6, w));
         }
@@ -236,7 +236,7 @@ fn kisi_kadar(b: &Bidang, log: bool, nama: &str) {
     if !log {
         return b.kisi(nama);
     }
-    let g = Stroke::new(1.0, Color32::from_rgb(0x2A, 0x2C, 0x33));
+    let g = Stroke::new(1.0, tema::kisi());
     let l = langkah((b.y[1] - b.y[0]) / (b.r.height() as f64 / 44.0).max(1.0));
     // grafik peluang menulis sumbu tegaknya sendiri
     for v in crate::pandang::tanda(b.y[0], b.y[1], l).filter(|_| b.y[1] > b.y[0]) {
@@ -249,7 +249,7 @@ fn kisi_kadar(b: &Bidang, log: bool, nama: &str) {
         b.p.vline(x, b.r.y_range(), g);
         b.tulis(pos2(x, b.r.bottom() + 4.0), Align2::CENTER_TOP, a(10f64.powi(v), (-v).max(0) as usize));
     }
-    b.p.hline(b.r.x_range(), b.r.bottom(), Stroke::new(1.0, tema::GARIS));
+    b.p.hline(b.r.x_range(), b.r.bottom(), Stroke::new(1.0, tema::garis()));
     b.tulis(pos2(b.r.center().x, b.r.bottom() + 18.0), Align2::CENTER_TOP, format!("{nama}, skala logaritma"));
 }
 /// Peluang kumulatif: patahan di ekor atas menunjukkan letak top-cut.
@@ -260,11 +260,11 @@ fn peluang(ui: &egui::Ui, l: Rect, an: &Analisis, i: &Isi) {
     let y = [z(0).min(-2.0), z(n - 1).max(2.0)];
     let mut kunci = vec![(BIRU, Tanda::Titik, "Komposit")];
     if an.tc.is_some() {
-        kunci.push((tema::MERAH, Tanda::Garis, "Top-cut"));
+        kunci.push((tema::merah(), Tanda::Garis, "Top-cut"));
     }
     let mut b = bingkai(ui, l, "Peluang kumulatif", &kunci, x, y);
     b.r.min.x += 6.0;
-    let g = Stroke::new(1.0, Color32::from_rgb(0x2A, 0x2C, 0x33));
+    let g = Stroke::new(1.0, tema::kisi());
     for q in [0.01, 0.1, 0.25, 0.5, 0.75, 0.9, 0.99, 0.999] {
         let v = geostat::norm_inv(q);
         if (y[0]..=y[1]).contains(&v) {
@@ -286,14 +286,14 @@ fn peluang(ui: &egui::Ui, l: Rect, an: &Analisis, i: &Isi) {
     }
     if let Some(v) = an.tc {
         let v = if log { v.log10() } else { v };
-        b.garis(y.into_iter().map(|y| (v, y)), Stroke::new(1.6, tema::MERAH));
+        b.garis(y.into_iter().map(|y| (v, y)), Stroke::new(1.6, tema::merah()));
     }
     sorot(ui, l, "peluang", &b, &t);
 }
 /// Rata-rata komposit, estimasi, dan kadar asli tiap 10 m di sepanjang strike.
 fn swath(ui: &egui::Ui, l: Rect, nama: &str, v: &Validasi) {
     let ada = |f: fn(&estimasi::Swath) -> Option<f64>| v.swath.iter().filter_map(move |s| Some((s.s, f(s)?))).collect::<Vec<_>>();
-    let deret = [("Komposit", JINGGA, ada(|s| s.komposit)), ("Estimasi", BIRU, ada(|s| s.estimasi)), ("Kadar asli", tema::REDUP, ada(|s| s.asal))];
+    let deret = [("Komposit", JINGGA, ada(|s| s.komposit)), ("Estimasi", BIRU, ada(|s| s.estimasi)), ("Kadar asli", tema::abu(), ada(|s| s.asal))];
     let hy = deret.iter().flat_map(|d| &d.2).map(|x| x.1).fold(0.0, f64::max) * 1.1;
     let x = [v.swath.first().map_or(0.0, |s| s.s - 5.0), v.swath.last().map_or(1.0, |s| s.s + 5.0)];
     let kunci: Vec<_> = deret.iter().enumerate().filter(|d| !d.1.2.is_empty()).map(|(i, d)| (d.1, [Tanda::Titik, Tanda::Garis, Tanda::Putus][i], d.0)).collect();
@@ -307,7 +307,7 @@ fn swath(ui: &egui::Ui, l: Rect, nama: &str, v: &Validasi) {
             for q in r {
                 let p = b.di(q.0, q.1);
                 if i == 0 || r.len() == 1 {
-                    b.p.circle(p, 4.0, *w, Stroke::new(1.5, tema::DASAR));
+                    b.p.circle(p, 4.0, *w, Stroke::new(1.5, tema::dasar()));
                 }
                 t.push((p, format!("{n} {} pada {} m", a(q.1, 3), a(q.0, 0))));
             }
@@ -369,20 +369,20 @@ impl App {
                 t += &format!(", {}", i.p.trans.nama().to_lowercase());
             }
         }
-        let g = ui.painter().layout(t, FontId::proportional(12.0), tema::REDUP, l.width() - 28.0);
+        let g = ui.painter().layout(t, FontId::proportional(12.0), tema::abu(), l.width() - 28.0);
         let h = g.size().y + 10.0;
-        ui.painter_at(l).galley(l.left_top() + vec2(14.0, 7.0), g, tema::REDUP);
+        ui.painter_at(l).galley(l.left_top() + vec2(14.0, 7.0), g, tema::abu());
         Rect::from_min_max(l.min + vec2(0.0, h), l.max)
     }
     pub fn ui_geostat_tab(&mut self, ui: &mut egui::Ui, l: Rect) {
-        ui.painter_at(l).rect_filled(l, 0.0, tema::LATAR);
+        ui.painter_at(l).rect_filled(l, 0.0, tema::latar());
         let l = self.kepala_gs(ui, l);
         self.kisi_grafik(ui, l, &[Grafik::Bidang, Grafik::Lubang, Grafik::Kipas, Grafik::Peluang]);
     }
 
     /// Bilah tahap dan status domain; hasilnya sisa area untuk gambar 3D, atau `None` bila tahapnya sudah digambar di sini.
     pub fn ui_studio(&mut self, ui: &mut egui::Ui, l: Rect) -> Option<Rect> {
-        ui.painter_at(l).rect_filled(l, 0.0, tema::LATAR);
+        ui.painter_at(l).rect_filled(l, 0.0, tema::latar());
         let ctx = ui.ctx().clone();
         let k = self.kerja.as_mut()?;
         // panel lain dibuka dari Project Tree: tahapnya ikut pindah
@@ -397,7 +397,7 @@ impl App {
                 for (i, (n, _)) in TAHAP.iter().enumerate() {
                     let on = k.taksir.tahap == i;
                     let t = format!("{}. {n}", i + 1);
-                    let b = egui::Button::new(if on { tema::tebal(t) } else { t.into() }).fill(if on { tema::TAB } else { Color32::TRANSPARENT }).stroke(Stroke::new(1.0, if on { tema::AKSEN } else { tema::GARIS }));
+                    let b = egui::Button::new(if on { tema::tebal(t) } else { t.into() }).fill(if on { tema::tab() } else { Color32::TRANSPARENT }).stroke(Stroke::new(1.0, if on { tema::aksen() } else { tema::garis() }));
                     if ui.add(b).clicked() {
                         k.buka_tahap(i);
                     }
@@ -427,7 +427,7 @@ impl App {
             }
         }).response.rect;
         let sisa = Rect::from_min_max(pos2(l.left(), atas.bottom() + 6.0), l.max);
-        ui.painter_at(l).hline(l.x_range(), sisa.top(), Stroke::new(1.0, tema::GARIS));
+        ui.painter_at(l).hline(l.x_range(), sisa.top(), Stroke::new(1.0, tema::garis()));
         if sisa.height() < 60.0 {
             return None;
         }
@@ -477,7 +477,7 @@ impl Kerja {
                     for ((_, t), s) in KOLOM.iter().zip(status(self, d)) {
                         let r = match s {
                             Some(s) => egui::RichText::new(s).size(12.0),
-                            None => egui::RichText::new("belum").size(12.0).color(tema::KUNING),
+                            None => egui::RichText::new("belum").size(12.0).color(tema::kuning()),
                         };
                         if ui.add(egui::Button::new(r).fill(Color32::TRANSPARENT).stroke(Stroke::NONE).wrap_mode(egui::TextWrapMode::Extend)).clicked() {
                             buka = Some((d.id.clone(), Some(*t)));
@@ -555,7 +555,7 @@ pub fn grade_tonase(ui: &mut egui::Ui, h: &Hasil) {
         let g = langkah((b.y[1] - b.y[0]) / (b.r.height() as f64 / 44.0).max(1.0));
         for v in crate::pandang::tanda(b.y[0], b.y[1], g) {
             let y = b.di(0.0, v).y;
-            b.p.hline(b.r.x_range(), y, Stroke::new(1.0, Color32::from_rgb(0x2A, 0x2C, 0x33)));
+            b.p.hline(b.r.x_range(), y, Stroke::new(1.0, tema::kisi()));
             b.tulis(pos2(b.r.left() - 6.0, y), Align2::RIGHT_CENTER, sumbu(v, g));
         }
         let kolom = b.r.width() / d.len() as f32;
@@ -579,11 +579,11 @@ pub fn grade_tonase(ui: &mut egui::Ui, h: &Hasil) {
                 let s = (kolom * 0.6).min(44.0) / 2.0;
                 b.p.rect_filled(Rect::from_min_max(pos2(p.x - s, p.y), pos2(p.x + s, b.r.bottom())), egui::CornerRadius { nw: 4, ne: 4, sw: 0, se: 0 }, warna);
             } else {
-                b.p.circle(p, 4.0, warna, Stroke::new(1.5, tema::DASAR));
+                b.p.circle(p, 4.0, warna, Stroke::new(1.5, tema::dasar()));
             }
             t.push((p, format!("≥ {c}: {}", if i == 0 { format!("{} kt", a(q[0], 1)) } else { format!("{} {u}", a(q[1], 3)) })));
         }
-        b.p.hline(b.r.x_range(), b.r.bottom(), Stroke::new(1.0, tema::GARIS));
+        b.p.hline(b.r.x_range(), b.r.bottom(), Stroke::new(1.0, tema::garis()));
         b.tulis(pos2(b.r.center().x, b.r.bottom() + 18.0), Align2::CENTER_TOP, format!("Cut-off {}", h.kadar));
         sorot(ui, l, &judul, &b, &t);
     }

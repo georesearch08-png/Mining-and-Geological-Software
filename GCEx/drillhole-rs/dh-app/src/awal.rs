@@ -189,7 +189,7 @@ impl App {
             a.baca(jatuh, None, &ctx);
         }
         let kartu = |ui: &mut egui::Ui, isi: &mut dyn FnMut(&mut egui::Ui)| {
-            egui::Frame::new().fill(tema::PANEL).stroke(Stroke::new(1.0, tema::GARIS)).corner_radius(8).inner_margin(16).show(ui, |ui| {
+            egui::Frame::new().fill(tema::panel()).stroke(Stroke::new(1.0, tema::garis())).corner_radius(8).inner_margin(16).show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 isi(ui);
             });
@@ -211,7 +211,7 @@ impl App {
                             (Jalur::Lanjut, "Lanjutkan dari Surpac / Leapfrog", "Memakai wireframe atau block model yang sudah ada sebagai acuan."),
                         ]) {
                             let on = a.jalur == j;
-                            let r = egui::Frame::new().fill(if on { tema::PILIH } else { tema::PANEL2 }).stroke(Stroke::new(1.0, if on { tema::AKSEN_TX } else { tema::GARIS })).corner_radius(8).inner_margin(14).show(ui, |ui| {
+                            let r = egui::Frame::new().fill(if on { tema::pilih() } else { tema::panel2() }).stroke(Stroke::new(1.0, if on { tema::aksen_tx() } else { tema::garis() })).corner_radius(8).inner_margin(14).show(ui, |ui| {
                                 ui.set_width(ui.available_width());
                                 ui.add(egui::Label::new(tema::tebal(t).size(14.0)).selectable(false));
                                 ui.add(egui::Label::new(tema::redup(k)).selectable(false));
@@ -243,7 +243,7 @@ impl App {
                                         ui.add(egui::Label::new(format!("{}, {} baris", t.sumber, tema::angka(t.r.len() as f64, 0))).truncate());
                                     });
                                     if t.bukan_utf8 {
-                                        ui.colored_label(tema::KUNING, "Bukan UTF-8, dibaca sebagai Windows-1252");
+                                        ui.colored_label(tema::kuning(), "Bukan UTF-8, dibaca sebagai Windows-1252");
                                     }
                                 }
                                 None => drop(ui.label(tema::redup(["wajib", "tanpa ini lubang dianggap tegak", "tanpa ini hanya garis jejak", "opsional"][k]))),
@@ -254,7 +254,7 @@ impl App {
                         }
                     });
                     for g in &a.galat {
-                        ui.colored_label(tema::MERAH, g);
+                        ui.colored_label(tema::merah(), g);
                     }
                     ui.add_space(6.0);
                     ui.horizontal(|ui| {

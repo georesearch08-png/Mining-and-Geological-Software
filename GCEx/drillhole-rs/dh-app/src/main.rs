@@ -16,6 +16,7 @@ mod panel_taksir;
 mod pemodelan;
 #[cfg(feature = "potret")]
 mod potret;
+mod pref;
 mod render3d;
 mod simpanan;
 mod taksir;
@@ -142,11 +143,15 @@ pub struct App {
     pub lisensi: Option<gerbang::Lisensi>,
     pub info_lisensi: bool,
     pub ganti_kunci: bool,
+    pub pref: Option<std::path::PathBuf>,
+    /// tema yang diminta alat potret
+    #[cfg(feature = "potret")]
+    pub uji_tema: Option<(usize, bool)>,
 }
 
 impl Default for App {
     fn default() -> Self {
-        App { awal: Default::default(), kerja: None, meja: Default::default(), kotak: Kotak { legenda: true, kompas: true, skala: true, bilah: true }, log_tampil: true, log_buka: false, panel_data: false, log: vec![], tentang: false, layar: egui::Rect::NOTHING, tinggi_bilah: 42.0, geser: [egui::Vec2::ZERO; 2], gpu: None, potretan: None, gerbang: Default::default(), lisensi: None, info_lisensi: false, ganti_kunci: false }
+        App { awal: Default::default(), kerja: None, meja: Default::default(), kotak: Kotak { legenda: true, kompas: true, skala: true, bilah: true }, log_tampil: true, log_buka: false, panel_data: false, log: vec![], tentang: false, layar: egui::Rect::NOTHING, tinggi_bilah: 42.0, geser: [egui::Vec2::ZERO; 2], gpu: None, potretan: None, gerbang: Default::default(), lisensi: None, info_lisensi: false, ganti_kunci: false, pref: None, #[cfg(feature = "potret")] uji_tema: None }
     }
 }
 
@@ -243,19 +248,19 @@ impl App {
         self.ui_tanya(&ui.ctx().clone());
         self.ui_dialog(&ui.ctx().clone());
         let atas = |f: Color32| egui::Frame::new().fill(f).inner_margin(egui::Margin::symmetric(12, 0));
-        egui::Panel::top("atas").exact_size(42.0).frame(atas(tema::ATAS)).show(ui, |ui| self.bilah_atas(ui));
+        egui::Panel::top("atas").exact_size(42.0).frame(atas(tema::atas())).show(ui, |ui| self.bilah_atas(ui));
         if self.kerja.is_none() {
-            egui::CentralPanel::default().frame(egui::Frame::new().fill(tema::LATAR)).show(ui, |ui| self.ui_awal(ui));
+            egui::CentralPanel::default().frame(egui::Frame::new().fill(tema::latar())).show(ui, |ui| self.ui_awal(ui));
         } else {
-            egui::Panel::top("alat").exact_size(44.0).frame(atas(tema::PANEL)).show(ui, |ui| self.bilah_alat(ui));
-            egui::Panel::bottom("status").exact_size(26.0).frame(atas(tema::ATAS)).show(ui, |ui| self.bilah_status(ui));
-            egui::Panel::left("pohon").default_size(250.0).size_range(200.0..=420.0).frame(egui::Frame::new().fill(tema::PANEL)).show(ui, |ui| self.ui_pohon(ui));
-            egui::Panel::right("properti").default_size(310.0).size_range(260.0..=520.0).frame(egui::Frame::new().fill(tema::PANEL).inner_margin(egui::Margin::symmetric(12, 0))).show(ui, |ui| self.ui_properti(ui));
-            egui::CentralPanel::default().frame(egui::Frame::new().fill(tema::DASAR)).show(ui, |ui| {
-                egui::Panel::top("tab").exact_size(38.0).frame(atas(tema::LATAR)).show(ui, |ui| self.bilah_tab(ui));
+            egui::Panel::top("alat").exact_size(44.0).frame(atas(tema::panel())).show(ui, |ui| self.bilah_alat(ui));
+            egui::Panel::bottom("status").exact_size(26.0).frame(atas(tema::atas())).show(ui, |ui| self.bilah_status(ui));
+            egui::Panel::left("pohon").default_size(250.0).size_range(200.0..=420.0).frame(egui::Frame::new().fill(tema::panel())).show(ui, |ui| self.ui_pohon(ui));
+            egui::Panel::right("properti").default_size(310.0).size_range(260.0..=520.0).frame(egui::Frame::new().fill(tema::panel()).inner_margin(egui::Margin::symmetric(12, 0))).show(ui, |ui| self.ui_properti(ui));
+            egui::CentralPanel::default().frame(egui::Frame::new().fill(tema::dasar())).show(ui, |ui| {
+                egui::Panel::top("tab").exact_size(38.0).frame(atas(tema::latar())).show(ui, |ui| self.bilah_tab(ui));
                 if self.log_tampil {
                     let t = if self.log_buka { 150.0 } else { 28.0 };
-                    egui::Panel::top("log").exact_size(t).frame(atas(tema::LOG)).show(ui, |ui| self.ui_log(ui));
+                    egui::Panel::top("log").exact_size(t).frame(atas(tema::log())).show(ui, |ui| self.ui_log(ui));
                 }
                 self.ui_pandang(ui);
             });
@@ -276,8 +281,8 @@ impl App {
             // logo dua baris (permintaan pemilik): lebar baris bawah = "GC-Ex"
             let (r, _) = ui.allocate_exact_size(egui::vec2(78.0, 38.0), egui::Sense::hover());
             let p = ui.painter();
-            p.text(r.center_top() + egui::vec2(0.0, 1.0), egui::Align2::CENTER_TOP, "GC-Ex", tema::huruf_tebal(22.0), tema::TX);
-            p.text(r.center_bottom() + egui::vec2(0.0, -1.0), egui::Align2::CENTER_BOTTOM, "DRILL HOLE ULTIMATE", tema::huruf_tebal(6.8), tema::EMAS);
+            p.text(r.center_top() + egui::vec2(0.0, 1.0), egui::Align2::CENTER_TOP, "GC-Ex", tema::huruf_tebal(22.0), tema::tx());
+            p.text(r.center_bottom() + egui::vec2(0.0, -1.0), egui::Align2::CENTER_BOTTOM, "DRILL HOLE ULTIMATE", tema::huruf_tebal(6.8), tema::emas());
             ui.separator();
             if let Some(k) = &self.kerja {
                 ui.label(tema::tebal(format!("{}{}", k.proyek.nama, if k.berubah() { " •" } else { "" }))).on_hover_text(match (&k.asal, k.berubah()) {
@@ -285,16 +290,14 @@ impl App {
                     (Some(p), _) => p.display().to_string(),
                     _ => "Belum disimpan sebagai berkas".into(),
                 });
-                let chip = egui::Button::new(RichText::new(k.jalur.nama()).size(12.0)).fill(Color32::TRANSPARENT).stroke(Stroke::new(1.0, tema::GARIS)).corner_radius(12).sense(egui::Sense::hover());
+                let chip = egui::Button::new(RichText::new(k.jalur.nama()).size(12.0)).fill(Color32::TRANSPARENT).stroke(Stroke::new(1.0, tema::garis())).corner_radius(12).sense(egui::Sense::hover());
                 ui.add(chip).on_hover_text("Jalan masuk proyek ini");
                 ui.separator();
             }
             let w = &mut ui.visuals_mut().widgets.inactive;
             (w.weak_bg_fill, w.bg_stroke) = (Color32::TRANSPARENT, Stroke::NONE);
             ui.menu_button("Berkas ▾", |ui| self.menu_berkas(ui));
-            if self.kerja.is_some() {
-                ui.menu_button("Tampilan ▾", |ui| self.menu_tampilan(ui));
-            }
+            ui.menu_button("Tampilan ▾", |ui| self.menu_tampilan(ui));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.label(tema::redup("Grade Control Excellence"));
                 if let Some(k) = self.ket_sibuk() {
@@ -364,6 +367,11 @@ impl App {
         }
     }
     fn menu_tampilan(&mut self, ui: &mut egui::Ui) {
+        ui.menu_button("Tema", |ui| self.menu_tema(ui));
+        if self.kerja.is_none() {
+            return;
+        }
+        ui.separator();
         if ui.button("Semua data").clicked() {
             self.semua();
         }
@@ -405,7 +413,7 @@ impl App {
             let sisa = ui.available_width() - if self.log_tampil { 0.0 } else { 92.0 };
             egui::ScrollArea::horizontal().max_width(sisa).scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden).show(ui, |ui| for (t, n, ket) in TAB {
                 let on = kini == Some(t);
-                let b = egui::Button::new(if on { tema::tebal(n) } else { RichText::new(n) }).fill(if on { tema::TAB } else { Color32::TRANSPARENT }).stroke(Stroke::NONE);
+                let b = egui::Button::new(if on { tema::tebal(n) } else { RichText::new(n) }).fill(if on { tema::tab() } else { Color32::TRANSPARENT }).stroke(Stroke::NONE);
                 if ui.add(b).on_hover_text(ket).clicked() {
                     pindah = Some((t, n));
                 }
@@ -443,13 +451,13 @@ impl App {
     fn ui_log(&mut self, ui: &mut egui::Ui) {
         ui.spacing_mut().interact_size.y = 20.0;
         let baris = |ui: &mut egui::Ui, (p, t): &(bool, String)| {
-            let (n, l, w) = if *p { ("GEOLOG", tema::PILIH, tema::AKSEN_TX) } else { ("GC-EX", tema::KUNING_LATAR, Color32::from_rgb(0xFF, 0xD9, 0xA0)) };
+            let (n, l, w) = if *p { ("GEOLOG", tema::pilih(), tema::aksen_tx()) } else { ("GC-EX", tema::kuning_latar(), tema::kuning_tx()) };
             egui::Frame::new().fill(l).corner_radius(3).inner_margin(egui::Margin::symmetric(5, 1)).show(ui, |ui| ui.label(tema::tebal(n).size(10.0).color(w)));
             ui.add(egui::Label::new(tema::mono(t)).truncate());
         };
         ui.add_space(3.0);
         ui.horizontal(|ui| {
-            let t = tema::tebal(if self.log_buka { "Log sesi ▾" } else { "Log sesi ▸" }).size(12.0).color(tema::KUNING);
+            let t = tema::tebal(if self.log_buka { "Log sesi ▾" } else { "Log sesi ▸" }).size(12.0).color(tema::kuning());
             if ui.add(egui::Label::new(t).sense(egui::Sense::click())).on_hover_text("Buka atau lipat seluruh log sesi").clicked() {
                 self.log_buka = !self.log_buka;
             }
@@ -541,6 +549,7 @@ fn main() {
             render3d::pasang(rs);
         }
         let mut app = App { gpu: cc.wgpu_render_state.clone(), lisensi: gerbang::Lisensi::komputer_ini(), ..Default::default() };
+        app.pasang_pref((!cfg!(feature = "potret")).then(pref::berkas), &cc.egui_ctx);
         app.hitung_gerbang();
         Ok(Box::new(Jendela {
             app,

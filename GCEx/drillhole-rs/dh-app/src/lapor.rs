@@ -179,7 +179,7 @@ fn ket(ui: &mut egui::Ui, t: impl Into<String>) {
     ui.label(tema::redup(t).size(12.0));
 }
 fn awas(ui: &mut egui::Ui, t: impl Into<String>) {
-    ui.label(RichText::new(t).size(12.0).color(tema::KUNING));
+    ui.label(RichText::new(t).size(12.0).color(tema::kuning()));
 }
 fn tabel(ui: &mut egui::Ui, id: &str, t: &Tabel, kiri: usize) {
     egui::ScrollArea::horizontal().id_salt(id).auto_shrink([false, true]).show(ui, |ui| {
@@ -199,7 +199,7 @@ fn tabel(ui: &mut egui::Ui, id: &str, t: &Tabel, kiri: usize) {
                 for (i, x) in b.iter().enumerate() {
                     let x = if x.starts_with('≥') { x.replace('.', ",") } else { x.clone() };
                     let x = if *g == Gaya::Jumlah { tema::tebal(x) } else { RichText::new(x) }.size(12.0);
-                    sel(ui, i, if *g == Gaya::Samar { x.color(tema::REDUP) } else { x });
+                    sel(ui, i, if *g == Gaya::Samar { x.color(tema::abu()) } else { x });
                 }
                 ui.end_row();
             }
@@ -645,7 +645,7 @@ impl Kerja {
 impl App {
     /// Hasil bagian yang sedang dibuka di panel kanan.
     pub fn ui_lapor_tab(&mut self, ui: &mut egui::Ui, l: Rect) {
-        ui.painter_at(l).rect_filled(l, 0.0, tema::DASAR);
+        ui.painter_at(l).rect_filled(l, 0.0, tema::dasar());
         let Some(k) = &mut self.kerja else { return };
         let mut csv = None;
         let Some((m, s)) = k.siapkan_lapor() else {
@@ -663,7 +663,7 @@ impl App {
                 });
             }
             if let Some(e) = &lp.galat {
-                ui.colored_label(tema::KUNING, e);
+                ui.colored_label(tema::kuning(), e);
             }
             let mut ci = lp.ci;
             let kepala = |ui: &mut egui::Ui, judul: String, jam: i64, dari: &Masukan, csv: &mut Option<u8>, j: u8| {

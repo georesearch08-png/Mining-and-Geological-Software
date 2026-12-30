@@ -49,9 +49,9 @@ impl App {
     }
 
     pub fn ui_gerbang(&mut self, ui: &mut egui::Ui) {
-        egui::CentralPanel::default().frame(egui::Frame::new().fill(tema::LATAR).inner_margin(24)).show(ui, |ui| {
+        egui::CentralPanel::default().frame(egui::Frame::new().fill(tema::latar()).inner_margin(24)).show(ui, |ui| {
             ui.vertical_centered(|ui| {
-                egui::Frame::new().fill(tema::PANEL).stroke(egui::Stroke::new(1.0, tema::GARIS)).inner_margin(18).corner_radius(8).show(ui, |ui| {
+                egui::Frame::new().fill(tema::panel()).stroke(egui::Stroke::new(1.0, tema::garis())).inner_margin(18).corner_radius(8).show(ui, |ui| {
                     ui.set_max_width(660.0);
                     ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| if self.gerbang == Gerbang::Syarat { self.ui_syarat(ui) } else { self.ui_aktivasi(ui) });
                 });
@@ -87,7 +87,7 @@ impl App {
         ui.add_space(8.0);
         ui.label(tema::tebal("ID komputer"));
         ui.horizontal(|ui| {
-            ui.label(tema::mono(&l.p.mid).size(20.0).color(tema::AKSEN_TX));
+            ui.label(tema::mono(&l.p.mid).size(20.0).color(tema::aksen_tx()));
             if ui.button("Salin").clicked() {
                 ui.ctx().copy_text(l.p.mid.clone());
                 l.pesan = Some(("ID komputer disalin.".into(), true));
@@ -132,7 +132,7 @@ impl App {
             l.pesan = Some((r.alasan, false));
         }
         if let Some((m, baik)) = &l.pesan {
-            ui.colored_label(if *baik { tema::TX } else { tema::KUNING }, m);
+            ui.colored_label(if *baik { tema::tx() } else { tema::kuning() }, m);
         }
         ui.label(tema::redup(format!("Berkas lisensi: {}", l.p.berkas.display())).size(11.5));
     }

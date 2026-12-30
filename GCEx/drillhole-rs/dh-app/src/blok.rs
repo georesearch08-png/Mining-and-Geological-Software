@@ -64,7 +64,7 @@ impl Blok {
         match self.isi(i, kelas) {
             Isi::Kelas(k) => warna_kelas(k),
             Isi::Kode(k) => warna_kode(k),
-            Isi::Kosong => tema::GARIS,
+            Isi::Kosong => tema::garis(),
         }
     }
 }
@@ -157,7 +157,7 @@ impl Kerja {
     /// `true` = import diminta.
     pub fn ui_blok(&mut self, ui: &mut egui::Ui) -> bool {
         if self.taksir.lihat_uji && self.taksir.blok_uji.is_some() {
-            ui.colored_label(tema::KUNING, "Yang tampil sekarang blok uji estimasi, bukan block model proyek.");
+            ui.colored_label(tema::kuning(), "Yang tampil sekarang blok uji estimasi, bukan block model proyek.");
             if ui.button("Tampilkan block model proyek").clicked() {
                 self.taksir.lihat_uji = false;
             }
@@ -180,7 +180,7 @@ impl Kerja {
         ui.label(tema::tebal(&m.nama).size(15.0));
         crate::panel::fakta(ui, &[("Jumlah blok", tema::angka(m.n as f64, 0)), ("Ukuran blok", m.ukuran.replace('.', ",")), ("Blok tampil", tema::angka(jml as f64, 0))]);
         if let Some(a) = &m.awas {
-            ui.colored_label(tema::KUNING, a);
+            ui.colored_label(tema::kuning(), a);
         }
         ui.checkbox(&mut b.tampak, "Tampilkan");
         ui.horizontal(|ui| {
@@ -213,14 +213,14 @@ impl Kerja {
         if !(self.taksir.lihat_uji && self.taksir.blok_uji.is_some()) {
             self.ui_sub_blok(ui);
             if self.lapor.hanya {
-                ui.colored_label(tema::KUNING, "Hanya blok terlapor yang tampil.");
+                ui.colored_label(tema::kuning(), "Hanya blok terlapor yang tampil.");
                 if ui.button("Tampilkan semua blok").clicked() {
                     self.lapor.hanya = false;
                 }
             }
         }
         if self.g.blok.terlalu_banyak {
-            ui.colored_label(tema::KUNING, "Blok terlalu banyak untuk digambar semua di 3D; hanya sebagian yang tampak. Naikkan batas tampil atau nyalakan Slicer.");
+            ui.colored_label(tema::kuning(), "Blok terlalu banyak untuk digambar semua di 3D; hanya sebagian yang tampak. Naikkan batas tampil atau nyalakan Slicer.");
         }
         minta
     }

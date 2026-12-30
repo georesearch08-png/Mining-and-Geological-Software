@@ -9,19 +9,19 @@ use eframe::egui::{self, Color32, RichText, Sense, Stroke, vec2};
 
 fn judul(ui: &mut egui::Ui, t: &str) {
     ui.add_space(8.0);
-    ui.label(tema::tebal(t).size(12.0).color(tema::REDUP));
+    ui.label(tema::tebal(t).size(12.0).color(tema::abu()));
 }
 /// Satu baris pohon; `Err` di `ket` = belum bisa dipakai, beserta sebabnya.
 pub fn node(ui: &mut egui::Ui, t: &str, ket: Result<String, &str>, pilih: bool) -> bool {
     let (r, s) = ui.allocate_exact_size(vec2(ui.available_width(), 26.0), if ket.is_ok() { Sense::click() } else { Sense::hover() });
     let p = ui.painter();
     if pilih || (ket.is_ok() && s.hovered()) {
-        p.rect_filled(r, 5.0, if pilih { tema::PILIH } else { tema::PANEL2 });
+        p.rect_filled(r, 5.0, if pilih { tema::pilih() } else { tema::panel2() });
     }
-    p.text(r.left_center() + vec2(10.0, 0.0), egui::Align2::LEFT_CENTER, t, egui::FontId::proportional(13.0), if ket.is_ok() { tema::TX } else { tema::MATI });
+    p.text(r.left_center() + vec2(10.0, 0.0), egui::Align2::LEFT_CENTER, t, egui::FontId::proportional(13.0), if ket.is_ok() { tema::tx() } else { tema::mati() });
     match &ket {
         Ok(k) => {
-            p.text(r.right_center() - vec2(8.0, 0.0), egui::Align2::RIGHT_CENTER, k, egui::FontId::monospace(11.0), tema::REDUP);
+            p.text(r.right_center() - vec2(8.0, 0.0), egui::Align2::RIGHT_CENTER, k, egui::FontId::monospace(11.0), tema::abu());
         }
         Err(k) => drop(s.clone().on_hover_text(*k)),
     }
@@ -34,7 +34,7 @@ pub fn fakta(ui: &mut egui::Ui, isi: &[(&str, String)]) {
             ui.label(tema::redup(*k));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| ui.add(egui::Label::new(tema::mono(v)).truncate()));
         });
-        ui.painter().hline(ui.max_rect().x_range(), ui.cursor().top() - 3.0, Stroke::new(1.0, tema::PANEL2));
+        ui.painter().hline(ui.max_rect().x_range(), ui.cursor().top() - 3.0, Stroke::new(1.0, tema::panel2()));
     }
 }
 fn bulat(n: usize) -> String {
@@ -156,7 +156,7 @@ impl App {
         ui.horizontal(|ui| {
             for (t, d) in [("Properti", false), ("Data", true)] {
                 let on = self.panel_data == d;
-                if ui.add(egui::Button::new(if on { tema::tebal(t) } else { tema::redup(t) }).fill(if on { tema::TAB } else { Color32::TRANSPARENT }).stroke(Stroke::NONE)).clicked() {
+                if ui.add(egui::Button::new(if on { tema::tebal(t) } else { tema::redup(t) }).fill(if on { tema::tab() } else { Color32::TRANSPARENT }).stroke(Stroke::NONE)).clicked() {
                     self.panel_data = d;
                 }
             }
@@ -339,8 +339,8 @@ impl Kerja {
         }
         ui.label(tema::redup("Periksa di berkas sumbernya, lalu import lagi. Berkas Anda tidak diubah."));
         for t in &self.temuan {
-            let w = if t.tingkat == Tingkat::Dibuang { tema::MERAH } else { tema::KUNING };
-            egui::Frame::new().fill(tema::PANEL2).corner_radius(6).inner_margin(10).show(ui, |ui| {
+            let w = if t.tingkat == Tingkat::Dibuang { tema::merah() } else { tema::kuning() };
+            egui::Frame::new().fill(tema::panel2()).corner_radius(6).inner_margin(10).show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.horizontal_wrapped(|ui| {
                     ui.label(tema::tebal(&t.jenis));
@@ -389,9 +389,9 @@ impl Kerja {
                 for (i, n) in h.iter().enumerate() {
                     let t = if *n > 0 { (*n as f32 / maks * r.height()).max(1.5) } else { 0.0 };
                     let q = egui::Rect::from_min_max(egui::pos2(r.left() + w * i as f32 + 1.0, r.bottom() - t), egui::pos2(r.left() + w * (i + 1) as f32 - 1.0, r.bottom()));
-                    ui.painter().rect_filled(q, 1.0, tema::AKSEN);
+                    ui.painter().rect_filled(q, 1.0, tema::aksen());
                 }
-                ui.painter().hline(r.x_range(), r.bottom(), Stroke::new(1.0, tema::GARIS));
+                ui.painter().hline(r.x_range(), r.bottom(), Stroke::new(1.0, tema::garis()));
                 ui.horizontal(|ui| {
                     ui.label(tema::redup(tema::angka(a, 2)).size(11.0));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| ui.label(tema::redup(tema::angka(z, 2)).size(11.0)));

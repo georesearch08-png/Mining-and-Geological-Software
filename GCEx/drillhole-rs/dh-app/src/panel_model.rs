@@ -290,7 +290,7 @@ impl Kerja {
         }
         if let Some((i, e)) = ui.data(|x| x.get_temp::<(String, String)>(pesan)).filter(|x| x.0 == id && nama == d.nama) {
             let _ = i;
-            ui.colored_label(tema::KUNING, e);
+            ui.colored_label(tema::kuning(), e);
         }
         baris(ui, "Warna", |ui| {
             let mut w = rgb(&d.warna);
@@ -398,7 +398,7 @@ impl Kerja {
         }
         let sg = num(self.model.gm.opsi("imSG"), 2.6);
         match self.model.solid.get(id).map(|s| &s.1).filter(|_| d.solid()) {
-            Some(Err(e)) => drop(ui.colored_label(tema::KUNING, e)),
+            Some(Err(e)) => drop(ui.colored_label(tema::kuning(), e)),
             Some(Ok(s)) => {
                 let r = &s.r;
                 let mut l = vec![("Volume", format!("{} m³", a(r.volume, 0))), ("Tonase", format!("{} t", a(r.volume * sg, 0)))];
@@ -419,10 +419,10 @@ impl Kerja {
                     ui.label(tema::redup(format!("{} interval berada di atas topografi (sudah ditambang).", r.flag[2])));
                 }
                 if r.jauh[0] > 0.25 {
-                    ui.colored_label(tema::KUNING, format!("{}% volume lebih dari 15 m dari kontak bor. Kecilkan radius strike atau pinch-out bila datanya jarang.", a(r.jauh[0] * 100.0, 0)));
+                    ui.colored_label(tema::kuning(), format!("{}% volume lebih dari 15 m dari kontak bor. Kecilkan radius strike atau pinch-out bila datanya jarang.", a(r.jauh[0] * 100.0, 0)));
                 }
                 if r.terbuka > 0 {
-                    ui.colored_label(tema::KUNING, format!("{} sisi solid terbuka; volumenya bisa keliru.", r.terbuka));
+                    ui.colored_label(tema::kuning(), format!("{} sisi solid terbuka; volumenya bisa keliru.", r.terbuka));
                 }
             }
             None => {}
@@ -625,7 +625,7 @@ impl Kerja {
                 None => {}
             }
             if ui.data(|d| d.get_temp::<bool>(egui::Id::unique("usul-kurang"))) == Some(true) {
-                ui.colored_label(tema::KUNING, "Data GT belum cukup. Usulan perlu paling sedikit lima lubang ber-intercept.");
+                ui.colored_label(tema::kuning(), "Data GT belum cukup. Usulan perlu paling sedikit lima lubang ber-intercept.");
             }
             if let Some(r) = self.model.sumbu.iter().find(|x| x["auto"] == true).and_then(|x| x["el"].as_f64()) {
                 ui.label(tema::redup(format!("Usulan: GT {} kali lebih menerus di sumbu ini daripada tegak lurusnya.{}", a(r, 1), if r < 1.3 { " Arahnya lemah, periksa dengan data struktur." } else { "" })));
@@ -670,7 +670,7 @@ impl Kerja {
                 self.hitung_shell(&ui.ctx().clone());
             }
             if let Some(e) = &self.model.galat_shell {
-                ui.colored_label(tema::KUNING, e);
+                ui.colored_label(tema::kuning(), e);
             }
             let mut ganti = false;
             for (s, m) in &mut self.model.shell {

@@ -105,8 +105,9 @@ impl Kerja {
                 if datar { a.utara = Some([0.0, 1.0]) } else { a.ujung = Some(k.ujung_2d().map(String::from)) }
             }
             if k.lembar.ruas.0 != g.versi {
-                let gelap = |r: &Ruas| Ruas { warna: if r.warna[..3].iter().all(|c| *c > 200) { [0x33, 0x36, 0x3e, 255] } else { r.warna }, ..*r };
-                k.lembar.ruas = (g.versi, crate::pandang::nomor_baru(), Arc::new(g.ruas.iter().map(gelap).collect()));
+                let mut r = g.ruas.to_vec();
+                r.iter_mut().for_each(crate::pandang::gelapkan);
+                k.lembar.ruas = (g.versi, crate::pandang::nomor_baru(), Arc::new(r));
             }
             (g.area, g.versi, g.ruas) = (2, k.lembar.ruas.1, k.lembar.ruas.2.clone());
             (lembar::susun(&a), g)
@@ -245,7 +246,7 @@ impl App {
         });
         let (isi, g) = k.susun_lembar();
         let p = ui.painter_at(l);
-        p.rect_filled(l, 0.0, tema::DASAR);
+        p.rect_filled(l, 0.0, tema::dasar());
         lukis(&p, r, [w, h], &isi, Some(g));
     }
     pub fn pilih_lembar(&mut self, pdf: bool) {

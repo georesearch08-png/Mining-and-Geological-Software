@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, channel};
 
 type Adegan = (&'static str, fn(&mut App));
-const ADEGAN: [Adegan; 46] = [
+const ADEGAN: [Adegan; 50] = [
     ("1-mulai", |_| {}),
     ("2-3d", |a| a.buka(crate::awal::baca_latihan(Jalur::Nol).unwrap())),
     ("3-penampang", |a| {
@@ -208,6 +208,19 @@ const ADEGAN: [Adegan; 46] = [
         a.kerja.as_mut().unwrap().lembar.skala = Some(1000.0);
         simpan_lembar(a, "layout-penampang");
     }),
+    ("47-terang-3d", |a| {
+        a.uji_tema = Some((0, false));
+        a.ke_tab(Tab::TigaD);
+    }),
+    ("48-terang-studio", |a| a.ke_tab(Tab::Studio)),
+    ("49-oksida-split", |a| {
+        a.uji_tema = Some((3, false));
+        a.ke_tab(Tab::Split);
+    }),
+    ("50-malakit-gelap-reporting", |a| {
+        a.uji_tema = Some((2, true));
+        a.ke_tab(Tab::Lapor);
+    }),
 ];
 /// Berkas PDF dan PNG yang akan diterima pengguna, untuk dilihat di samping potretnya.
 fn simpan_lembar(a: &mut App, n: &str) {
@@ -250,6 +263,9 @@ impl Potret {
         self.bingkai += 1;
         if self.bingkai == 1 {
             f(a);
+            if let Some((i, g)) = a.uji_tema.take() {
+                crate::tema::setel(ctx, i, g);
+            }
         } else if self.bingkai == 8 {
             let (tx, rx) = channel();
             self.rx = Some(rx);
