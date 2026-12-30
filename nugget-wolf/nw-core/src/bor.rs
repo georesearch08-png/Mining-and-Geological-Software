@@ -1,7 +1,7 @@
 //! Data bor mentah: collar, survey dan assay → desurvey minimum curvature → komposit panjang tetap di dalam domain.
 use crate::data::{Catatan, DOMAIN, Kadar, Komposit, Tabel, X, Y, Z, angka, isi, kadar, kode};
 use crate::padat::Padat;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 const ID: &[&str] = &["HOLE_ID", "HOLEID", "BHID", "HOLE", "DHID", "HOLENAME", "LUBANG", "ID"];
 const DARI: &[&str] = &["FROM", "DARI", "FROM_M", "DEPTH_FROM", "MFROM", "SAMPFROM"];
@@ -132,6 +132,14 @@ impl DataBor {
     pub fn punya_domain(&self) -> bool {
         self.ada_domain || !self.geo.is_empty()
     }
+    /// Kode litologi / domain yang ada dan jumlah intervalnya, urut abjad.
+    pub fn kode(&self) -> Vec<(String, usize)> {
+        let mut m = BTreeMap::<&str, usize>::new();
+        for s in if self.ada_domain { &self.assay } else { &self.geo } {
+            *m.entry(s.domain.as_str()).or_default() += 1;
+        }
+        m.into_iter().filter(|(k, _)| !k.is_empty()).map(|(k, n)| (k.to_string(), n)).collect()
+    }
     /// Membaca satu tabel ke tempatnya; mengembalikan jumlah baris yang terbaca.
     pub fn muat(&mut self, t: &Tabel, m: &PetaBor, j: JenisBor) -> Result<usize, String> {
         if !m.lengkap(j) {
@@ -254,10 +262,13 @@ pub struct OpsiKomposit {
     /// sisa di ujung domain yang lebih pendek dari bagian ini digabung ke komposit sebelumnya
     pub min_bagian: f64,
     pub domain: SumberDomain,
+    /// kode litologi -> nama domain, untuk `SumberDomain::Kolom`; kode yang tidak terdaftar atau bernama kosong tetap memakai kodenya.
+    /// Beberapa kode bernama sama menjadi satu domain (mis. SAP dan RSAP -> Saprolit).
+    pub gabung: BTreeMap<String, String>,
 }
 impl Default for OpsiKomposit {
     fn default() -> Self {
-        OpsiKomposit { panjang: 1.0, min_bagian: 0.5, domain: SumberDomain::Tanpa }
+        OpsiKomposit { panjang: 1.0, min_bagian: 0.5, domain: SumberDomain::Tanpa, gabung: BTreeMap::new() }
     }
 }
 /// Catatan pembuatan komposit dari data bor.
@@ -324,10 +335,10 @@ pub fn komposit(b: &DataBor, w: &[Padat], o: &OpsiKomposit) -> Result<(Vec<Kompo
             .map(|s| {
                 let d = match o.domain {
                     SumberDomain::Tanpa => Some(String::new()),
-                    SumberDomain::Kolom if b.ada_domain => Some(s.domain.clone()),
                     SumberDomain::Kolom => {
                         let t = (s.dari + s.sampai) / 2.0;
-                        Some(geo.get(id).and_then(|g| g.iter().find(|g| g.dari <= t && t < g.sampai)).map_or(String::new(), |g| g.domain.clone()))
+                        let kode = if b.ada_domain { s.domain.as_str() } else { geo.get(id).and_then(|g| g.iter().find(|g| g.dari <= t && t < g.sampai)).map_or("", |g| g.domain.as_str()) };
+                        Some(o.gabung.get(kode).filter(|n| !n.trim().is_empty()).map_or(kode, |n| n.trim()).to_string())
                     }
                     SumberDomain::Wireframe => {
                         let t = l.posisi((s.dari + s.sampai) / 2.0);
@@ -429,7 +440,7 @@ mod uji {
     fn komposit_panjang_tetap_di_dalam_domain() {
         let b = data();
         assert_eq!((b.kolom_kadar.as_str(), b.ada_domain, b.di_bawah_deteksi, b.tanpa_kadar), ("Ni", true, 1, 1));
-        let (k, cat, c) = komposit(&b, &[], &OpsiKomposit { panjang: 2.0, min_bagian: 0.5, domain: SumberDomain::Kolom }).unwrap();
+        let (k, cat, c) = komposit(&b, &[], &OpsiKomposit { panjang: 2.0, min_bagian: 0.5, domain: SumberDomain::Kolom, ..Default::default() }).unwrap();
         assert_eq!(c, CatatanBor { lubang: 2, tanpa_collar: 1, tanpa_survey: 2, di_luar: 0, tumpang: 0, sampel: 7 });
         assert_eq!((cat.baris, cat.tanpa_kadar, cat.di_bawah_deteksi), (8, 1, 1));
         let r: Vec<(&str, &str, f64, f64)> = k.iter().map(|k| (k.lubang.as_str(), k.domain.as_str(), k.p[2], k.kadar)).collect();
@@ -442,7 +453,7 @@ mod uji {
         assert!(dekat(r[2], ("A", "SAP", 50.0 - 5.35, 4.0)), "{:?}", r[2]);
         assert!(dekat(r[3], ("B", "LIM", 50.0 - 0.5, 0.01)), "{:?}", r[3]);
         // tanpa domain, 1 m: 0-6,2 → 6 potong (sisa 0,2 m digabung), potong 4-5 tanpa assay tidak menjadi komposit
-        let (k1, _, _) = komposit(&b, &[], &OpsiKomposit { panjang: 1.0, min_bagian: 0.5, domain: SumberDomain::Tanpa }).unwrap();
+        let (k1, _, _) = komposit(&b, &[], &OpsiKomposit { panjang: 1.0, min_bagian: 0.5, domain: SumberDomain::Tanpa, ..Default::default() }).unwrap();
         assert_eq!(k1.iter().filter(|k| k.lubang == "A").map(|k| k.kadar).collect::<Vec<_>>(), [1.0, 3.0, 3.5, 2.0, 4.0]);
         assert!(k1.iter().all(|k| k.domain.is_empty()));
     }
@@ -458,10 +469,18 @@ mod uji {
             b.muat(t, &m, j).unwrap();
         }
         assert!(!b.ada_domain && b.punya_domain());
-        let (k, _, _) = komposit(&b, &[], &OpsiKomposit { panjang: 2.0, min_bagian: 0.5, domain: SumberDomain::Kolom }).unwrap();
+        let (k, _, _) = komposit(&b, &[], &OpsiKomposit { panjang: 2.0, min_bagian: 0.5, domain: SumberDomain::Kolom, ..Default::default() }).unwrap();
         // titik tengah sampel: 0,5 dan 1,5 di LIM; 2,5 di SAP; 3,5 di luar tabel geologi = domain kosong
         let r: Vec<(&str, f64)> = k.iter().map(|k| (k.domain.as_str(), k.kadar)).collect();
         assert_eq!(r, [("LIM", 2.0), ("SAP", 5.0), ("", 7.0)]);
+        // LIM dan SAP digabung: 0-3 m satu domain, komposit 0-2 dan 2-3; nama kosong berarti tetap kodenya
+        assert_eq!(b.kode(), [("LIM".to_string(), 1), ("SAP".to_string(), 1)]);
+        let gabung = BTreeMap::from([("LIM".to_string(), "Bijih".to_string()), ("SAP".to_string(), " Bijih ".to_string())]);
+        let (k, _, _) = komposit(&b, &[], &OpsiKomposit { panjang: 2.0, min_bagian: 0.5, domain: SumberDomain::Kolom, gabung }).unwrap();
+        assert_eq!(k.iter().map(|k| (k.domain.as_str(), k.kadar)).collect::<Vec<_>>(), [("Bijih", 2.0), ("Bijih", 5.0), ("", 7.0)]);
+        let gabung = BTreeMap::from([("LIM".to_string(), String::new())]);
+        let (k, _, _) = komposit(&b, &[], &OpsiKomposit { panjang: 2.0, min_bagian: 0.5, domain: SumberDomain::Kolom, gabung }).unwrap();
+        assert_eq!(k.iter().map(|k| k.domain.as_str()).collect::<Vec<_>>(), ["LIM", "SAP", ""]);
     }
     #[test]
     fn domain_dari_wireframe() {
@@ -470,7 +489,7 @@ mod uji {
         let mut w = Padat::baru(&crate::padat::balok([95.0, 195.0, 47.6], [105.0, 205.0, 49.9]));
         w.nama = "ZONA".into();
         assert!(komposit(&b, &[], &OpsiKomposit { domain: SumberDomain::Wireframe, ..Default::default() }).is_err());
-        let (k, _, c) = komposit(&b, &[w], &OpsiKomposit { panjang: 5.0, min_bagian: 0.5, domain: SumberDomain::Wireframe }).unwrap();
+        let (k, _, c) = komposit(&b, &[w], &OpsiKomposit { panjang: 5.0, min_bagian: 0.5, domain: SumberDomain::Wireframe, ..Default::default() }).unwrap();
         // titik tengah sampel A di dalam: 0,5 dan 1,5 (RL 49,5 dan 48,5) serta 2,25 (RL 47,75); sisanya dan lubang B di luar
         assert_eq!((k.len(), c.di_luar), (1, 4));
         assert!(k[0].domain == "ZONA" && (k[0].kadar - 6.5 / 2.5).abs() < 1e-9 && (k[0].p[2] - 48.75).abs() < 1e-9);

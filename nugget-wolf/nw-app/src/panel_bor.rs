@@ -47,6 +47,24 @@ impl App {
                 }
             });
         });
+        if self.opsi_kom.domain == SumberDomain::Kolom {
+            ui.add_space(4.0);
+            ui.label(tebal("Gabung kode litologi"));
+            catatan(ui, "Ketik nama domain yang sama pada beberapa kode untuk menggabungnya, misalnya SAP dan RSAP menjadi Saprolit. Kotak kosong berarti kode dipakai apa adanya.");
+            egui::Grid::new("gabkode").striped(true).spacing([14.0, 5.0]).show(ui, |ui| {
+                for t in ["Kode", "Interval", "Nama domain"] {
+                    ui.label(tebal(t));
+                }
+                ui.end_row();
+                for (kode, j) in self.bor.kode() {
+                    ui.monospace(&kode);
+                    ui.monospace(n(j));
+                    ui.add(egui::TextEdit::singleline(self.opsi_kom.gabung.entry(kode.clone()).or_default()).hint_text(kode).desired_width(110.0));
+                    ui.end_row();
+                }
+            });
+            ui.add_space(4.0);
+        }
         catatan(ui, "Komposit dipotong dari atas tiap rangkaian sampel berdomain sama. Sisa di ujung yang lebih pendek dari sisa minimum digabung ke komposit sebelumnya. Sampel di luar semua wireframe tidak dipakai.");
         ui.add_space(6.0);
         if ui.add_enabled(self.bor.siap(), utama("Buat komposit").min_size(vec2(130.0, 28.0))).clicked() {
@@ -141,6 +159,38 @@ impl App {
         });
     }
 
+    /// Komposit domain terpilih sesudah top-cut, seperti yang dipakai kriging.
+    fn komposit_potong(&self, top_cut: Option<f64>) -> Vec<nw_core::data::Komposit> {
+        let mut k: Vec<nw_core::data::Komposit> = self.komposit_domain(Some(self.domain)).into_iter().cloned().collect();
+        if let Some(c) = top_cut {
+            k.iter_mut().for_each(|k| k.kadar = k.kadar.min(c));
+        }
+        k
+    }
+
+    /// Pas otomatis satu struktur dengan lag, jumlah lag dan toleransi yang sedang dipakai; arah sumbu tidak diubah.
+    fn pas_otomatis(&mut self, nama: &str, par: &nw_core::hitung::ParDomain) {
+        let k = self.komposit_potong(par.top_cut);
+        let r: Vec<&nw_core::data::Komposit> = k.iter().collect();
+        let var = nw_core::dukungan::rata_var(k.iter().map(|k| (k.kadar, 1.0))).1;
+        let (lag, n, sumbu) = (self.ve.lag, self.ve.n_lag, par.vario.sumbu());
+        let a = sumbu.map(|u| eksperimen::variogram(&r, Arah::Vektor(u, self.ve.tol), lag, n));
+        let (segala, lubang) = (eksperimen::variogram(&r, Arah::Segala, lag, n), eksperimen::variogram(&r, Arah::Lubang, lag, n));
+        let jenis = par.vario.struktur.first().map_or(nw_core::vario::Jenis::Spherical, |s| s.jenis);
+        let teks = match eksperimen::pas(jenis, var, [&a[0], &a[1], &a[2]], &segala, &[&lubang], 30) {
+            Some(p) => {
+                let v = &mut self.par.domain.entry(nama.to_string()).or_default().vario;
+                v.nugget = p.nugget;
+                v.struktur = vec![nw_core::vario::Struktur { jenis, sill: p.sill, range: p.range }];
+                self.par_ubah(true);
+                let dari: Vec<&str> = ["major", "semi-major", "minor"].into_iter().zip(p.dari_segala).filter(|x| x.1).map(|x| x.0).collect();
+                format!("Nugget {} ({} % sill), sill {}, range {} / {} / {} m, selisih rata-rata {} % varians.{} Periksa kurvanya di tiap arah sebelum dipakai.", angka(p.nugget), ribuan(100.0 * p.nugget / var, 0), angka(p.sill), ribuan(p.range[0], 1), ribuan(p.range[1], 1), ribuan(p.range[2], 1), ribuan(100.0 * p.galat, 1), if dari.is_empty() { String::new() } else { format!(" Sumbu {} kurang pasangan, range-nya dari segala arah.", dari.join(", ")) })
+            }
+            None => "Pasangan komposit terlalu sedikit pada lag ini. Perbesar lag atau jumlah lag.".to_string(),
+        };
+        self.ve.pas = Some((nama.to_string(), teks));
+    }
+
     pub(crate) fn isi_vario(&mut self, ui: &mut Ui) {
         ui.label(tebal("Variogram eksperimental dan model").size(17.0));
         if self.k.isi.is_empty() {
@@ -171,14 +221,21 @@ impl App {
                     a => Arah::Vektor(sumbu[a - 2], self.ve.tol),
                 };
                 // top-cut domain dipakai, sama seperti saat kriging
-                let mut k: Vec<nw_core::data::Komposit> = self.komposit_domain(Some(self.domain)).into_iter().cloned().collect();
-                if let Some(c) = par.top_cut {
-                    k.iter_mut().for_each(|k| k.kadar = k.kadar.min(c));
-                }
+                let k = self.komposit_potong(par.top_cut);
                 let r: Vec<&nw_core::data::Komposit> = k.iter().collect();
                 let var = nw_core::dukungan::rata_var(k.iter().map(|k| (k.kadar, 1.0))).1;
                 let judul = format!("{nama} · {} · lag {} m", ARAH[self.ve.arah], angka(self.ve.lag));
                 self.ve.hasil = Some((judul, eksperimen::variogram(&r, arah, self.ve.lag, self.ve.n_lag), var));
+            }
+        });
+        ui.horizontal_wrapped(|ui| {
+            if ui.button("Pas otomatis").on_hover_text("Mengisi nugget, sill dan range domain ini dari variogram eksperimental ketiga sumbu, segala arah, dan sepanjang lubang.").clicked() {
+                self.pas_otomatis(&nama, &par);
+            }
+            if let Some((d, t)) = &self.ve.pas {
+                if *d == nama {
+                    catatan(ui, t);
+                }
             }
         });
         catatan(ui, "Sumbu major, semi-major dan minor mengikuti dip direction, dip dan pitch di panel Variogram model. Ubah nugget, sill dan range di panel itu; kurva model di grafik ikut berubah.");

@@ -127,6 +127,8 @@ pub struct VarioEks {
     pub tol: f64,
     /// hasil terakhir dan judulnya
     pub hasil: Option<(String, Vec<Lag>, f64)>,
+    /// domain dan ringkasan pas otomatis terakhir
+    pub pas: Option<(String, String)>,
 }
 /// Histogram dan log-probability plot di tab Top-cut.
 pub struct TopCutUi {
@@ -246,7 +248,7 @@ impl App {
             bor: DataBor::default(),
             opsi_kom: OpsiKomposit::default(),
             cat_bor: None,
-            ve: VarioEks { arah: 0, lag: 10.0, n_lag: 15, tol: 22.5, hasil: None },
+            ve: VarioEks { arah: 0, lag: 10.0, n_lag: 15, tol: 22.5, hasil: None, pas: None },
             tc: TopCutUi { log: true, kelas: 30, batas: 0.0, domain: None },
             kelas: [KELAS[1].0, KELAS[2].0, KELAS[3].0, KELAS[4].0],
             krig_basi: false,
