@@ -136,7 +136,7 @@ fn acuan_simulasi() {
         assert_eq!(h.cutoff[no], c);
         assert!((ton / h.total.kriging[no].ton - 1.0).abs() < 1e-9 && (metal / h.total.kriging[no].metal - 1.0).abs() < 1e-9);
     }
-    assert!(nw_core::lapor::sumber_daya(&b, &t, &u, &density, &kelas, 0, &[0.0, 1.0], &x.par().ambang).contains("Indicated,1,7,0.45,2,50"));
+    assert!(nw_core::lapor::sumber_daya(&b, &t, &u, &density, &kelas, 0, &[0.0, 1.0], &x.par().ambang).contains("Indicated,1,7,0.6,2,50"));
 }
 
 /// Sesudah Setel otomatis, pass yang masih terlalu beragam tidak lagi disuruh menambah maksimum komposit: itu sudah dicoba semua.

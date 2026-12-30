@@ -1,6 +1,7 @@
 //! Klasifikasi Measured, Indicated, Inferred dari mutu kriging. Aturannya mengikuti GC-Ex Drill Hole
 //! (`GCEx/drillhole-rs/dh-core/src/kelas.rs`), kecuali nomor pass diganti jarak dalam satuan range: komposit dan lubang hanya dihitung bila
-//! berada di dalam jarak itu, sehingga memperbesar radius pencarian tidak melonggarkan kelas. Ambangnya usulan; penetapan kelas tetap wewenang Competent Person (JORC, KCMI).
+//! berada di dalam jarak itu, sehingga memperbesar radius pencarian tidak melonggarkan kelas,
+//! dan slope of regression Indicated paling kecil 0,6 (Drill Hole 0,45). Ambangnya usulan; penetapan kelas tetap wewenang Competent Person (JORC, KCMI).
 use crate::kriging::Mutu;
 use serde::{Deserialize, Serialize};
 
@@ -41,7 +42,7 @@ pub struct Ambang {
 }
 impl Default for Ambang {
     fn default() -> Self {
-        Ambang { measured: Syarat { jarak: 0.5, komposit: 12, sor: 0.75, lubang: 3, spasi: 25.0 }, indicated: Syarat { jarak: 1.0, komposit: 7, sor: 0.45, lubang: 2, spasi: 50.0 } }
+        Ambang { measured: Syarat { jarak: 0.5, komposit: 12, sor: 0.75, lubang: 3, spasi: 25.0 }, indicated: Syarat { jarak: 1.0, komposit: 7, sor: 0.6, lubang: 2, spasi: 50.0 } }
     }
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -103,14 +104,15 @@ mod uji {
         for m in [mutu(12, 3, 0.51), mutu(12, 3, 1.0), mutu(11, 3, 0.5), Mutu { sor: 0.74, ..m }, mutu(12, 2, 0.5), Mutu { spasi: 26.0, ..m }] {
             assert_eq!(a.nilai(&m), Kelas::Indicated);
         }
-        for m in [mutu(12, 3, 1.01), mutu(12, 3, 9.0), mutu(6, 3, 0.5), Mutu { sor: 0.4, ..m }, Mutu { spasi: f32::NAN, ..mutu(12, 1, 0.5) }, Mutu { spasi: 51.0, ..m }] {
+        for m in [mutu(12, 3, 1.01), mutu(12, 3, 9.0), mutu(6, 3, 0.5), Mutu { sor: 0.59, ..m }, Mutu { spasi: f32::NAN, ..mutu(12, 1, 0.5) }, Mutu { spasi: 51.0, ..m }] {
             assert_eq!(a.nilai(&m), Kelas::Inferred);
         }
     }
     #[test]
     fn berkas_lama_dengan_nomor_pass() {
         let l: Ambang = serde_json::from_str(r#"{"measured":{"pass":1,"komposit":12,"sor":0.75,"lubang":3,"spasi":25.0},"indicated":{"pass":2,"komposit":7,"sor":0.45,"lubang":2,"spasi":50.0}}"#).unwrap();
-        assert_eq!(l, Ambang::default());
+        let d = Ambang::default();
+        assert_eq!(l, Ambang { indicated: Syarat { sor: 0.45, ..d.indicated }, ..d });
         assert_eq!(serde_json::from_str::<Ambang>(&serde_json::to_string(&l).unwrap()).unwrap(), l);
     }
 }

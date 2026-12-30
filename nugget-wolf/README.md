@@ -70,8 +70,8 @@ instalasi, tanpa internet, dan data tidak dikirim ke mana pun.
 - Density per blok: inverse distance kuadrat dari pengukuran (kolom density di komposit atau assay, atau tabel density) di dalam domain
   yang sama; blok yang tidak terjangkau memakai angka density domain.
 - Klasifikasi: jumlah komposit dan lubang di dalam jarak tertentu (Measured 0,5 × range, Indicated 1 × range), slope of regression, dan
-  spasi bor setempat. Jarak menggantikan nomor pass, jadi radius pencarian yang lebih besar tidak melonggarkan kelas; ambang lainnya sama
-  dengan GC-Ex Drill Hole.
+  spasi bor setempat. Jarak menggantikan nomor pass, jadi radius pencarian yang lebih besar tidak melonggarkan kelas. Slope of regression
+  Indicated paling kecil 0,6 (Drill Hole 0,45); ambang lainnya sama dengan GC-Ex Drill Hole. Berkas parameter lama membawa ambangnya sendiri.
 - Validasi silang: satu komposit atau satu lubang disembunyikan, lalu ditaksir dengan variogram dan pencarian yang sama seperti blok.
 - Simulasi: turning bands pada normal score, dikondisikan ke komposit. P10 = nilai rendah (10 % realisasi di bawahnya).
 - Data bor: desurvey minimum curvature; komposit panjang tetap dipotong dari atas tiap rangkaian sampel berdomain sama, kadar berbobot
