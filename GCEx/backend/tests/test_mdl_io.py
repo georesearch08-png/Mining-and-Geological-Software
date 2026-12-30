@@ -18,10 +18,10 @@ def _cstr(s):
     return s.encode("latin1") + b"\0"
 
 
-def make_mdl(p: Path, n=3000, seed=1, tail=b"\xce\r\n!AA!\r\n"):
+def make_mdl(p: Path, n=3000, seed=1, tail=b"\xce\r\n!AA!\r\n", tingkat=0):
     """File .mdl sintetis versi 4: blok level 1-3 (ukuran 40/20/10 m), 2 atribut kategori."""
     rnd = random.Random(seed)
-    h = b"### Block Model ###\nVersion 4.0\n" + _cstr("uji.mdl") + b"\0" + b"\0" * 12
+    h = b"### Block Model ###\nVersion 4.0\n" + _cstr("uji.mdl") + b"\0" + struct.pack(">3i", 0, tingkat, 0)
     h += struct.pack(">9d", *O, *RT, 80.0, 80.0, 80.0) + struct.pack(">ii", 0, len(ATTR) + 1)
     for name, ty, d in ATTR:
         h += _cstr(name) + struct.pack(">i", 0) + b"\0" * 4 + struct.pack(">i", ty)
@@ -131,15 +131,19 @@ def test_not_mdl_rejected(cache_env):
         M.read_header(f)
 
 
-def test_select_by_center_with_open_sides(cache_env):
+@pytest.mark.parametrize("tingkat", [3, 0])
+def test_select_by_center_with_open_sides(cache_env, tingkat):
+    """P08 4c: sub-blok minimum menurut titik tengah; blok induk (tingkat < L di header) menurut kotaknya. L tidak terbaca (0): semua menurut titik tengah."""
     f = cache_env / "uji.mdl"
-    blocks = make_mdl(f, n=4000, seed=3)
+    blocks = make_mdl(f, n=4000, seed=3, tingkat=tingkat)
     M.build_cache(f)
     c, _ = M.open_cache(f)
     idx = M.select(c, 120.0, 150.0, [None, O[0] + 40, None, None], center=True)
     x = c.col("x", "<f8")
-    want = [i for i, (z, *_r) in enumerate(blocks) if 120.0 <= z <= 150.0 and x[i] <= O[0] + 40]
-    assert idx.tolist() == want and 0 < len(want) < len(blocks)
+    pusat = [i for i, (z, *_r) in enumerate(blocks) if 120.0 <= z <= 150.0 and x[i] <= O[0] + 40]
+    kotak = [i for i, (z, hz, *_r) in enumerate(blocks) if tingkat and hz > 5.0 and z + hz > 120.0 and z - hz < 150.0 and x[i] - hz < O[0] + 40]
+    want = sorted(set(pusat) | set(kotak))
+    assert idx.tolist() == want and 0 < len(pusat) <= len(want) < len(blocks) and (len(want) > len(pusat)) == (tingkat > 0)
 
 
 def test_rl_index_out_of_core_matches_argsort(cache_env, monkeypatch):
@@ -259,3 +263,12 @@ def test_bench_summary_blok_induk_dibagi_per_irisan(cache_env):
         assert got[k]["vol"] == pytest.approx(v, rel=1e-12)
         assert got[k]["n"] == nh[k]
     assert r["total"]["n"] == z.size and r["total"]["vol"] == pytest.approx(vol.sum(), rel=1e-12)
+    # P08 4a: ukuran dari aplikasi (header .mdl / isian pemakai) didahulukan; blok 10 m dibagi empat irisan 2,5 m
+    halus = {int(round(q["bot"] / 2.5)): q["vol"] for q in M.bench_summary(f, 2.5, 0, ["au"], sub_min=[mn, mn, 2.5])["rows"]}
+    harap = {}
+    for i in range(z.size):
+        nz = int(round(sz[i] / 2.5))
+        for q in range(nz):
+            k = int(np.ceil((z[i] - sz[i] / 2 + (q + .5) * 2.5) / 2.5 - 1e-9) - 1)
+            harap[k] = harap.get(k, 0.0) + vol[i] / nz
+    assert halus == pytest.approx(harap, rel=1e-12)

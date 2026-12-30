@@ -109,7 +109,8 @@
     return {
       rows: R.rows.map(function (r) { var T = total(r.G); return { c: r.c, n: T.n, v: T.v, t: T.t, s: T.s }; }),
       cuts: R.cuts.slice(), atts: R.atts.slice(), unit: Object.assign({}, R.unit),
-      nb: R.nb, nPart: R.nPart || 0, nSf: R.nSf || 0, lab: R.lab, sg: R.sg, gr: R.gr, frac: R.frac || ''
+      nb: R.nb, nPart: R.nPart || 0, nSf: R.nSf || 0, lab: R.lab, sg: R.sg, gr: R.gr, frac: R.frac || '',
+      cara: R.sub ? RP.api.cara(R) : ''
     };
   }
 
@@ -176,6 +177,7 @@
              '# Tanggal: ' + X.date,
              '# Cara Surpac (bawaan, audit) = blok dihitung utuh menurut titik pusatnya',
              '# Cara GC-Ex = blok perbatasan ditimbang proporsi volume: ' + caraGcex(X)];
+    if (S.cara) L.splice(3, 0, '# ' + S.cara);
     if (!X.presisi) L.push('# CATATAN: tidak ada sb_frac maupun batas permukaan, jadi kedua metode identik.');
     L.push(['CUTOFF', 'METODE', 'BLOK', 'VOLUME_M3', 'TONASE_T'].concat(
       at.map(function (a) { return a + '_' + String(u[a] || 'g/t').replace('/', '_'); })).join(','));

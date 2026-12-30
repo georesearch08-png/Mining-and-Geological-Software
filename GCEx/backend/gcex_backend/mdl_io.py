@@ -628,10 +628,19 @@ def open_cache(path: str | Path) -> tuple[_Cache, dict]:
     return _Cache(cd, m), m
 
 
+def _lv_min(head: bytes) -> int:
+    """L = banyaknya tingkat octree menurut header (padanan SA.mdlLv); 0 bila tidak terbaca = tidak ada yang dianggap induk."""
+    p = head.index(b"\n", head.index(b"\n") + 1) + 1
+    q = head.index(b"\0", p + (head[p] == 0)) + 6
+    lv = int.from_bytes(head[q:q + 4], "big")
+    return lv if 0 < lv < 32 else 0
+
+
 def select(c: _Cache, z_min: Optional[float] = None, z_max: Optional[float] = None,
            bbox: Optional[list[float]] = None, center: bool = False) -> np.ndarray:
     """Indeks blok (urut seperti di file) yang beririsan rentang RL dan kotak XY [x0,x1,y0,y1].
     center=True: blok dipilih menurut TITIK TENGAH di dalam rentang (batas inklusif, seperti filter GC-Ex Drillhole);
+    blok INDUK (tingkat < L di header) juga dipilih bila KOTAKNYA menyentuh rentang (P08 4c), pemotongan tepatnya di laporan;
     nilai None di bbox = tanpa batas di sisi itu."""
     m = c.m
     if not c.n:
@@ -646,28 +655,22 @@ def select(c: _Cache, z_min: Optional[float] = None, z_max: Optional[float] = No
         return idx
     if center:
         eps = 1e-6  # sedikit longgar: GC-Ex menyaring ulang dengan batas persisnya
-        keep = np.ones(len(idx), bool)
-        if z_min is not None or z_max is not None:
-            z = np.asarray(c.col("z", "<f8")[idx])
-            if z_min is not None:
-                keep &= z >= z_min - eps
-            if z_max is not None:
-                keep &= z <= z_max + eps
-        if bbox:
-            b = [None if v is None else float(v) for v in (list(bbox) + [None] * 4)[:4]]
-            if b[0] is not None or b[1] is not None:
-                x = np.asarray(c.col("x", "<f8")[idx])
-                if b[0] is not None:
-                    keep &= x >= b[0] - eps
-                if b[1] is not None:
-                    keep &= x <= b[1] + eps
-            if b[2] is not None or b[3] is not None:
-                y = np.asarray(c.col("y", "<f8")[idx])
-                if b[2] is not None:
-                    keep &= y >= b[2] - eps
-                if b[3] is not None:
-                    keep &= y <= b[3] + eps
-        return idx[keep]
+        lv = np.asarray(c.col("lv", "u1")[idx], dtype=np.int64)
+        induk = lv < _lv_min((c.cd / "head.bin").read_bytes())
+        pusat, kotak = np.ones(len(idx), bool), induk.copy()
+        b = [None if v is None else float(v) for v in (list(bbox or []) + [None] * 4)[:4]]
+        for a, kol, lo_, hi_ in ((0, "x", b[0], b[1]), (1, "y", b[2], b[3]), (2, "z", z_min, z_max)):
+            if lo_ is None and hi_ is None:
+                continue
+            v = np.asarray(c.col(kol, "<f8")[idx])
+            h = m["root"][a] * np.power(2.0, -lv) / 2
+            if lo_ is not None:
+                pusat &= v >= lo_ - eps
+                kotak &= v + h > lo_
+            if hi_ is not None:
+                pusat &= v <= hi_ + eps
+                kotak &= v - h < hi_
+        return idx[pusat | kotak]
     lv = np.asarray(c.col("lv", "u1")[idx], dtype=np.int64)
     RT = m["root"]
     keep = np.ones(len(idx), bool)
@@ -803,12 +806,13 @@ def _info(m: dict) -> dict:
 def bench_summary(path: str | Path, bench: float, ref: float, attrs: list[str], sg_col: Optional[str] = None,
                   sg: float = 2.6, sg_zero: str = "rep", sg_rep: Optional[float] = None,
                   cut_attr: Optional[str] = None, cut: Optional[float] = None,
-                  z_min: Optional[float] = None, z_max: Optional[float] = None) -> dict:
+                  z_min: Optional[float] = None, z_max: Optional[float] = None,
+                  sub_min: Optional[list[float]] = None) -> dict:
     """Tonase & kadar (rata-rata tertimbang ton) per flitch/bench untuk SELURUH model.
     Blok masuk bench menurut titik tengahnya: bench k = (ref + k*bench, ref + (k+1)*bench], sama dengan
     metode "Seperti Surpac" di GC-Ex (titik tengah di atas RL bawah dan tidak di atas RL atas).
     Aturan SG sama dengan GC-Ex: kolom SG bila > 0; bila <= 0 / kosong -> SG pengganti (atau 0 = seperti Surpac).
-    0.24.125 (blok induk octree): blok yang lebih besar dari sub-blok minimum (level terdalam di file) dibagi ke irisan
+    0.24.125 (blok induk octree): blok yang lebih besar dari sub-blok minimum (sub_min dari aplikasi; bila kosong, level terdalam di file) dibagi ke irisan
     setinggi sub-blok minimum (jumlah per sumbu = laporan._sub_n, sama dengan rpSubN di web-src/rpsub.js); tiap irisan
     masuk bench menurut pusatnya dengan bagian volume 1/nz, dan jumlah blok dihitung sekali di irisan terbawah -- padanan
     bsLocal di web-src/mdlsum.js. Rentang RL juga dinilai per irisan."""
@@ -824,8 +828,8 @@ def bench_summary(path: str | Path, bench: float, ref: float, attrs: list[str], 
     RT = m["root"]
     rep = sg_rep if (sg_rep is not None and sg_rep > 0) else sg
     nb_out: dict[int, dict] = {}
-    mL = int(m.get("maxL") or 0)                        # sub-blok minimum = level terdalam di file
-    mn = [RT[a] * 2.0 ** -mL for a in range(3)]
+    mL = int(m.get("maxL") or 0)
+    mn = sub_min or [RT[a] * 2.0 ** -mL for a in range(3)]
     step = 5_000_000
     # seluruh model: baca kolom berurutan per potongan (tanpa larik indeks raksasa di RAM)
     idx_all = select(c, z_min, z_max) if (z_min is not None or z_max is not None) else None

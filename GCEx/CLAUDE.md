@@ -21,7 +21,7 @@ selesai atau ditinggalkan.
   - `python web-src-dh/build_dh.py` (hasil `app-dh/index.html` ikut di-commit)
   - `python tools/uji/uji_regresi_dh.py`
   - `python backend/ci_test.py`
-  - `python uji_emas/permukaan/uji_permukaan_app.py app-dh/index.html` (tambahkan `--ketat` setelah P08 selesai)
+  - `python uji_emas/permukaan/uji_permukaan_app.py app-dh/index.html --ketat`
   - `python uji_emas/desurvey/uji_desurvey_app.py app-dh/index.html`
 - Uji lambat dijalankan paralel, port acak.
 - Pemilik sering bekerja dari HP. Bila pemilik menyebut "kerjakan P08", buka berkas berawalan itu di `prompt/` dan kerjakan isinya.
