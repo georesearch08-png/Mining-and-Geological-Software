@@ -288,7 +288,8 @@ pub struct App {
     pub domain: usize,
     /// domain di grafik grade-tonase; None = total
     pub gt: Option<usize>,
-    pub lapis: [bool; 3],
+    /// wireframe, komposit, block model, topografi
+    pub lapis: [bool; 4],
     /// legenda, kompas dikecilkan
     pub ringkas: [bool; 2],
     pub ikon: Option<egui::TextureHandle>,
@@ -355,7 +356,7 @@ impl App {
             tab: Tab::Tiga,
             domain: 0,
             gt: None,
-            lapis: [true; 3],
+            lapis: [true, true, true, false],
             ringkas: [false; 2],
             ikon: None,
             warna: Warna::Kriging,
@@ -772,10 +773,11 @@ impl App {
                 lalu = Some(k);
             }
         }
-        if self.lapis[0] {
+        if self.lapis[0] || self.lapis[3] {
             let nama = |m: &Mesh, i: usize| self.tanda.nama.iter().position(|n| *n == m.nama).unwrap_or(i) as u16;
             let warna = |i: usize, m: &Mesh| self.warna_domain(Some(nama(m, i)));
-            for (m, c) in self.mesh.iter().enumerate().map(|(i, m)| (m, warna(i, m))).chain(self.topo.iter().map(|t| (&t.0, WARNA_TOPO))) {
+            let topo = self.topo.iter().filter(|_| self.lapis[3]).map(|t| (&t.0, WARNA_TOPO));
+            for (m, c) in self.mesh.iter().enumerate().filter(|_| self.lapis[0]).map(|(i, m)| (m, warna(i, m))).chain(topo) {
                 for t in &m.t {
                     let p = t.map(|k| m.v[k as usize]);
                     let q = [0, 1, 2].map(|d| (p[0][d] + p[1][d] + p[2][d]) / 3.0);

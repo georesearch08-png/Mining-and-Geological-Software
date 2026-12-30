@@ -411,7 +411,7 @@ impl App {
                     self.val = i;
                 }
             }
-            if ui.button("Kalibrasi pass").clicked() {
+            if ui.add(egui::Button::selectable(false, "Kalibrasi pass")).clicked() {
                 self.ke(Simpul::Kalibrasi, Tab::Kalibrasi);
             }
         });

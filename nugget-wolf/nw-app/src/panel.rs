@@ -327,7 +327,7 @@ impl App {
     fn panel_kiri(&mut self, ui: &mut Ui) {
         Panel::bottom("lapis").frame(Frame::new().inner_margin(egui::Margin { top: 8, ..Default::default() })).show(ui, |ui| {
             ui.label(seksi("Layers"));
-            for (i, (n, c)) in [("Wireframe", tema::DOMAIN[1]), ("Komposit", tema::DOMAIN[2]), ("Block model", tema::DOMAIN[3])].into_iter().enumerate() {
+            for (i, (n, c)) in [("Wireframe", tema::DOMAIN[1]), ("Komposit", tema::DOMAIN[2]), ("Block model", tema::DOMAIN[3]), ("Topografi", crate::app::WARNA_TOPO)].into_iter().enumerate().filter(|x| x.0 < 3 || self.topo.is_some()).collect::<Vec<_>>() {
                 let r = ui.horizontal(|ui| {
                     let (k, _) = ui.allocate_exact_size(vec2(13.0, 13.0), Sense::hover());
                     let nyala = self.lapis[i];

@@ -174,25 +174,19 @@ impl App {
         let k = self.komposit_potong(par.top_cut);
         let r: Vec<&nw_core::data::Komposit> = k.iter().collect();
         let var = nw_core::dukungan::rata_var(k.iter().map(|k| (k.kadar, 1.0))).1;
-        let (lag, n, sumbu) = (self.ve.lag, self.ve.n_lag, par.vario.sumbu());
-        // sumbu yang kelasnya kurang dari 3 pada lag ini dicoba lagi dengan lag 5 dan 25 kali lebih kecil (mis. tegak lurus lapisan tipis)
-        let cukup = |l: &[eksperimen::Lag]| l.iter().filter(|l| l.pasang >= 30).count() >= 3;
-        let a = sumbu.map(|u| {
-            let coba = |bagi: f64| eksperimen::variogram(&r, Arah::Vektor(u, self.ve.tol), lag / bagi, n);
-            [5.0, 25.0].into_iter().fold(coba(1.0), |v, bagi| if cukup(&v) { v } else { let w = coba(bagi); if cukup(&w) { w } else { v } })
-        });
         // sepanjang lubang dibaca pada panjang komposit, tempat nugget terlihat
-        let lag_lubang = if self.cat_bor.is_some() { self.opsi_kom.panjang } else { lag / 10.0 };
-        let (segala, lubang) = (eksperimen::variogram(&r, Arah::Segala, lag, n), eksperimen::variogram(&r, Arah::Lubang, lag_lubang, n));
+        let lag_lubang = if self.cat_bor.is_some() { self.opsi_kom.panjang } else { self.ve.lag / 10.0 };
+        let o = eksperimen::OpsiPas { lag: self.ve.lag, n_lag: self.ve.n_lag, tol: self.ve.tol, lag_lubang };
         let jenis = par.vario.struktur.first().map_or(nw_core::vario::Jenis::Spherical, |s| s.jenis);
-        let teks = match eksperimen::pas(jenis, var, [&a[0], &a[1], &a[2]], &segala, &[&lubang], 30) {
+        let teks = match eksperimen::pas_komposit(&r, jenis, &par.vario.sumbu(), &o) {
             Some(p) => {
                 let v = &mut self.par.domain.entry(nama.to_string()).or_default().vario;
                 v.nugget = p.nugget;
                 v.struktur = vec![nw_core::vario::Struktur { jenis, sill: p.sill, range: p.range }];
                 self.par_ubah(true);
-                let dari: Vec<&str> = ["major", "semi-major", "minor"].into_iter().zip(p.dari_segala).filter(|x| x.1).map(|x| x.0).collect();
-                format!("Nugget {} ({} % sill), sill {}, range {} / {} / {} m, selisih rata-rata {} % varians.{} Periksa kurvanya di tiap arah sebelum dipakai.", angka(p.nugget), ribuan(100.0 * p.nugget / var, 0), angka(p.sill), ribuan(p.range[0], 1), ribuan(p.range[1], 1), ribuan(p.range[2], 1), ribuan(100.0 * p.galat, 1), if dari.is_empty() { String::new() } else { format!(" Sumbu {} kurang pasangan, range-nya dari segala arah.", dari.join(", ")) })
+                let sumbu = |b: [bool; 3]| ["major", "semi-major", "minor"].into_iter().zip(b).filter(|x| x.1).map(|x| x.0).collect::<Vec<_>>();
+                let (dari, jauh) = (sumbu(p.dari_segala), sumbu(p.jauh));
+                format!("Nugget {} ({} % sill), sill {}, range {} / {} / {} m, selisih rata-rata {} % varians.{}{} Periksa kurvanya di tiap arah sebelum dipakai.", angka(p.nugget), ribuan(100.0 * p.nugget / var, 0), angka(p.sill), ribuan(p.range[0], 1), ribuan(p.range[1], 1), ribuan(p.range[2], 1), ribuan(100.0 * p.galat, 1), if dari.is_empty() { String::new() } else { format!(" Sumbu {} kurang pasangan, range-nya dari segala arah.", dari.join(", ")) }, if jauh.is_empty() { String::new() } else { format!(" AWAS: range {} lebih panjang dari jarak pasangan terjauh, jadi tidak didukung data. Perbesar lag atau isi sendiri.", jauh.join(", ")) })
             }
             None => "Pasangan komposit terlalu sedikit pada lag ini. Perbesar lag atau jumlah lag.".to_string(),
         };
@@ -237,7 +231,7 @@ impl App {
             }
         });
         ui.horizontal_wrapped(|ui| {
-            if ui.button("Pas otomatis").on_hover_text("Mengisi nugget, sill dan range domain ini dari variogram eksperimental ketiga sumbu, segala arah, dan sepanjang lubang.").clicked() {
+            if ui.button("Pas otomatis").on_hover_text("Mengisi nugget, sill dan range domain ini dari variogram eksperimental ketiga sumbu, segala arah, dan sepanjang lubang. Dibaca pada normal score supaya komposit bonanza tidak menyetir kurvanya, lalu diubah kembali ke varians kadar.").clicked() {
                 self.pas_otomatis(&nama, &par);
             }
             if let Some((d, t)) = &self.ve.pas {
