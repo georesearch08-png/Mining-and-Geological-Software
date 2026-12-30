@@ -7,7 +7,7 @@ use crate::tiga::Gambar;
 use eframe::egui::{self, Align, Align2, Color32, FontId, Frame, Key, Layout, Panel, PointerButton, Pos2, Rect, RichText, Sense, Stroke, Ui, pos2, vec2};
 use eframe::egui_wgpu;
 use nw_core::bor::JenisBor;
-use nw_core::hitung::{Kurva, MIN_BLOK, MIN_KOMPOSIT, Par, Putusan};
+use nw_core::hitung::{Kurva, Lingkup, MIN_BLOK, MIN_KOMPOSIT, Par, Putusan};
 use nw_core::kriging::{MAKS, Pas, Tipe};
 use nw_core::lapor;
 use nw_core::simulasi::{MAKS_REALISASI, MIN_REALISASI};
@@ -161,13 +161,17 @@ impl App {
                     let s = self.csv_sumber_daya();
                     self.simpan("nugget_wolf_tonase_kelas.csv", s);
                 }
+                if ui.add_enabled(self.ada_banding(), egui::Button::new("Sebelum dan sesudah pembaruan (CSV)...")).on_disabled_hover_text("Perlu block model yang dibuka lalu diestimasi ulang").clicked() {
+                    let s = self.csv_banding();
+                    self.simpan("nugget_wolf_sebelum_sesudah.csv", s);
+                }
                 if !ada {
                     catatan(ui, "Tekan Hitung lebih dulu.");
                 }
             });
             ui.menu_button("Validasi ▾", |ui| {
                 for (i, n) in crate::panel_blok::VALIDASI.iter().enumerate() {
-                    if ui.add_enabled(self.siap(), egui::Button::new(*n)).clicked() {
+                    if ui.add_enabled(if i == 3 { self.ada_banding() } else { self.siap() }, egui::Button::new(*n)).clicked() {
                         self.val = i;
                         self.ke(Simpul::Validasi, Tab::Validasi);
                     }
@@ -360,7 +364,7 @@ impl App {
             self.simpul_ui(ui, Simpul::Komposit, "Komposit", jumlah(self.k.isi.len()));
             self.simpul_ui(ui, Simpul::Blok, "Block model", jumlah(self.b.isi.len()));
             self.simpul_ui(ui, Simpul::Wireframe, "Wireframe", jumlah(self.mesh.len()));
-            self.simpul_ui(ui, Simpul::Aoi, "AOI & blok", if self.par.poligon.is_empty() { "kotak" } else { "poligon" }.into());
+            self.simpul_ui(ui, Simpul::Aoi, "AOI & blok", if self.par.batas().is_empty() { "kotak" } else { "boundary" }.into());
             ui.add_space(8.0);
             ui.label(seksi("Analisis"));
             self.simpul_ui(ui, Simpul::Domain, "Domain & flag", if self.par.dari_wireframe { "wireframe".into() } else { "kolom".into() });
@@ -450,7 +454,7 @@ impl App {
             Simpul::Blok => {
                 ui.heading("Block model");
                 if self.b.isi.is_empty() {
-                    return catatan(ui, "Belum ada block model. Buka CSV hasil kriging, atau jalankan Kriging dari komposit dan wireframe.");
+                    return catatan(ui, "Belum ada block model. Buka .mdl Surpac atau CSV, atau jalankan Kriging dari komposit dan wireframe.");
                 }
                 baris(ui, "Berkas", &self.b.nama);
                 baris(ui, "Blok", nw_core::js::ribuan(self.b.isi.len()));
@@ -462,7 +466,16 @@ impl App {
                 let p = self.daftar_pass();
                 baris(ui, "Pass", if p.iter().all(|p| p.is_empty()) { "tidak ada kolom".into() } else { p.join(", ") });
                 baris(ui, "Density", if self.b_density { "dari kolom" } else if self.b.isi.iter().any(|b| b.density.is_some()) { "dari pengukuran" } else { "dari Domain & flag" });
-                catatan(ui, "Block model dianggap tidak terotasi.");
+                if let Some(f) = self.buka.as_ref().and_then(|b| b.berkas.as_ref()) {
+                    baris(ui, "Atribut", format!("{}, semuanya disimpan", f.bm.atr.len()));
+                    baris(ui, "Kelas", f.kelas.map_or("belum ada".into(), |k| format!("dari {}", f.bm.atr[k].nama)));
+                    let u = f.bm.kisi.uk_induk();
+                    baris(ui, "Blok induk", format!("{} × {} × {} m", angka(u[0]), angka(u[1]), angka(u[2])));
+                    if f.bm.kisi.putar.is_some() {
+                        baris(ui, "Rotasi", "ada, dipakai apa adanya");
+                        awas(ui, ".mdl berotasi yang ditulis Wolf belum dicek di Surpac. Buka hasilnya di Surpac sebelum dipakai.");
+                    }
+                }
             }
             Simpul::Wireframe => {
                 ui.heading("Wireframe domain");
@@ -697,6 +710,7 @@ impl App {
     fn prop_kriging(&mut self, ui: &mut Ui) {
         ui.heading("Kriging");
         catatan(ui, "Ordinary kriging per domain. Blok yang belum terisi diteruskan ke pass berikutnya.");
+        self.pilih_mode(ui);
         self.pilih_domain(ui);
         let Some(n) = self.tanda.nama.get(self.domain).cloned() else { return catatan(ui, "Belum ada domain. Buka komposit dan wireframe.") };
         ui.horizontal(|ui| {
@@ -737,7 +751,7 @@ impl App {
             d.pas.push(Pas { radius: p.radius * 2.0, ..p });
         }
         ui.separator();
-        let buat = self.b.isi.is_empty() || self.b_buatan;
+        let buat = !self.memperbarui();
         if buat {
             let u = self.par.blok();
             ui.horizontal_wrapped(|ui| {
@@ -770,7 +784,7 @@ impl App {
             }
         });
         catatan(ui, "Setel otomatis mencari maksimum komposit tiap pass yang membuat varians paling dekat ke target f, untuk semua domain. Pass dengan data terlalu sedikit tidak diubah.");
-        catatan(ui, if buat { "Blok dibuat di dalam wireframe dan AOI." } else { "Memakai blok dari CSV yang dibuka. Kadar dan pass di aplikasi diganti; berkas aslinya tidak berubah." });
+        catatan(ui, if buat { if self.par.lingkup == Lingkup::Boundary { "Blok dibuat di dalam wireframe dan boundary." } else { "Blok dibuat di dalam wireframe dan AOI." } } else { "Memperbarui block model yang dibuka. Berkas aslinya tidak berubah; hasilnya disimpan sebagai .mdl baru lewat Laporan." });
         awas(ui, "Kriging yang disetel ke target f cocok untuk tonase dan kadar global, bukan untuk menentukan ore per blok saat grade control.");
     }
 
@@ -1208,18 +1222,21 @@ impl App {
         let Some(i) = self.impor.first_mut() else { return };
         let (mut pakai, mut batal) = (false, false);
         let lebar = (ui.ctx().content_rect().width() - 40.0).min(460.0);
-        egui::Window::new("Impor CSV").collapsible(false).resizable(false).anchor(Align2::CENTER_CENTER, vec2(0.0, 0.0)).default_width(lebar).max_width(lebar).show(ui.ctx(), |ui| {
+        egui::Window::new(if i.mdl.is_some() { "Buka block model Surpac" } else { "Impor CSV" }).collapsible(false).resizable(false).anchor(Align2::CENTER_CENTER, vec2(0.0, 0.0)).default_width(lebar).max_width(lebar).show(ui.ctx(), |ui| {
             ui.label(tebal(&i.nama));
-            catatan(ui, format!("{} baris{}", nw_core::js::ribuan(i.tabel.baris.len()), if sisa > 1 { format!(" · {} berkas lagi sesudah ini", sisa - 1) } else { String::new() }));
+            let (n, satuan) = i.mdl.as_ref().map_or((i.tabel.baris.len(), "baris"), |m| (m.sel.len(), "blok"));
+            catatan(ui, format!("{} {satuan}{}", nw_core::js::ribuan(n), if sisa > 1 { format!(" · {} berkas lagi sesudah ini", sisa - 1) } else { String::new() }));
             // 0 = komposit, 1 = block model, 2–6 = collar, survey, assay, geologi, density
             let lama = i.bor.as_ref().map_or(i.blok as usize, |b| 2 + JENIS_BOR.iter().position(|j| *j == b.0).unwrap_or(0));
             let mut isi = lama;
-            ui.horizontal_wrapped(|ui| {
-                ui.label("Isi berkas:");
-                for (k, n) in ["Komposit", "Block model", "Collar", "Survey", "Assay", "Geologi", "Density"].into_iter().enumerate() {
-                    ui.radio_value(&mut isi, k, n);
-                }
-            });
+            if i.mdl.is_none() {
+                ui.horizontal_wrapped(|ui| {
+                    ui.label("Isi berkas:");
+                    for (k, n) in ["Komposit", "Block model", "Collar", "Survey", "Assay", "Geologi", "Density"].into_iter().enumerate() {
+                        ui.radio_value(&mut isi, k, n);
+                    }
+                });
+            }
             if lama != isi {
                 i.blok = isi == 1;
                 i.bor = (isi >= 2).then(|| (JENIS_BOR[isi - 2], nw_core::bor::PetaBor::tebak(&i.tabel)));
@@ -1277,27 +1294,29 @@ impl App {
                     return;
                 }
                 let p = &mut i.peta;
-                pilih(ui, "X (timur)", &mut p.x, true);
-                pilih(ui, "Y (utara)", &mut p.y, true);
-                pilih(ui, "Z (elevasi)", &mut p.z, true);
-                pilih(ui, if i.blok { "Kadar kriging" } else { "Kadar" }, &mut p.kadar, true);
+                if i.mdl.is_none() {
+                    pilih(ui, "X (timur)", &mut p.x, true);
+                    pilih(ui, "Y (utara)", &mut p.y, true);
+                    pilih(ui, "Z (elevasi)", &mut p.z, true);
+                }
+                pilih(ui, if i.blok { "Kadar kriging" } else { "Kadar" }, &mut p.kadar, i.mdl.is_none());
                 unsur_lain(ui, kolom, p.kadar, &mut p.lain);
                 pilih(ui, "Domain", &mut p.domain, false);
                 pilih(ui, if i.blok { "Pass" } else { "Hole ID" }, &mut p.label, false);
-                if i.blok {
+                if i.blok && i.mdl.is_none() {
                     for (k, n) in ["Ukuran X", "Ukuran Y", "Ukuran Z"].iter().enumerate() {
                         pilih(ui, n, &mut p.ukuran[k], false);
                     }
                 }
                 pilih(ui, "Density", &mut p.density, false);
             });
-            catatan(ui, if i.bor.is_some() { "Dip negatif = ke bawah; bila semua dip positif, positif dianggap ke bawah. Kadar: nilai <x dan negatif kecil dipakai separuhnya, -1 ke bawah dianggap tanpa assay." } else if i.blok { "Tanpa kolom ukuran, ukuran blok ditebak dari jarak antar pusat blok. Nilai -99 dianggap kosong." } else { "Nilai <x dan negatif kecil dianggap di bawah batas deteksi dan dipakai separuhnya. Nilai -1 ke bawah dianggap kosong." });
+            catatan(ui, if i.bor.is_some() { "Dip negatif = ke bawah; bila semua dip positif, positif dianggap ke bawah. Kadar: nilai <x dan negatif kecil dipakai separuhnya, -1 ke bawah dianggap tanpa assay." } else if i.mdl.is_some() { "Kadar dan unsur lain yang dipilih akan diperbarui di atribut yang sama. Atribut lainnya tetap ikut ke .mdl yang baru." } else if i.blok { "Tanpa kolom ukuran, ukuran blok ditebak dari jarak antar pusat blok. Nilai -99 dianggap kosong." } else { "Nilai <x dan negatif kecil dianggap di bawah batas deteksi dan dipakai separuhnya. Nilai -1 ke bawah dianggap kosong." });
             if let Some((false, t)) = &self.pesan {
                 awas(ui, t);
             }
             ui.separator();
             ui.horizontal(|ui| {
-                pakai = ui.add_enabled(i.bor.as_ref().map_or(i.peta.lengkap(), |b| b.1.lengkap(b.0)), utama("Impor").min_size(vec2(90.0, 28.0))).clicked();
+                pakai = ui.add_enabled(i.bor.as_ref().map_or(i.mdl.is_some() || i.peta.lengkap(), |b| b.1.lengkap(b.0)), utama("Impor").min_size(vec2(90.0, 28.0))).clicked();
                 batal = ui.add(egui::Button::new("Lewati").min_size(vec2(80.0, 28.0))).clicked();
             });
         });

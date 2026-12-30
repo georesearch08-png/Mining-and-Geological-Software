@@ -11,7 +11,7 @@ pub enum Atribut<'a> {
     Teks(String, Vec<&'a str>),
 }
 impl Atribut<'_> {
-    fn nama(&self) -> String {
+    pub(crate) fn nama(&self) -> String {
         let (Atribut::Angka(n, _) | Atribut::Teks(n, _)) = self;
         n.to_lowercase().chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).take(30).collect()
     }
@@ -28,6 +28,24 @@ pub fn rapi(t: &str) -> String {
         }
     }
     o
+}
+
+/// Satu atribut di daftar atribut kepala berkas.
+pub(crate) fn kepala_atribut(o: &mut Vec<u8>, nama: &str, a: &Atribut) {
+    o.extend(nama.bytes().chain([0]));
+    match a {
+        // 3 desimal, tipe 2 (real), bawaan -99
+        Atribut::Angka(..) => {
+            [0i32, 3, 2].iter().for_each(|v| o.extend(v.to_be_bytes()));
+            o.extend((-99.0f64).to_be_bytes());
+            o.push(0);
+        }
+        // tipe 3 (teks), bawaan kosong
+        Atribut::Teks(..) => {
+            [0i32, 0, 3].iter().for_each(|v| o.extend(v.to_be_bytes()));
+            o.extend([0, 0]);
+        }
+    }
 }
 
 fn sudut(b: &Blok) -> [f64; 3] {
@@ -82,20 +100,7 @@ pub fn tulis(nama: &str, b: &[Blok], atribut: &[Atribut]) -> Result<Vec<u8>, Str
     lo.into_iter().chain(akar).chain([0, 1, 2].map(|k| hi[k] - lo[k])).for_each(|v| o.extend(v.to_be_bytes()));
     [0, kolom.len() as u32].iter().for_each(|v| o.extend(v.to_be_bytes()));
     for (n, a) in &kolom {
-        o.extend(n.bytes().chain([0]));
-        match a {
-            // 3 desimal, tipe 2 (real), bawaan -99
-            Atribut::Angka(..) => {
-                [0i32, 3, 2].iter().for_each(|v| o.extend(v.to_be_bytes()));
-                o.extend((-99.0f64).to_be_bytes());
-                o.push(0);
-            }
-            // tipe 3 (teks), bawaan kosong
-            Atribut::Teks(..) => {
-                [0i32, 0, 3].iter().for_each(|v| o.extend(v.to_be_bytes()));
-                o.extend([0, 0]);
-            }
-        }
+        kepala_atribut(&mut o, n, a);
     }
     o.extend([0; 4]);
 

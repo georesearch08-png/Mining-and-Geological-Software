@@ -207,7 +207,7 @@ fn mutu_sama_dengan_sistem_penuh() {
 fn sub_blok_ikut_induk() {
     use nw_core::kerangka::{Kerangka, bangun};
     let (k, _, w, par) = contoh();
-    let o = |sub| Kerangka { asal: [0.0; 3], blok: [10.0; 3], sub, aoi: None, batas: &[] };
+    let o = |sub| Kerangka { asal: [0.0; 3], blok: [10.0; 3], sub, aoi: None, batas: &[], lapangan: None };
     let volume: f64 = w.iter().map(|w| w.volume).sum();
     let galat = |sub| (bangun(&w, None, &o(sub)).unwrap().0.iter().map(|b| b.uk[0] * b.uk[1] * b.uk[2]).sum::<f64>() / volume - 1.0).abs();
     println!("galat volume tanpa sub-blok {:.4}, dibagi 4 {:.4}", galat(0), galat(2));

@@ -10,10 +10,10 @@ const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 
 const SHADER: &str = r#"
 // op: x = opasitas; zw = ukuran layar (poin)
-struct U { mvp: mat4x4<f32>, sumbu: vec4<f32>, cahaya: vec4<f32>, op: vec4<f32> };
+struct U { mvp: mat4x4<f32>, sumbu: mat3x3<f32>, cahaya: vec4<f32>, op: vec4<f32> };
 @group(0) @binding(0) var<uniform> u: U;
 struct V { @invariant @builtin(position) p: vec4<f32>, @location(0) c: vec4<f32> };
-// satu kotak per instansi: pusat, ukuran, warna. `sumbu` = arah sumbu x dan y model (block model terotasi)
+// satu kotak per instansi: pusat, ukuran, warna. kolom `sumbu` = arah sumbu x, y, z model (block model terotasi atau miring)
 @vertex fn vs_kotak(@builtin(vertex_index) i: u32, @location(0) pos: vec3<f32>, @location(1) uk: vec3<f32>, @location(2) col: vec4<f32>) -> V {
   let sisi = i / 6u;
   var sudut = array<vec2<f32>, 6>(vec2(-0.5, -0.5), vec2(0.5, -0.5), vec2(0.5, 0.5), vec2(-0.5, -0.5), vec2(0.5, 0.5), vec2(-0.5, 0.5));
@@ -26,9 +26,8 @@ struct V { @invariant @builtin(position) p: vec4<f32>, @location(0) c: vec4<f32>
     case 1u: { k = vec3(q.x, t, q.y); n = vec3(0.0, 1.0, 0.0); }
     default: { k = vec3(q.x, q.y, t); n = vec3(0.0, 0.0, 1.0); }
   }
-  let d = k * uk;
-  let w = vec3(u.sumbu.xy * d.x + u.sumbu.zw * d.y, d.z);
-  let nw = vec3(u.sumbu.xy * n.x + u.sumbu.zw * n.y, n.z);
+  let w = u.sumbu * (k * uk);
+  let nw = u.sumbu * n;
   var o: V;
   o.p = u.mvp * vec4<f32>(pos + w, 1.0);
   // cahaya.w = 0: warna rata (penampang 2D, supaya warnanya sama dengan legenda)
@@ -101,6 +100,8 @@ pub struct Adegan {
     pub kotak: Vec<Kotak>,
     pub ruas: Vec<Ruas>,
     pub segitiga: Vec<Titik>,
+    /// arah sumbu block model; `None` = tidak terotasi
+    pub putar: Option<[[f64; 3]; 3]>,
 }
 
 struct Gpu {
@@ -150,7 +151,7 @@ pub fn pasang(rs: &egui_wgpu::RenderState) {
             cache: None,
         })
     };
-    let ubuf = dev.create_buffer(&wgpu::BufferDescriptor { label: None, size: 112, usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
+    let ubuf = dev.create_buffer(&wgpu::BufferDescriptor { label: None, size: 144, usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
     let bg = dev.create_bind_group(&wgpu::BindGroupDescriptor { label: None, layout: &bgl, entries: &[wgpu::BindGroupEntry { binding: 0, resource: ubuf.as_entire_binding() }] });
     let g = Gpu {
         kotak: buat("vs_kotak", true, C::Less),
@@ -194,11 +195,16 @@ impl egui_wgpu::CallbackTrait for Gambar {
             };
             g.isi = [pecah(bytemuck::cast_slice(&self.adegan.kotak), 28), pecah(bytemuck::cast_slice(&self.adegan.ruas), 32), pecah(bytemuck::cast_slice(&self.adegan.segitiga), 16)];
         }
-        let mut u = [0f32; 28];
+        let mut u = [0f32; 36];
         u[..16].copy_from_slice(&self.mvp.to_cols_array());
-        u[16..20].copy_from_slice(&[1.0, 0.0, 0.0, 1.0]);
-        u[20..24].copy_from_slice(&[0.35, -0.45, 0.82, 1.0]);
-        u[24..].copy_from_slice(&[self.op, 0.0, self.layar[0], self.layar[1]]);
+        // tiap kolom mat3x3 menempati empat angka
+        for k in 0..3 {
+            for i in 0..3 {
+                u[16 + 4 * k + i] = self.adegan.putar.map_or((i == k) as u8 as f32, |r| r[i][k] as f32);
+            }
+        }
+        u[28..32].copy_from_slice(&[0.35, -0.45, 0.82, 1.0]);
+        u[32..].copy_from_slice(&[self.op, 0.0, self.layar[0], self.layar[1]]);
         q.write_buffer(&g.ubuf, 0, bytemuck::cast_slice(&u));
         vec![]
     }

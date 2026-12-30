@@ -4,6 +4,7 @@ use crate::grafik::{self, Seri, Tanda, angka, ribuan};
 use crate::panel::{awas, baris, catatan, isian, persen, utama};
 use crate::tema::{self, tebal};
 use eframe::egui::{self, Align2, Color32, FontId, Pos2, RichText, Sense, Stroke, Ui, pos2, vec2};
+use nw_core::hitung::Lingkup;
 use nw_core::kelas::{Ambang, Kelas};
 use nw_core::kerangka::MAKS_SUB;
 use nw_core::kriging::{Sembunyi, Tipe};
@@ -11,7 +12,7 @@ use nw_core::mesh::Mesh;
 use std::collections::HashMap;
 
 const NN: Color32 = Color32::from_rgb(0xA9, 0xAE, 0xB6);
-pub const VALIDASI: [&str; 3] = ["Rata-rata dan volume", "Swath plot", "Validasi silang"];
+pub const VALIDASI: [&str; 4] = ["Rata-rata dan volume", "Swath plot", "Validasi silang", "Sebelum dan sesudah"];
 
 fn ukuran(u: [f64; 3]) -> String {
     let r = |v: f64| ribuan(v, [0, 1, 2, 3].into_iter().find(|d| (v * 10f64.powi(*d)).fract().abs() < 1e-9).unwrap_or(3) as usize);
@@ -34,17 +35,20 @@ pub fn siluet(m: &Mesh) -> Vec<[[f64; 2]; 2]> {
 }
 
 impl App {
+    fn hapus_boundary(&mut self) {
+        self.par.poligon.clear();
+        if self.par.lingkup == Lingkup::Boundary {
+            self.par.lingkup = Lingkup::Aoi;
+        }
+    }
     // ------------------------------------------------------------ AOI & blok
 
     pub(crate) fn prop_aoi(&mut self, ui: &mut Ui) {
         ui.heading("AOI & blok");
         if !self.b.isi.is_empty() && !self.b_buatan {
-            awas(ui, format!("Block model {} sedang dipakai apa adanya. AOI dan ukuran blok di bawah berlaku untuk blok yang dibuat aplikasi.", self.b.nama));
+            awas(ui, format!("Block model {} sedang dipakai, jadi kisi dan ukuran bloknya mengikuti model itu. Isian ukuran blok di bawah hanya untuk Mulai dari nol; AOI dan boundary tetap berlaku.", self.b.nama));
             if ui.button("Lepas block model ini").on_hover_text("Hasil di layar dibuang; berkas aslinya tidak berubah.").clicked() {
-                self.b = Default::default();
-                (self.krig, self.b_density) = (None, false);
-                self.lembar.iter_mut().for_each(|l| (l.nilai, l.krig) = (vec![], None));
-                self.data_berubah();
+                self.lepas_model();
             }
             ui.separator();
         }
@@ -115,29 +119,29 @@ impl App {
                 ubah = true;
             }
             if self.par.aoi.is_some() {
-                if ui.button("Kembali ke sebaran bor").clicked() {
+                if ui.button("Kembali ke bawaan").clicked() {
                     self.par.aoi = None;
                     ubah = true;
                 }
             } else {
-                catatan(ui, "Bawaan: sebaran data bor ditambah 50 m ke samping, 20 m ke bawah, dan 10 m ke atas.");
+                catatan(ui, if self.buka.is_some() { "Bawaan: seluruh block model yang dibuka dan sebaran data bor." } else { "Bawaan: sebaran data bor ditambah 50 m ke samping, 20 m ke bawah, dan 10 m ke atas." });
             }
         } else {
             catatan(ui, "Terisi sendiri dari sebaran data bor sesudah collar atau komposit dibuka.");
         }
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Poligon").color(tema::REDUP));
+            ui.label(RichText::new("Boundary").color(tema::REDUP));
             ui.label(if self.par.poligon.is_empty() { "tidak ada".to_string() } else { self.par.poligon.len().to_string() });
             if ui.button("Gambar di peta").clicked() {
                 self.tab = Tab::Aoi;
                 self.denah.gambar = Some(vec![]);
             }
             if !self.par.poligon.is_empty() && ui.button("Hapus").clicked() {
-                self.par.poligon.clear();
+                self.hapus_boundary();
                 ubah = true;
             }
         });
-        catatan(ui, "Batas dari luar: buka .str atau .dxf berisi garis lewat Buka data. Blok induk yang titik tengahnya di dalam poligon yang dipakai.");
+        catatan(ui, "Boundary dari luar: buka .str atau .dxf berisi garis lewat Buka data. Dipakai pada mode Di dalam boundary (panel Kriging), untuk blok induk yang titik tengahnya di dalam poligon.");
         ui.separator();
         ui.label(tebal("Topografi"));
         if let Some((m, _)) = &self.topo {
@@ -190,6 +194,7 @@ impl App {
                     catatan(ui, format!("Klik peta untuk menambah titik ({n} titik). Seret untuk menggeser peta."));
                     if selesai {
                         self.par.poligon.extend(self.denah.gambar.take());
+                        self.par.lingkup = Lingkup::Boundary;
                         self.par_ubah(true);
                     } else if batal {
                         self.denah.gambar = None;
@@ -199,7 +204,7 @@ impl App {
                         self.denah.gambar = Some(vec![]);
                     }
                     if ui.add_enabled(!self.par.poligon.is_empty(), egui::Button::new("Hapus poligon")).clicked() {
-                        self.par.poligon.clear();
+                        self.hapus_boundary();
                         self.par_ubah(true);
                     }
                 }
@@ -281,7 +286,7 @@ impl App {
             t.extend(resp.hover_pos());
             p.add(egui::Shape::line(t, Stroke::new(2.0, tema::PRI)));
         }
-        p.text(r.right_top() + vec2(-12.0, 10.0), Align2::RIGHT_TOP, "Titik = lubang bor · garis putus emas = AOI · biru = poligon", kecil, tema::REDUP);
+        p.text(r.right_top() + vec2(-12.0, 10.0), Align2::RIGHT_TOP, "Titik = lubang bor · garis putus emas = AOI · biru = boundary", kecil, tema::REDUP);
     }
 
     // ------------------------------------------------------------ klasifikasi
@@ -418,6 +423,7 @@ impl App {
         ui.add_space(8.0);
         match self.val {
             2 => self.isi_silang(ui),
+            3 => self.isi_banding(ui),
             _ if self.hasil.is_none() => catatan(ui, "Belum ada hasil. Jalankan kriging, atau buka block model lalu tekan Hitung."),
             1 => self.isi_swath(ui),
             _ => self.isi_rata(ui),

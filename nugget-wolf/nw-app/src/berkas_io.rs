@@ -7,7 +7,7 @@ pub type Berkas = Vec<(String, Vec<u8>)>;
 pub type Kiriman = Result<Berkas, String>;
 
 #[cfg(not(target_arch = "wasm32"))]
-const EKSTENSI: [&str; 9] = ["csv", "txt", "tsv", "json", "obj", "dxf", "dtm", "str", "msh"];
+const EKSTENSI: [&str; 10] = ["mdl", "csv", "txt", "tsv", "json", "obj", "dxf", "dtm", "str", "msh"];
 
 #[cfg(not(target_arch = "wasm32"))]
 pub fn pilih(tx: Sender<Kiriman>, ctx: egui::Context) {

@@ -8,7 +8,7 @@ use crate::padat::Padat;
 use crate::simulasi::{HasilSim, Rentang};
 use std::fmt::Write;
 
-fn petik(s: &str) -> String {
+pub(crate) fn petik(s: &str) -> String {
     if s.contains([',', '"', '\n']) { format!("\"{}\"", s.replace('"', "\"\"")) } else { s.into() }
 }
 
