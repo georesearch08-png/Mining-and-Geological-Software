@@ -1,14 +1,16 @@
 //! Keadaan aplikasi, impor data, dan adegan 3D.
 use crate::berkas_io::{self, Berkas, Kiriman};
+use crate::bulanan::Dibuka;
 use crate::estimasi::{Antrean, Lembar, TonaseKelas, UnsurBaru, mirip_topo};
 use crate::kamera::Kamera;
 use crate::tema;
 use crate::tiga::{Adegan, Kotak, Ruas, Titik};
 use eframe::egui::{self, Color32};
+use nw_core::bm::Bm;
 use nw_core::bor::{CatatanBor, DataBor, JenisBor, OpsiKomposit, PetaBor, SumberDomain};
 use nw_core::data::{self, Blok, Catatan, Komposit, Peta, Tabel};
 use nw_core::eksperimen::Lag;
-use nw_core::hitung::{self, Hasil, Par, Tanda};
+use nw_core::hitung::{self, Hasil, Lingkup, Par, Tanda};
 use nw_core::kelas::Kelas;
 use nw_core::kerangka::CatatanKerangka;
 use nw_core::kriging::{Duga, Kriging, Mutu, Sembunyi, Silang, Tipe, pas_tipe};
@@ -161,6 +163,8 @@ pub struct Impor {
     pub peta: Peta,
     /// tabel data bor mentah (collar, survey atau assay), bukan komposit atau block model
     pub bor: Option<(JenisBor, PetaBor)>,
+    /// berkas `.mdl`; `tabel` hanya berisi nama atribut dan contoh isinya
+    pub mdl: Option<Bm>,
 }
 /// Variogram eksperimental di layar.
 pub struct VarioEks {
@@ -190,9 +194,20 @@ impl Impor {
         let blok = Peta::komposit(&tabel).label.is_none() && (b.ukuran.iter().any(|u| u.is_some()) || b.label.is_some() || tabel.baris.len() > 20_000);
         let pb = PetaBor::tebak(&tabel);
         let bor = pb.jenis().map(|j| (j, pb));
-        let mut i = Impor { nama, tabel, blok, peta: b, bor };
+        let mut i = Impor { nama, tabel, blok, peta: b, bor, mdl: None };
         i.tebak();
         i
+    }
+    /// Kolom X, Y, Z lalu atribut `.mdl`, dengan contoh isi dari satu blok berkadar (bila ada).
+    fn mdl(nama: String, m: Bm) -> Impor {
+        let mut kolom: Vec<String> = ["X", "Y", "Z"].map(String::from).into();
+        kolom.extend(m.atr.iter().map(|a| a.nama.clone()));
+        let mut tabel = Tabel { kolom, baris: vec![] };
+        let peta = Peta { ukuran: [None; 3], ..Peta::blok(&tabel) };
+        let contoh = peta.kadar.and_then(|k| m.angka(k - 3).iter().position(|v| *v > 0.0)).unwrap_or(0);
+        let p = m.blok(m.sel[contoh]).p;
+        tabel.baris.push(p.iter().map(|v| format!("{v:.2}")).chain((0..m.atr.len()).map(|a| if m.atr[a].kalkulasi { "rumus".into() } else { m.teks(a).swap_remove(contoh) })).collect());
+        Impor { nama, tabel, blok: true, peta, bor: None, mdl: Some(m) }
     }
     pub fn tebak(&mut self) {
         self.peta = if self.blok { Peta::blok(&self.tabel) } else { Peta::komposit(&self.tabel) };
@@ -263,6 +278,10 @@ pub struct App {
     /// unsur lain dengan komposit atau kadar bloknya sendiri
     pub lembar: Vec<Lembar>,
     pub antrean: Option<Antrean>,
+    /// block model dari berkas yang sedang diperbarui
+    pub buka: Option<Dibuka>,
+    /// parameter dari berkas terakhir yang dibuka, pembanding untuk pembaruan bulanan
+    pub par_acuan: Option<Par>,
     /// mutu kriging unsur yang dikerjakan, dan kelas tiap blok
     pub mutu: Vec<Option<Mutu>>,
     pub golongan: Vec<Option<Kelas>>,
@@ -276,6 +295,8 @@ pub struct App {
     /// ringkasan per kelas pada satu cut-off, dan swath (domain, sumbu) yang sedang tampil
     pub tonase: Option<(f64, Vec<TonaseKelas>)>,
     pub swath: Option<((usize, usize), Vec<Swath>)>,
+    /// sebelum lawan sesudah pembaruan pada satu cut-off
+    pub beda: Option<(f64, Vec<nw_core::perbarui::Banding>)>,
     /// halaman tab Validasi
     pub val: usize,
     pub val_sumbu: usize,
@@ -338,6 +359,8 @@ impl App {
             krig_basi: false,
             lembar: vec![],
             antrean: None,
+            buka: None,
+            par_acuan: None,
             mutu: vec![],
             golongan: vec![],
             silang: None,
@@ -347,6 +370,7 @@ impl App {
             cat_kerangka: None,
             tonase: None,
             swath: None,
+            beda: None,
             val: 0,
             val_sumbu: 0,
             cut_kelas: 0.0,
@@ -389,11 +413,18 @@ impl App {
         for (n, u) in l {
             match nw_core::berkas::ekstensi(&n).as_str() {
                 "json" => match serde_json::from_slice::<Par>(&u) {
-                    Ok(p) => par = Some(p),
+                    Ok(p) => {
+                        self.par_acuan = Some(p.clone());
+                        par = Some(p);
+                    }
                     Err(e) => self.gagal(format!("{n} bukan berkas parameter Nugget Wolf: {e}")),
                 },
                 "csv" | "txt" | "tsv" => match Tabel::baca(&u) {
                     Ok(t) => self.impor.push(Impor::baru(n, t)),
+                    Err(e) => self.gagal(format!("{n}: {e}")),
+                },
+                "mdl" => match Bm::baca(u, &n) {
+                    Ok(m) => self.impor.push(Impor::mdl(n, m)),
                     Err(e) => self.gagal(format!("{n}: {e}")),
                 },
                 _ => wf.push((n, u)),
@@ -414,8 +445,8 @@ impl App {
             !ada
         });
         if !batas.is_empty() {
-            self.pesan = Some((true, format!("{} poligon dipakai sebagai batas AOI. Untuk wireframe Surpac, buka .dtm dan .str bersamaan.", batas.len())));
-            self.par.poligon = batas;
+            self.pesan = Some((true, format!("{} poligon dipakai sebagai boundary, dan mode estimasi menjadi Di dalam boundary. Untuk wireframe Surpac, buka .dtm dan .str bersamaan.", batas.len())));
+            (self.par.poligon, self.par.lingkup) = (batas, Lingkup::Boundary);
             self.denah = Denah::default();
             self.ke(Simpul::Aoi, Tab::Aoi);
         }
@@ -492,7 +523,7 @@ impl App {
         match r {
             Ok(()) => {
                 self.impor.remove(0);
-                self.pesan = None;
+                self.pesan = self.pesan.take().filter(|p| p.0);
             }
             Err(e) => self.gagal(e),
         }
@@ -514,6 +545,11 @@ impl App {
         Ok(())
     }
     fn impor_blok(&mut self, nama: String, kolom: Vec<((String, bool), Peta)>) -> Result<(), String> {
+        let mdl = self.impor[0].mdl.take();
+        if let Some(m) = mdl {
+            self.buka_mdl(nama, m, kolom);
+            return Ok(());
+        }
         let t = &self.impor[0].tabel;
         // komposit yang sudah ada menang: kolom unsurnya yang dikerjakan
         let a = kolom.iter().position(|k| k.0.0 == self.par.unsur).unwrap_or(0);
@@ -534,11 +570,7 @@ impl App {
         for (u, p, nilai) in lain.into_iter().filter(|x| x.0 != self.par.unsur).collect::<Vec<_>>() {
             self.lembar_unsur(&u, p).nilai = nilai;
         }
-        (self.par.smu, self.par.blok) = (uk, None);
-        self.simpul = Simpul::Blok;
-        // wireframe di depan blok mengubah warna kadarnya
-        self.lapis[0] = false;
-        self.data_berubah();
+        self.model_dibuka(uk, None);
         Ok(())
     }
     /// Komposit dari data bor mentah menggantikan komposit yang ada.
@@ -609,7 +641,7 @@ impl App {
         self.gt = None;
         self.hasil = None;
         self.sim = None;
-        (self.kerja, self.antrean, self.silang, self.tonase, self.swath) = (None, None, None, None, None);
+        (self.kerja, self.antrean, self.silang, self.tonase, self.swath, self.beda) = (None, None, None, None, None, None);
         (self.denah.siluet, self.denah.lubang) = (None, None);
         self.isi_density();
         self.krig_basi = true;
@@ -626,7 +658,7 @@ impl App {
     /// Kadar di layar berasal dari kriging aplikasi ini, tetapi data atau parameternya sudah berubah.
     pub fn krig_lama(&self) -> bool {
         let inti = |p: &Par| p.domain.iter().map(|(n, d)| (n.clone(), d.vario.clone(), d.top_cut, d.pas.clone())).collect::<Vec<_>>();
-        self.krig.as_ref().is_some_and(|p| self.krig_basi || inti(p) != inti(&self.par) || (self.b_buatan && (p.blok(), p.sub, p.aoi, &p.poligon, p.asal) != (self.par.blok(), self.par.sub, self.par.aoi, &self.par.poligon, self.par.asal)))
+        self.krig.as_ref().is_some_and(|p| self.krig_basi || inti(p) != inti(&self.par) || (self.b_buatan && (p.blok(), p.sub, p.aoi, p.batas(), p.asal) != (self.par.blok(), self.par.sub, self.par.aoi, self.par.batas(), self.par.asal)))
     }
     /// Nilai awal pencarian semua domain dan semua unsur menurut tipe deposit; bila blok dibuat aplikasi, juga ukuran bloknya.
     pub fn terapkan_tipe(&mut self, t: Tipe) {
@@ -683,7 +715,7 @@ impl App {
         self.kotor = true;
     }
     pub fn hitung(&mut self) {
-        (self.sim, self.tonase, self.swath) = (None, None, None);
+        (self.sim, self.tonase, self.swath, self.beda) = (None, None, None, None);
         match hitung::hitung(&self.k.isi, &self.b.isi, &self.tanda, &self.par) {
             Ok(h) => {
                 self.pesan = Some((true, format!("Selesai: {} domain dihitung{}", h.domain.len(), if h.lewat.is_empty() { String::new() } else { format!(", {} dilewati", h.lewat.len()) })));
@@ -739,7 +771,7 @@ impl App {
         let lokal = |p: [f64; 3]| [0, 1, 2].map(|d| (p[d] - o[d]) as f32);
         let i = &self.iris;
         let tampak = |p: [f64; 3]| !i.aktif || (p[i.sumbu] - i.posisi).abs() <= i.tebal / 2.0;
-        let mut a = Adegan { versi: self.adegan.versi + 1, ..Default::default() };
+        let mut a = Adegan { versi: self.adegan.versi + 1, putar: self.par.putar, ..Default::default() };
         if self.lapis[2] {
             let pas: HashMap<String, usize> = self.daftar_pass().into_iter().enumerate().map(|(i, p)| (p, i)).collect();
             for (n, b) in self.b.isi.iter().enumerate().filter(|(_, b)| tampak(b.p)) {
@@ -824,6 +856,7 @@ impl eframe::App for App {
 #[cfg(test)]
 mod uji {
     use super::*;
+    use nw_core::hitung::Cara;
     #[test]
     fn data_bor_menjadi_komposit() {
         let mut a = App::baru(false);
@@ -940,8 +973,8 @@ mod uji {
         let mut a = App::baru(false);
         a.buka_contoh();
         let luar = a.b.isi.len();
-        (a.b, a.par.simulasi.realisasi) = (Sumber::default(), 20);
-        a.data_berubah();
+        a.par.simulasi.realisasi = 20;
+        a.lepas_model();
         assert!(!a.siap());
         a.mulai_kriging(true, true);
         tuntas(&mut a);
@@ -1066,6 +1099,134 @@ mod uji {
         a.terima(vec![("x.nwolf.json".into(), s)]);
         assert!(a.par == p && a.k.isi.iter().all(|k| k.kadar > 3.0) && a.lembar.len() == 1 && a.lembar[0].unsur == "Au");
     }
+    /// Model miring dari berkas fiktif: dibuka, diestimasi ulang, dan digambar searah sumbunya.
+    #[test]
+    fn model_miring_diestimasi_ulang() {
+        use nw_core::bm::Bm;
+        let u = include_bytes!("../../nw-core/tests/data/rotasi_fiktif.mdl").to_vec();
+        let m = Bm::baca(u.clone(), "x").unwrap();
+        let mut a = App::baru(false);
+        let k: String = m.sel.iter().enumerate().map(|(i, s)| { let p = m.blok(*s).p; format!("L{i},{},{},{},{}\n", p[0], p[1], p[2], 2.0 + (i % 5) as f64 * 0.1) }).collect();
+        a.terima(vec![("k.csv".into(), format!("Hole_ID,X,Y,Z,Au\n{k}").into_bytes()), ("miring.mdl".into(), u)]);
+        a.pakai_impor();
+        a.pakai_impor();
+        assert!(a.par.putar.is_some() && a.par.blok() == [100.0, 100.0, 8.0] && a.tanda.nama == ["Semua"], "{:?}", a.pesan);
+        a.par.domain.get_mut("Semua").unwrap().vario = nw_core::vario::Variogram { nugget: 0.1, struktur: vec![nw_core::vario::Struktur { jenis: nw_core::vario::Jenis::Spherical, sill: 0.9, range: [300.0; 3] }], ..Default::default() };
+        a.mulai_kriging(false, false);
+        tuntas(&mut a);
+        assert!(a.b.isi.iter().all(|b| (1.9..2.5).contains(&b.kadar.unwrap())));
+        a.susun_adegan();
+        assert!(a.adegan.putar == m.kisi.putar && a.adegan.kotak.len() == 76);
+        let o = Bm::baca(a.mdl_blok("baru").unwrap(), "y").unwrap();
+        assert!(o.sel == m.sel && o.kisi == m.kisi && o.angka(o.cari("au").unwrap()).iter().zip(&a.b.isi).all(|(v, b)| Some(*v) == b.kadar) && o.teks(o.cari("batuan").unwrap()) == m.teks(m.cari("batuan").unwrap()));
+        a.lepas_model();
+        assert!(a.par.putar.is_none() && a.b.isi.is_empty());
+    }
+    /// Model bulan lalu (Au saja) ditulis Wolf, dibuka lagi, lalu diperbarui di dalam boundary dan diisi unsur baru.
+    #[test]
+    fn pembaruan_bulanan() {
+        let vario = |s: f64| nw_core::vario::Variogram { nugget: 0.1 * s, struktur: vec![nw_core::vario::Struktur { jenis: nw_core::vario::Jenis::Spherical, sill: 0.9 * s, range: [100.0, 100.0, 20.0] }], ..Default::default() };
+        let mut a = dua_unsur();
+        // bulan lalu wireframe-nya hanya sampai x = 100
+        let penuh = a.mesh[0].clone();
+        a.mesh[0].v.iter_mut().for_each(|v| v[0] = v[0].min(100.0));
+        a.padat[0] = Padat::baru(&a.mesh[0]);
+        a.data_berubah();
+        a.par.domain.get_mut("ORE").unwrap().vario = vario(0.6);
+        a.mulai_kriging(false, false);
+        tuntas(&mut a);
+        let (lama, par) = (a.mdl_blok("juni").unwrap(), serde_json::to_vec(&a.par).unwrap());
+
+        // bulan ini: kadar bor naik di semua tempat, wireframe lebih luas, boundary hanya y < 80
+        let mut a = dua_unsur();
+        a.k.isi.iter_mut().for_each(|k| k.kadar *= 1.5);
+        a.terima(vec![("juni.mdl".into(), lama.clone())]);
+        let i = &a.impor[0];
+        assert!(i.mdl.is_some() && i.tabel.kolom[i.peta.kadar.unwrap()] == "au_est" && i.peta.lain.is_empty(), "{:?} {:?}", i.tabel.kolom, i.peta);
+        a.pakai_impor();
+        assert!(a.impor.is_empty() && a.memperbarui() && a.par.blok() == [5.0; 3], "{:?}", a.pesan);
+        a.terima(vec![("juni.nwolf.json".into(), par)]);
+        assert!(a.memperbarui() && a.par.cara == Cara::Ulang && a.par.beda(a.par_acuan.as_ref().unwrap()).is_empty());
+        let n = a.b.isi.len();
+        let au: Vec<Option<f64>> = a.b.isi.iter().map(|b| b.kadar).collect();
+        assert!(a.mesh[0].v == penuh.v && au.iter().all(|k| k.is_some()) && a.golongan.iter().all(|g| g.is_some()) && !a.ada_banding());
+        a.par.lingkup = Lingkup::Boundary;
+        a.mulai_kriging(false, false);
+        assert!(a.kerja.is_none() && a.pesan.as_ref().unwrap().1.contains("Belum ada boundary"));
+        a.par.poligon = vec![vec![[-300.0, -300.0], [300.0, -300.0], [300.0, 80.0], [-300.0, 80.0]]];
+        a.mulai_kriging(false, false);
+        tuntas(&mut a);
+        let baru = a.b.isi.len() - n;
+        assert!(baru > 0 && a.buka.as_ref().unwrap().tambahan() == baru && a.buka.as_ref().unwrap().jangkau > 0, "{:?}", a.pesan);
+        for (i, b) in a.b.isi.iter().enumerate() {
+            // boundary dinilai di pusat blok induk 5 m; blok baru hanya di dalam boundary dan di luar model lama
+            let dalam = b.p[1] < 80.0;
+            assert!(i < n || (dalam && b.p[0] > 100.0 && b.kadar.is_some()));
+            if i < n {
+                assert_eq!(b.kadar == au[i], !dalam, "{:?}", b.p);
+            }
+        }
+        // sub-blok baru menyambung model lama tanpa celah maupun tumpang tindih
+        let v = |x: &dyn Fn(&Blok) -> bool| a.b.isi.iter().filter(|b| x(b)).map(|b| b.uk.iter().product::<f64>()).sum::<f64>();
+        assert_eq!(v(&|b| b.p[1] < 80.0), 200.0 * 100.0 * 22.5);
+        assert!(a.krig_lama() == false && a.ada_banding());
+        // kriging diulang: blok tambahannya sama, bukan digandakan
+        a.mulai_kriging(false, false);
+        tuntas(&mut a);
+        assert_eq!(a.b.isi.len(), n + baru);
+
+        // `.mdl` baru: di luar boundary sama persis di semua atribut lama
+        use nw_core::bm::Bm;
+        let (x, y) = (Bm::baca(lama.clone(), "x").unwrap(), Bm::baca(a.mdl_blok("juli").unwrap(), "y").unwrap());
+        let kunci = |m: &Bm| -> HashMap<[u64; 3], usize> { m.sel.iter().enumerate().map(|(i, s)| (m.blok(*s).p.map(|v| (v * 100.0).round().to_bits()), i)).collect() };
+        let (kx, ky) = (kunci(&x), kunci(&y));
+        assert_eq!((kx.len(), ky.len()), (n, n + baru));
+        let tgl = y.teks(y.cari("tgl_estimasi").unwrap());
+        let no = y.angka(y.cari("no_estimasi").unwrap());
+        for (j, atr) in x.atr.iter().enumerate() {
+            let (p, q) = (x.teks(j), y.teks(y.cari(&atr.nama).unwrap()));
+            for (k, i) in &kx {
+                let luar = x.blok(x.sel[*i]).p[1] > 80.0;
+                assert!(!luar || (p[*i] == q[ky[k]] && tgl[ky[k]].is_empty() && no[ky[k]] == -99.0), "{}", atr.nama);
+                assert!(luar || (tgl[ky[k]].len() == 10 && no[ky[k]] == 1.0));
+            }
+        }
+        let csv = a.csv_banding();
+        assert!(csv.contains("Di dalam boundary: estimasi ulang") && csv.contains("VOLUME SEMUA BLOK") && csv.contains("berubah,tidak"), "{csv}");
+        let r = a.banding(0.0);
+        assert!(r[0].nama == "Total" && r[0].titik[1].ton > r[0].titik[0].ton && r[0].titik[1].kadar() > r[0].titik[0].kadar());
+
+        // variogram berubah: diberitahukan
+        a.par.domain.get_mut("ORE").unwrap().vario = vario(0.7);
+        assert_eq!(a.par.beda(a.par_acuan.as_ref().unwrap()), ["ORE"]);
+
+        // unsur baru hanya mengisi yang kosong; Au, density, dan kelas blok lama tidak berubah
+        let mut a = dua_unsur();
+        a.terima(vec![("juni.mdl".into(), lama)]);
+        a.pakai_impor();
+        a.par.dari_wireframe = false;
+        a.data_berubah();
+        a.ganti_unsur("Ag");
+        a.par.domain.get_mut("ORE").unwrap().vario = vario(80.0);
+        a.k.isi.iter_mut().for_each(|k| k.domain = "ORE".into());
+        a.data_berubah();
+        a.par.lingkup = Lingkup::Kosong;
+        a.mulai_kriging(false, false);
+        tuntas(&mut a);
+        assert!(a.b.isi.iter().all(|b| b.kadar.is_some()), "{:?}", a.pesan);
+        let z = Bm::baca(a.mdl_blok("ag").unwrap(), "z").unwrap();
+        assert!(z.sel == x.sel && z.angka(z.cari("ag_est").unwrap()).iter().all(|v| *v > 0.0));
+        for (j, atr) in x.atr.iter().enumerate() {
+            assert!(x.teks(j) == z.teks(z.cari(&atr.nama).unwrap()), "{}", atr.nama);
+        }
+        a.mulai_kriging(false, false);
+        assert!(a.kerja.is_none() && a.pesan.as_ref().unwrap().1.contains("tidak ada blok kosong"));
+        // mulai dari nol melepas model yang dibuka
+        (a.par.lingkup, a.par.cara, a.par.dari_wireframe) = (Lingkup::Aoi, Cara::Nol, true);
+        a.data_berubah();
+        a.mulai_kriging(false, false);
+        assert!(a.buka.is_none() && a.b_buatan && a.b.isi.len() > n);
+    }
     #[test]
     fn aoi_dari_garis_dan_kerangka() {
         let mut a = dua_unsur();
@@ -1101,7 +1262,9 @@ mod uji {
         let mut a = App::baru(false);
         a.buka_contoh();
         let s = serde_json::to_vec(&a.par).unwrap();
-        let p = a.par.clone();
+        // cara estimasi mengikuti model yang terbuka, bukan berkas parameternya
+        let p = Par { cara: Cara::Nol, ..a.par.clone() };
+        a.lepas_model();
         a.par = Par::default();
         a.terima(vec![("x.nwolf.json".into(), s)]);
         assert_eq!(a.par, p);

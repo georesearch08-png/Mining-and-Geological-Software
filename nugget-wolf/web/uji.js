@@ -50,7 +50,10 @@ const contoh = ['komposit.csv', 'block_model.csv', 'VN_01.obj', 'VN_02.obj', 'pa
   await cocok(p, 'data contoh');
   // kriging dengan setel otomatis, lalu simulasi; bilah kemajuan bergerak terus, jadi layar diam = selesai
   await klik(p, 43, 401);
-  await klik(p, 1175, 775, 120);
+  // tombolnya di bawah isian tiga pass: panel digulir sampai habis
+  await p.mouse.move(1260, 600);
+  await p.mouse.wheel(0, 3000);
+  await klik(p, 1175, 639, 120);
   await foto(p, 'kriging');
   await klik(p, 45, 593);
   await klik(p, 1185, 217, 600);

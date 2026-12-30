@@ -2,6 +2,7 @@
 //!
 //! Aturannya sama dengan M1 di `GCEx/spesifikasi/03_BATAS_PERMUKAAN.md`: tiap sub-blok minimum dinilai dari titik pusatnya; delapan
 //! sub-blok yang domainnya sama digabung lagi, jadi hanya blok di batas yang terpecah.
+use crate::bm::{Sumbu, putar};
 use crate::data::Blok;
 use crate::kriging::sejajar;
 use crate::padat::Padat;
@@ -21,6 +22,13 @@ pub struct Kerangka<'a> {
     pub aoi: Option<[f64; 6]>,
     /// poligon tertutup (x, y); blok induk yang pusatnya di dalam yang dipakai. Kosong = tanpa poligon
     pub batas: &'a [Vec<[f64; 2]>],
+    /// titik asal dan arah sumbu model: wireframe sudah di koordinat model, AOI, poligon dan topografi tetap di lapangan. Blok induk
+    /// yang pusatnya di dalam AOI yang dipakai, tanpa pembulatan ke tepi blok
+    pub lapangan: Option<([f64; 3], Option<Sumbu>)>,
+}
+/// Titik di dalam kotak AOI dan (bila ada) di dalam poligon.
+pub fn di_aoi(aoi: Option<[f64; 6]>, batas: &[Vec<[f64; 2]>], p: [f64; 3]) -> bool {
+    aoi.is_none_or(|a| (0..3).all(|k| p[k] >= a[2 * k] && p[k] <= a[2 * k + 1])) && (batas.is_empty() || di_dalam(batas, p[0], p[1]))
 }
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct CatatanKerangka {
@@ -71,7 +79,8 @@ pub fn bangun(w: &[Padat], topo: Option<&Padat>, o: &Kerangka) -> Result<(Vec<Bl
         return Err("blok terlalu kecil untuk wireframe sebesar ini".into());
     }
     // AOI dalam nomor blok induk
-    let aoi = o.aoi.map(|b| [0, 1, 2].map(|k| ((kisi(k, b[2 * k]) + 1e-9).floor() as i64, (kisi(k, b[2 * k + 1]) - 1e-9).ceil() as i64)));
+    let ke_lapangan = |p: [f64; 3]| o.lapangan.map(|(a, r)| { let g = putar(&r, p); [0, 1, 2].map(|k| a[k] + g[k]) });
+    let aoi = o.aoi.filter(|_| o.lapangan.is_none()).map(|b| [0, 1, 2].map(|k| ((kisi(k, b[2 * k]) + 1e-9).floor() as i64, (kisi(k, b[2 * k + 1]) - 1e-9).ceil() as i64)));
     let nz = n[2] as usize;
     let halus = |k: usize, i: i64, q: usize| asal[k] + (i as f64 + (q as f64 + 0.5) / s as f64) * uk[k];
     let kolom: Vec<usize> = (0..n[0] as usize * n[1] as usize).collect();
@@ -83,12 +92,14 @@ pub fn bangun(w: &[Padat], topo: Option<&Padat>, o: &Kerangka) -> Result<(Vec<Bl
         if kena.is_empty() {
             return (l, buang);
         }
-        let dalam = aoi.is_none_or(|g| (0..2).all(|k| (g[k].0..g[k].1).contains(&ij[k]))) && (o.batas.is_empty() || di_dalam(o.batas, halus(0, ij[0], 0) + (0.5 - 0.5 / s as f64) * uk[0], halus(1, ij[1], 0) + (0.5 - 0.5 / s as f64) * uk[1]));
+        let dalam = aoi.is_none_or(|g| (0..2).all(|k| (g[k].0..g[k].1).contains(&ij[k]))) && (o.lapangan.is_some() || o.batas.is_empty() || di_dalam(o.batas, halus(0, ij[0], 0) + (0.5 - 0.5 / s as f64) * uk[0], halus(1, ij[1], 0) + (0.5 - 0.5 / s as f64) * uk[1]));
+        // model yang dibuka: AOI dinilai di pusat tiap blok induk
+        let luar: Vec<bool> = if o.lapangan.is_some() { (0..nz).map(|h| !di_aoi(o.aoi, o.batas, ke_lapangan([0, 1, 2].map(|k| asal[k] + ([ij[0], ij[1], a[2] as i64 + h as i64][k] as f64 + 0.5) * uk[k])).unwrap())).collect() } else { vec![] };
         let mut sel = vec![LUAR; s * s * s * nz];
-        let mut pot = vec![];
+        let (mut pot, mut tp) = (vec![], vec![]);
         for q in 0..s * s {
             let (x, y) = (halus(0, ij[0], q % s), halus(1, ij[1], q / s));
-            let atas = topo.map(|t| { t.potong(x, y, &mut pot); pot.last().copied() });
+            let atas = topo.filter(|_| o.lapangan.is_none()).map(|t| { t.potong(x, y, &mut pot); pot.last().copied() });
             // yang terakhir ditulis menang, jadi wireframe pertama ditulis paling akhir
             for (d, w) in kena.iter().rev() {
                 w.potong(x, y, &mut pot);
@@ -101,8 +112,14 @@ pub fn bangun(w: &[Padat], topo: Option<&Padat>, o: &Kerangka) -> Result<(Vec<Bl
                     if z < w.kotak[0][2] || z > w.kotak[1][2] || pot.iter().filter(|p| **p > z).count() % 2 == 0 {
                         continue;
                     }
+                    let atas = atas.or_else(|| {
+                        let (p, t) = (ke_lapangan([x, y, z])?, topo?);
+                        t.potong(p[0], p[1], &mut tp);
+                        // tinggi permukaan terhadap titik ini, supaya sumbu Z model yang miring tetap benar
+                        Some(tp.last().map(|t| z + t - p[2]))
+                    });
                     sel[h * s * s + q] = match atas {
-                        _ if !dalam || aoi.is_some_and(|g| !(g[2].0..g[2].1).contains(&(a[2] as i64 + (h / s) as i64))) => LUAR_AOI,
+                        _ if luar.get(h / s) == Some(&true) || !dalam || aoi.is_some_and(|g| !(g[2].0..g[2].1).contains(&(a[2] as i64 + (h / s) as i64))) => LUAR_AOI,
                         Some(None) => TANPA_TOPO,
                         Some(Some(t)) if z > t => ATAS,
                         _ => *d,
@@ -149,7 +166,7 @@ pub fn bangun(w: &[Padat], topo: Option<&Padat>, o: &Kerangka) -> Result<(Vec<Bl
     if l.len() > MAKS_BLOK {
         return Err(format!("{} blok terlalu banyak (paling banyak {}). Perbesar ukuran blok, kurangi tingkat sub-blok, atau perkecil AOI.", crate::js::ribuan(l.len()), crate::js::ribuan(MAKS_BLOK)));
     }
-    if l.is_empty() {
+    if l.is_empty() && o.lapangan.is_none() {
         return Err(if c.luar_aoi > 0.0 { "semua wireframe berada di luar AOI" } else if c.atas_topo > 0.0 { "semua blok berada di atas topografi" } else if c.luar_topo > 0.0 { "wireframe berada di luar jangkauan topografi" } else { "tidak ada titik tengah blok di dalam wireframe; coba blok yang lebih kecil" }.into());
     }
     // per domain, dari bawah ke atas; di dalam satu elevasi urutan kolom tetap
@@ -167,7 +184,7 @@ mod uji {
         b.iter().map(|b| b.uk[0] * b.uk[1] * b.uk[2]).sum()
     }
     fn k(blok: f64, sub: u8) -> Kerangka<'static> {
-        Kerangka { asal: [0.0; 3], blok: [blok; 3], sub, aoi: None, batas: &[] }
+        Kerangka { asal: [0.0; 3], blok: [blok; 3], sub, aoi: None, batas: &[], lapangan: None }
     }
     /// Permukaan miring z = 2 + x / 4 di atas daerah luas.
     fn miring() -> Mesh {

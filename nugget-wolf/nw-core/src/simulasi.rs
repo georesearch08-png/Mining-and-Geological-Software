@@ -181,6 +181,7 @@ fn selesaikan(l: &[f64], m: usize, b: &mut [f64]) {
 struct Domain {
     nama: String,
     asal: [f64; 3],
+    putar: Option<crate::bm::Sumbu>,
     v: Variogram,
     sumbu: [[f64; 3]; 3],
     data: Vec<[f64; 3]>,
@@ -231,6 +232,7 @@ impl Domain {
         Ok(Domain {
             nama: nama.into(),
             asal,
+            putar: par.putar,
             pohon: Pohon::baru(data.iter().map(|p| satuan(&v, &sumbu, *p))),
             balik: Balik::baru(&an, 1.0 - v.nugget),
             f: p.vario.faktor_f(blok[0].2),
@@ -261,7 +263,7 @@ impl Domain {
             k[i * m + i] += self.v.nugget + 1e-9;
         }
         cholesky(&mut k, m);
-        let titik = titik_blok(p, uk, SISI);
+        let titik = titik_blok(p, uk, SISI, &self.putar);
         let bobot: Vec<Vec<f64>> = titik
             .iter()
             .map(|t| {

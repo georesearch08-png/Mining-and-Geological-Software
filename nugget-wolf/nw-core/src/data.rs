@@ -182,7 +182,7 @@ pub(crate) fn isi<'a>(r: &'a [String], k: Option<usize>) -> &'a str {
     k.and_then(|k| r.get(k)).map_or("", |s| s.as_str())
 }
 /// "1.0" dan "1" = domain yang sama.
-pub(crate) fn kode(s: &str) -> String {
+pub fn kode(s: &str) -> String {
     match s.trim().strip_suffix(".0") {
         Some(a) if a.bytes().all(|b| b.is_ascii_digit()) => a.into(),
         _ => s.trim().into(),
