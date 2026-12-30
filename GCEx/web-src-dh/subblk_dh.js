@@ -237,6 +237,7 @@
   SB.go = function () {
     if (SB.busy) return;
     var btn = document.getElementById('sbGo'), msg = document.getElementById('sbMsg');
+    if (bxTolakRot()) return;
     SB.busy = true; if (btn) btn.disabled = true; if (msg) msg.innerHTML = 'Memecah blok&hellip;';
     setTimeout(function () {
       try {
@@ -281,6 +282,7 @@
   SB.frac = function (nF, quiet) {   /* nF = titik cuplikan per sumbu; bawaan 10 (1.000 titik per blok perbatasan) */
     var m = BX.m;
     if (!m) { if (!quiet) alert('Belum ada block model aktif.'); return null; }
+    if (bxTolakRot(quiet)) return null;
     var W;
     try { W = solids(); } catch (e) { if (!quiet) alert(e.message || e); return null; }
     if (!W.length) { if (!quiet) alert('Belum ada solid domain terbangun (Geological Modelling ).'); return null; }

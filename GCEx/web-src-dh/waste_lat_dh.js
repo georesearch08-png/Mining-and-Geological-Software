@@ -170,6 +170,7 @@
   /* ---------- jalankan ---------- */
   window.wlRun = function () {
     if (WL.job) { WL.job.cancel = true; return; }
+    if (bxTolakRot()) return;
     try {
       var J = prep(), items = [].concat(J.B.bawah, J.B.atas, J.B.luar);
       if (!items.length) throw new Error('Tidak ada blok di luar permukaan lapisan' + (J.o.luar ? '' : ' (zona "di luar cakupan grid" sedang dimatikan)') + '. Bila cakupan block model lebih sempit dari area of interest, lengkapi dulu dengan "Buat kerangka blok (AOI)".');

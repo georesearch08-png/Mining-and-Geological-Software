@@ -1,8 +1,8 @@
 /* ============ Pembaca DAFTAR ATRIBUT block model Surpac .mdl (Version 4.0) — dipakai GC-Ex Block Model & Drillhole ============
    mdlAttrs(u, p, na) -> {A:[{name, calc, expr | type, def, w, rawType?}], p: posisi sesudah atribut terakhir}
    u = Uint8Array header (boleh terpotong: melempar Error dengan e.more=true bila butuh byte lebih banyak),
-   p = posisi atribut pertama, na = jumlah atribut dari header.                                                     */
-function mdlAttrs(u,p,na){var L=u.length,dv=new DataView(u.buffer,u.byteOffset,u.length),td=new TextDecoder('latin1');
+   p = posisi atribut pertama, na = jumlah atribut dari header, mask = bit tingkat di kunci blok (bawaan 31; berkas berotasi 15).                                                     */
+function mdlAttrs(u,p,na,mask){var L=u.length,dv=new DataView(u.buffer,u.byteOffset,u.length),td=new TextDecoder('latin1');
   var more=function(){var e=new Error('header terpotong');e.more=true;throw e;};
   var str=function(p){var e=p;while(e<L&&u[e]!==0)e++;if(e>=L)more();return{s:td.decode(u.subarray(p,e)),p:e+1};};
   var i;
@@ -13,7 +13,7 @@ function mdlAttrs(u,p,na){var L=u.length,dv=new DataView(u.buffer,u.byteOffset,u
      (nama teks + penanda kalkulasi 0/1) atau, untuk atribut terakhir, kunci blok pertama, terbaca sah. */
   /* Seluruh sisa daftar dicoba sampai kunci blok pertama (runut-balik): satu lebar yang 'kebetulan' membuat nama
      berikutnya tampak sah (mis. melewati satu huruf) tidak lolos bila atribut-atribut sesudahnya tidak terbaca. */
-  var datOk=function(q){q+=4;if(q+8>L)more();var k=dv.getUint32(q);return (k&31)<=24;};
+  var datOk=function(q){q+=4;if(q+8>L)more();var k=dv.getUint32(q);return (k&(mask||31))<=24;};
   /* 'd4'/'d8' = nilai 4/8 byte lalu TEKS DESKRIPSI atribut berakhiran 0; 'ds' = teks bawaan lalu teks deskripsi (Surpac yang
      mengisi kolom Description, mis. sg3 = "density"; 0.24.80 -- dulu deskripsi terbaca sebagai nama atribut berikutnya). */
   var cands=function(ty){return ty===1?[5,9,4,8,13,'d4','d8']:(ty===2||ty===4||ty===5)?[9,8,13,5,17,'d8','d4']:ty===3?['s1','s0','s5','s9','ds']:[9,5,'s1',8,4,13,17,'s0','s5','d8','d4','ds'];};

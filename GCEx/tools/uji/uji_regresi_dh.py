@@ -198,6 +198,88 @@ def kasus_kepala_mdl(pg):
     cek('12 .mdl berdeskripsi dibuka utuh, diekspor, dan dibuka lagi: %s' % r, r == {'sama': True, 'ulang': True, 'des': True})
 
 
+RINGKAS_RL = r"""async (a)=>{var O=a.O,U=BX.ui;U.sgCol='';U.sg=2.5;var S={bench:5,ref:0,cut:'',cutA:''},A=['au'];
+  var ubah=function(R){var B={};R.rows.forEach(function(r){B[Math.round(r.bot/5)]=r.vol;});return {vol:R.total.vol,n:R.total.n,bench:B};};
+  var lok=ubah(bsLocal(S,A));
+  SA.mdlFileLast=new File([new Uint8Array(a.bytes)],a.name);var z0=window.bsZf;
+  window.bsZf=function(r){return r==='topo'?function(x,y){return O[2]+60+0.1*(x+offX-O[0]);}:null;};
+  try{var arus=ubah(await bsStream(S,A,{topo:true}));}finally{window.bsZf=z0;}
+  return {lok:lok,arus:arus};}"""
+
+SIDIK_BX = """()=>{var m=BX.m,o={};Object.keys(m).sort().forEach(function(k){
+  o[k]=JSON.stringify(m[k],function(_,v){if(ArrayBuffer.isView(v))v=Array.from(v);return typeof v==='number'?Math.round(v*1e3)/1e3:v;});});
+  o.__collar=collars.length;return o;}"""
+
+ROTASI = r"""async (a)=>{var f=new File([new Uint8Array(a.b)],'rotasi_uji.mdl');bxDlg();await bxDlgFile(f);bxDlgGo();
+  var m=BX.m,L=function(v){return Array.from(v);},T=[],S=[],ox=offX,oy=offY;
+  offX=a.O[0];offY=a.O[1]; /* titik gambar 32 bit: geser ke dekat model, bukan ke data latihan 9.000 km di utaranya */
+  bxTraces(T,{});T.forEach(function(t){if(t.type==='mesh3d')for(var i=0;i<t.x.length;i++)S.push([t.x[i]+offX,t.y[i]+offY,t.z[i]]);});offX=ox;offY=oy;
+  /* irisan 2D: jumlah luas poligon tiap 1 m di tiga arah pandang x 1 m = volume seluruh blok */
+  var luas=function(P,n){var s=[0,0,0];for(var i=1;i+1<P.length;i++){var u=[0,1,2].map(function(k){return P[i][k]-P[0][k];}),v=[0,1,2].map(function(k){return P[i+1][k]-P[0][k];});
+    s[0]+=u[1]*v[2]-u[2]*v[1];s[1]+=u[2]*v[0]-u[0]*v[2];s[2]+=u[0]*v[1]-u[1]*v[0];}return Math.abs(s[0]*n[0]+s[1]*n[1]+s[2]*n[2])/2;};
+  var c=[a.O[0]+185-offX,a.O[1]+66-offY,319],V=[[0,0,1],[1,0,0],[0.6,0.8,0]].map(function(n){var v=0;
+    for(var t=-400;t<400;t+=1)for(var i=0;i<m.n;i++){var r=BMR.jari(m,i,n),d=n[0]*(m.x[i]-offX-c[0])+n[1]*(m.y[i]-offY-c[1])+n[2]*(m.z[i]-c[2]);
+      if(Math.abs(t+.5-d)<r)v+=luas(BMR.iris(m,i,{n:n,c:c,lo:t,hi:t+1}),n);}return v;});
+  return {n:m.n,x:L(m.x),y:L(m.y),z:L(m.z),sx:L(m.sx),sy:L(m.sy),sz:L(m.sz),au:L(m.num.au).map(function(v){return isNaN(v)?null:v;}),
+    ket:BMR.teks(m),sudut:S,iris:V};}"""
+
+
+def kasus_rotasi(pg, pw):
+    """13. Model .mdl berotasi dan miring (audit 30 Des 2026): dulu ditolak. Jawaban dari tools/uji/mdl_rotasi.py, tanpa kode GC-Ex."""
+    sys.path.insert(0, str(ROOT / 'tools' / 'uji'))
+    import mdl_rotasi as MR
+    f = Path(tempfile.mkdtemp(prefix='uji_dh_rot_')) / 'rotasi_uji.mdl'
+    B, O, mt = MR.tulis(f), MR.ASAL, MR.matriks(120.0, 40.0)
+    b = list(f.read_bytes()); M = pg.evaluate(ROTASI, {'b': b, 'O': O})
+    e = max(abs(M[c][i] - B[i][0][k]) for i in range(len(B)) for k, c in enumerate('xyz')) if M['n'] == len(B) else 1e9
+    ok = e < 1e-6 and all(M['s' + c][i] == B[i][1][k] for i in range(len(B)) for k, c in enumerate('xyz'))
+    ok = ok and all((M['au'][i] is None) if B[i][2] == MR.KOSONG else abs(M['au'][i] - B[i][2]) < 1e-6 for i in range(len(B)))
+    cek('13a .mdl berotasi: %d blok (harus %d), selisih pusat maks %.1e m, ukuran dan kadar cocok; %s' % (M['n'], len(B), e, M['ket']), ok and '40' in M['ket'] and '120' in M['ket'])
+    # tiap titik sudut 3D harus sudut salah satu blok: di sumbu model jatuh di kelipatan ukuran sub-blok terkecil
+    mn = MR.ukuran(8)
+    lok = lambda p: [sum(mt[i][k] * (p[i] - O[i]) for i in range(3)) for k in range(3)]
+    eg = max((abs(c / mn[k] - round(c / mn[k])) * mn[k] for p in M['sudut'] for k, c in enumerate(lok(p))), default=1.0)
+    cek('13b %d titik sudut kubus 3D di kisi model yang miring (galat maks %.1e m)' % (len(M['sudut']), eg), len(M['sudut']) >= 8 and eg < 1e-3)
+    vol = sum(x[1][0] * x[1][1] * x[1][2] for x in B)
+    cek('13c irisan 2D datar, utara-selatan, dan serong: luas x 1 m = %s m3 (harus %.0f)' % ([round(v) for v in M['iris']], vol), all(abs(v / vol - 1) < 2e-3 for v in M['iris']))
+    kotak = [[4950, 7950], [5200, 7950], [5200, 8300], [4950, 8300], [4950, 7950]]
+    for nama, lapor, uji in (('seluruh model', {}, None), ('RL maks 350', {'z1': 350}, lambda x, y, z: z <= 350),
+                             ('di bawah topografi miring', {'topo': [340, .1, -.05]}, lambda x, y, z: z <= 340 + .1 * (x - O[0]) - .05 * (y - O[1])),
+                             ('di dalam poligon', {'poly': kotak}, lambda x, y, z: 4950 < x < 5200 and 7950 < y < 8300)):
+        h = MR.harapan(uji=uji)
+        r = pg.evaluate(P08, {'k': {'header': True, 'seluruh': True, 'x1': None, 'lo': None, 'lapor': dict(lapor, bh=5)}, 'nama': 'rotasi_uji', 'bytes': b, 'asal': O[:2]})
+        ok = 'galat' not in r and abs(r['volume'] / h['volume'] - 1) < 1e-9 and abs(r['au'] / h['au'] - 1) < 1e-6
+        ok = ok and {int(k): round(v, 3) for k, v in r['bench'].items()} == {k: round(v, 3) for k, v in h['bench'].items()}
+        cek('13d Reporting %s: volume %s m3 (harus %.0f), kadar %s (harus %.6f), per bench' % (nama, r.get('volume'), h['volume'], r.get('au'), h['au']), ok, '' if ok else r)
+    pg.evaluate(ROTASI, {'b': b, 'O': O})
+    r = pg.evaluate(RINGKAS_RL, {'O': [O[0], O[1], 270.0], 'bytes': b, 'name': f.name})
+    # ringkasan memuat semua blok, termasuk yang kadarnya kosong
+    for nama, got, uji in (('bsLocal', r['lok'], None), ('bsStream di bawah topografi', r['arus'], lambda x, y, z: z <= 330 + .1 * (x - O[0]))):
+        h = MR.harapan(uji=uji, ringkas=True)
+        ok = abs(got['vol'] / h['volume'] - 1) < 1e-9 and {int(k): round(v, 3) for k, v in got['bench'].items()} == {k: round(v, 3) for k, v in h['bench'].items()}
+        cek('13e ringkasan per RL (%s): volume %.0f m3 (harus %.0f), per bench' % (nama, got['vol'], h['volume']), ok, '' if ok else got)
+    A = pg.evaluate(SIDIK_BX)
+    with pg.expect_download(timeout=180000) as dl: pg.evaluate('SA.downloadProj()')
+    pr = f.with_suffix('.dh3d'); dl.value.save_as(str(pr))
+    ctx2, pg2, err2 = konteks(pw)
+    pg2.goto(P); pg2.wait_for_function('window.SA && SA.openProjFile && window.Plotly', timeout=120000); pg2.wait_for_timeout(800)
+    r = pg2.evaluate("async (b)=>{try{var f=new File([new Uint8Array(b)],'rotasi_uji.mdl'),H=await SA.mdlHead(f),m=await SA.readMDL(f,function(){},{});return [m.n,m.x[0],H.rl];}catch(e){return [e.message];}}", b)
+    rl = [min(B[i][0][2] - sum(abs(mt[2][k]) * B[i][1][k] for k in range(3)) / 2 for i in range(len(B))), max(B[i][0][2] + sum(abs(mt[2][k]) * B[i][1][k] for k in range(3)) / 2 for i in range(len(B)))]
+    cek('13g .mdl berotasi sebagai berkas pertama (viewer belum dimuat), rentang RL %s' % r[-1], r[0] == len(B) and abs(r[1] - B[0][0][0]) < 1e-6 and max(abs(r[2][k] - rl[k]) for k in (0, 1)) < 1e-3, r)
+    pg2.evaluate("(function(){var i=document.createElement('input');i.type='file';i.id='ujiBuka';i.onchange=function(){SA.openProjFile(i.files[0]);};document.body.appendChild(i);})()")
+    pg2.set_input_files('#ujiBuka', str(pr))
+    pg2.wait_for_function('window.BX && BX.m && BX.m.n > 0', timeout=600000); pg2.wait_for_timeout(2500)
+    Z = pg2.evaluate(SIDIK_BX); beda = [k for k in A if A[k] != Z[k]]
+    cek('13f simpan proyek lalu buka lagi: model berotasi identik', not beda and not err2, (beda, err2[:2]) if beda or err2 else '')
+    ctx2.close()
+
+    # yang belum didukung dihentikan dengan pesan, model tidak berubah
+    r = pg.evaluate("""()=>{var A=[],a0=window.alert,m=BX.m;window.alert=function(t){A.push(String(t));};
+      try{['meRun','slRun','wsRun','wlRun','bxMdlExport','arEst','arEstLat'].forEach(function(k){window[k]();});SB.frac(10);}finally{window.alert=a0;}
+      return {n:A.length,rot:A.every(function(t){return /berotasi/.test(t);}),tetap:BX.m===m&&!m.num.sb_frac&&!ME.job};}""")
+    cek('13h estimasi, waste, pecah blok, autorun, dan ekspor .mdl model berotasi dihentikan dengan pesan: %s' % r, r == {'n': 8, 'rot': True, 'tetap': True})
+
+
 def kasus_pecah_di_aplikasi(pg):
     """P08 4a: sesudah model .mdl dipecah lagi di aplikasi (Sub-blocking batas solid), sub-blok minimum ikut mengecil; L di header tetap
     milik berkas asal. Solid tiruan: setengah ruang E < 2013. Berkas p08_tepi bersub-blok 6 x 6 x 3 m, dipecah satu tingkat."""
@@ -342,6 +424,8 @@ with sync_playwright() as pw:
         # 12. kepala .mdl dengan deskripsi dan tingkat blok induk (audit 30 Des 2026)
         kasus_kepala_mdl(pg)
         kasus_pecah_di_aplikasi(pg)
+        # 13. model .mdl berotasi (audit 30 Des 2026)
+        kasus_rotasi(pg, pw)
     except Exception as ex_:
         cek('galat tak terduga: %s' % str(ex_)[:300], False)
     finally:
