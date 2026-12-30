@@ -108,7 +108,7 @@ fn acuan_simulasi() {
     let mut s = nw_core::simulasi::Simulasi::siapkan(&k, &b, &t, x.par(), &h).unwrap();
     while !s.jalan(900) {}
     let s = s.hasil();
-    let isi = nw_core::lapor::simulasi(&s, &h);
+    let isi = nw_core::lapor::simulasi(&s, &h, x.par());
     let jalur = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/acuan_simulasi.csv");
     if std::env::var("NW_TULIS_ACUAN").is_ok() {
         std::fs::write(jalur, &isi).unwrap();

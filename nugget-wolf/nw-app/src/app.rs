@@ -78,7 +78,8 @@ impl Kerja {
     }
 }
 
-/// Kelas warna kadar Au (g/t), sama dengan GC-Ex Drill Hole.
+/// Warna lima kelas kadar; batas di sini untuk Au (g/t), sama dengan GC-Ex Drill Hole.
+/// Unsur lain memakai batas dari datanya sendiri (`App::kelas`).
 pub const KELAS: [(f64, Color32, &str); 5] = [
     (0.0, Color32::from_rgb(0x8C, 0x92, 0x99), "< 0,4"),
     (0.4, Color32::from_rgb(0x3D, 0xA8, 0x63), "0,4 – 1"),
@@ -87,7 +88,18 @@ pub const KELAS: [(f64, Color32, &str); 5] = [
     (5.0, Color32::from_rgb(0xDB, 0x45, 0x3B), "≥ 5"),
 ];
 pub fn warna_kadar(v: f64) -> Color32 {
-    KELAS.iter().rev().find(|k| v >= k.0).unwrap_or(&KELAS[0]).1
+    warna_kelas(&[KELAS[1].0, KELAS[2].0, KELAS[3].0, KELAS[4].0], v)
+}
+pub fn warna_kelas(batas: &[f64; 4], v: f64) -> Color32 {
+    KELAS[batas.iter().filter(|b| v >= **b).count()].1
+}
+/// Batas kelas untuk unsur selain Au g/t: persentil 50, 75, 90 dan 97,5 kadar, dibulatkan dua angka penting.
+pub fn batas_kelas(mut kadar: Vec<f64>) -> [f64; 4] {
+    kadar.sort_by(f64::total_cmp);
+    [0.5, 0.75, 0.9, 0.975].map(|q| {
+        let v = kadar.get(((kadar.len() as f64 * q) as usize).min(kadar.len().saturating_sub(1))).copied().unwrap_or(0.0);
+        format!("{v:.1e}").parse().unwrap_or(v)
+    })
 }
 const TANPA: Color32 = Color32::from_rgb(0x55, 0x58, 0x5E);
 
@@ -149,6 +161,8 @@ pub struct App {
     pub b_buatan: bool,
     /// parameter kriging terakhir; None = kadar dari CSV
     pub krig: Option<Par>,
+    /// batas empat kelas warna kadar teratas
+    pub kelas: [f64; 4],
     /// data berubah sejak kriging terakhir
     krig_basi: bool,
     pub simpul: Simpul,
@@ -195,6 +209,7 @@ impl App {
             langkah: 16,
             b_buatan: false,
             krig: None,
+            kelas: [KELAS[1].0, KELAS[2].0, KELAS[3].0, KELAS[4].0],
             krig_basi: false,
             simpul: Simpul::Komposit,
             tab: Tab::Tiga,
@@ -278,6 +293,10 @@ impl App {
     /// Memakai pilihan kolom di jendela impor terdepan.
     pub fn pakai_impor(&mut self) {
         let Some(i) = self.impor.first() else { return };
+        // unsur dan satuan mengikuti judul kolom kadar; komposit menang atas block model
+        if let Some((u, p)) = i.peta.kadar.and_then(|k| data::unsur_satuan(&i.tabel.kolom[k])).filter(|_| !i.blok || self.k.isi.is_empty()) {
+            (self.par.unsur, self.par.persen) = (u, p);
+        }
         let r = if i.blok {
             data::blok(&i.tabel, &i.peta, None).map(|(isi, catatan)| {
                 let uk = isi[0].uk;
@@ -319,7 +338,19 @@ impl App {
     }
 
     /// Domain ditandai ulang; hasil lama tidak berlaku lagi.
+    /// Au g/t memakai kelas baku; unsur lain memakai kelas dari kadar komposit (atau blok bila komposit belum ada).
+    pub fn setel_kelas(&mut self) {
+        self.kelas = if self.par.unsur == "Au" && !self.par.persen {
+            [KELAS[1].0, KELAS[2].0, KELAS[3].0, KELAS[4].0]
+        } else if self.k.isi.is_empty() {
+            batas_kelas(self.b.isi.iter().filter_map(|b| b.kadar).collect())
+        } else {
+            batas_kelas(self.k.isi.iter().map(|k| k.kadar).collect())
+        };
+        self.muat = true;
+    }
     pub fn data_berubah(&mut self) {
+        self.setel_kelas();
         self.tanda = hitung::tandai(&self.k.isi, &self.b.isi, &self.padat, self.par.dari_wireframe);
         for n in &self.tanda.nama {
             self.par.domain.entry(n.clone()).or_default();
@@ -464,10 +495,10 @@ impl App {
             let pas: HashMap<String, usize> = self.daftar_pass().into_iter().enumerate().map(|(i, p)| (p, i)).collect();
             for (n, b) in self.b.isi.iter().enumerate().filter(|(_, b)| tampak(b.p)) {
                 let w = match self.warna {
-                    Warna::Kriging => b.kadar.map_or(TANPA, warna_kadar),
-                    Warna::Nn => self.hasil.as_ref().map(|h| h.nn[n]).filter(|v| v.is_finite()).map_or(TANPA, |v| warna_kadar(v as f64)),
+                    Warna::Kriging => b.kadar.map_or(TANPA, |v| warna_kelas(&self.kelas, v)),
+                    Warna::Nn => self.hasil.as_ref().map(|h| h.nn[n]).filter(|v| v.is_finite()).map_or(TANPA, |v| warna_kelas(&self.kelas, v as f64)),
                     Warna::Domain => self.warna_domain(self.tanda.blok[n]),
-                    Warna::Sim(i) => self.sim.as_ref().map(|s| s.blok[n][i]).filter(|v| v.is_finite()).map_or(TANPA, |v| warna_kadar(v as f64)),
+                    Warna::Sim(i) => self.sim.as_ref().map(|s| s.blok[n][i]).filter(|v| v.is_finite()).map_or(TANPA, |v| warna_kelas(&self.kelas, v as f64)),
                     Warna::Pass => b.kadar.and_then(|_| pas.get(&b.pas)).map_or(TANPA, |p| tema::DOMAIN[(p + 1) % tema::DOMAIN.len()]),
                 };
                 // 0,94: celah tipis supaya batas blok terbaca
@@ -481,7 +512,7 @@ impl App {
                     lalu = None;
                     continue;
                 }
-                let w = if self.warna == Warna::Domain { self.warna_domain(self.tanda.komposit[n]) } else { warna_kadar(k.kadar) }.to_srgba_unmultiplied();
+                let w = if self.warna == Warna::Domain { self.warna_domain(self.tanda.komposit[n]) } else { warna_kelas(&self.kelas, k.kadar) }.to_srgba_unmultiplied();
                 // garis bor: komposit berurutan pada lubang yang sama
                 if let Some(l) = lalu.filter(|l| !k.lubang.is_empty() && l.lubang == k.lubang) {
                     a.ruas.push(Ruas { a: lokal(l.p), b: lokal(k.p), warna: w, tebal: 2.5 });
@@ -541,6 +572,24 @@ impl eframe::App for App {
 #[cfg(test)]
 mod uji {
     use super::*;
+    #[test]
+    fn unsur_dan_satuan_mengikuti_data() {
+        let mut a = App::baru(false);
+        assert_eq!((a.par.unsur.as_str(), a.par.satuan(), a.par.metal().1), ("Au", "g/t", "koz"));
+        let mut csv = String::from("HoleID,X,Y,Z,Ni\n");
+        (0..40).for_each(|i| csv.push_str(&format!("L{},{},0,{},{}\n", i / 10, i / 10 * 25, -(i % 10), 0.5 + i as f64 * 0.05)));
+        a.terima(vec![("komposit_ni.csv".into(), csv.into_bytes())]);
+        a.pakai_impor();
+        assert!(a.impor.is_empty() && a.k.isi.len() == 40, "{:?}", a.pesan);
+        assert_eq!((a.par.unsur.as_str(), a.par.satuan(), a.par.metal()), ("Ni", "%", (100.0, "t")));
+        // kelas warna dari persentil 50, 75, 90, 97,5 kadar Ni, bukan kelas emas 0,4 / 1 / 2 / 5
+        assert_eq!(a.kelas, [1.5, 2.0, 2.3, 2.5]);
+        assert_ne!(warna_kelas(&a.kelas, 2.1), warna_kadar(2.1));
+        // dibetulkan pemakai ke Au g/t: kembali ke kelas baku
+        (a.par.unsur, a.par.persen) = ("Au".into(), false);
+        a.setel_kelas();
+        assert_eq!(a.kelas, [0.4, 1.0, 2.0, 5.0]);
+    }
     #[test]
     fn contoh_terbuka_dan_terhitung() {
         let mut a = App::baru(false);

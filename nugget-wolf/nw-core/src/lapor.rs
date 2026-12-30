@@ -17,13 +17,18 @@ pub fn ringkasan(h: &Hasil, par: &Par) -> String {
             let _ = writeln!(o, "{},{},{},{},{},{},{},{},{},{},{},{}", petik(&d.nama), petik(k.pas.as_deref().unwrap_or("Semua")), k.blok, k.komposit, k.rata_est, k.rata_nn, k.bias(), k.var_est, k.var_nn, k.nisbah, d.f, k.putusan.teks());
         }
     }
-    o.push_str("\nGRADE-TONASE\nDomain,Cut-off,Ton kriging,Kadar kriging,Metal kriging (g),Ton SMU,Kadar SMU,Metal SMU (g),Ton NN,Kadar NN,Metal NN (g)\n");
+    // laporan Au g/t tidak berubah; unsur lain menyebut dirinya, dan metal persen ditulis dalam ton
+    let bagi = if par.persen { 100.0 } else { 1.0 };
+    if par.persen || par.unsur != "Au" {
+        let _ = writeln!(o, "\nUnsur,{},{}", petik(&par.unsur), par.satuan());
+    }
+    o.push_str(&"\nGRADE-TONASE\nDomain,Cut-off,Ton kriging,Kadar kriging,Metal kriging (g),Ton SMU,Kadar SMU,Metal SMU (g),Ton NN,Kadar NN,Metal NN (g)\n".replace("(g)", if par.persen { "(t)" } else { "(g)" }));
     let mut kurva = |n: &str, k: &Kurva| {
         for (i, c) in h.cutoff.iter().enumerate() {
             let _ = write!(o, "{},{c}", petik(n));
             for t in [k.kriging[i], k.smu[i], k.nn[i]] {
                 let g = if t.ton > 0.0 { t.kadar().to_string() } else { String::new() };
-                let _ = write!(o, ",{},{g},{}", t.ton, t.metal);
+                let _ = write!(o, ",{},{g},{}", t.ton, t.metal / bagi);
             }
             o.push('\n');
         }
@@ -38,14 +43,18 @@ pub fn ringkasan(h: &Hasil, par: &Par) -> String {
 }
 
 /// Rentang P10, P50, P90 per cut-off di samping kurva kriging.
-pub fn simulasi(s: &HasilSim, h: &Hasil) -> String {
+pub fn simulasi(s: &HasilSim, h: &Hasil, par: &Par) -> String {
     let mut o = format!("Nugget Wolf {}\nRealisasi,{}\nBenih,{}\nP10 = nilai rendah: 10% realisasi di bawahnya\n\nVARIANS\nDomain,Varians blok simulasi / varians komposit,Target f\n", env!("CARGO_PKG_VERSION"), s.par.realisasi, s.par.benih);
     s.domain.iter().for_each(|d| { let _ = writeln!(o, "{},{},{}", petik(&d.nama), d.nisbah, d.f); });
-    o.push_str("\nGRADE-TONASE\nDomain,Cut-off,Ton P10,Ton P50,Ton P90,Ton kriging,Kadar P10,Kadar P50,Kadar P90,Kadar kriging,Metal P10 (g),Metal P50 (g),Metal P90 (g),Metal kriging (g)\n");
+    let bagi = if par.persen { 100.0 } else { 1.0 };
+    if par.persen || par.unsur != "Au" {
+        let _ = writeln!(o, "\nUnsur,{},{}", petik(&par.unsur), par.satuan());
+    }
+    o.push_str(&"\nGRADE-TONASE\nDomain,Cut-off,Ton P10,Ton P50,Ton P90,Ton kriging,Kadar P10,Kadar P50,Kadar P90,Kadar kriging,Metal P10 (g),Metal P50 (g),Metal P90 (g),Metal kriging (g)\n".replace("(g)", if par.persen { "(t)" } else { "(g)" }));
     let mut kurva = |n: &str, r: &[Rentang], k: &[Titik]| {
         for ((c, r), k) in s.cutoff.iter().zip(r).zip(k) {
             let _ = write!(o, "{},{c}", petik(n));
-            for (r, k) in [(r.ton, k.ton), (r.kadar, k.kadar()), (r.metal, k.metal)] {
+            for (r, k) in [(r.ton, k.ton), (r.kadar, k.kadar()), (r.metal.map(|m| m / bagi), k.metal / bagi)] {
                 for v in r.into_iter().chain([k]) {
                     let _ = if v.is_finite() { write!(o, ",{v}") } else { write!(o, ",") };
                 }
