@@ -1,6 +1,8 @@
 //! Block model acuan di jendela: pilihan atribut dan saringan, gambar 3D dan sayatan, panel, legenda.
+use crate::bahasa::tr;
 use crate::render3d::{Ruas, Titik};
 use crate::pandang::{f3, warna_kelas, warna_kode};
+use crate::pemodelan::MintaModel;
 use crate::{Kerja, tema};
 use dh_core::blok::{self, SISI};
 use dh_core::jejak::P3;
@@ -155,10 +157,10 @@ impl Kerja {
     }
 
     /// `true` = import diminta.
-    pub fn ui_blok(&mut self, ui: &mut egui::Ui) -> bool {
+    pub fn ui_blok(&mut self, ui: &mut egui::Ui, ekspor: &mut Option<MintaModel>) -> bool {
         if self.taksir.lihat_uji && self.taksir.blok_uji.is_some() {
-            ui.colored_label(tema::kuning(), "Yang tampil sekarang blok uji estimasi, bukan block model proyek.");
-            if ui.button("Tampilkan block model proyek").clicked() {
+            ui.colored_label(tema::kuning(), tr("Yang tampil sekarang blok uji estimasi, bukan block model proyek."));
+            if ui.button(tr("Tampilkan block model proyek")).clicked() {
                 self.taksir.lihat_uji = false;
             }
         }
@@ -168,7 +170,7 @@ impl Kerja {
         ui.label(tema::tebal(if kerangka || !lanjut { "Block model" } else { "Block model acuan" }).size(15.0));
         let mut minta = false;
         if lanjut {
-            minta = ui.add(egui::Button::new(if self.bm.is_some() { "Ganti block model…" } else { "Import block model…" }).min_size(vec2(ui.available_width(), 30.0))).clicked();
+            minta = ui.add(egui::Button::new(tr(if self.bm.is_some() { "Ganti block model…" } else { "Import block model…" })).min_size(vec2(ui.available_width(), 30.0))).clicked();
             ui.label(tema::redup("Surpac .mdl, atau CSV berisi pusat blok dan ukurannya."));
         }
         self.ui_aoi(ui);
@@ -180,15 +182,15 @@ impl Kerja {
         ui.label(tema::tebal(&m.nama).size(15.0));
         crate::panel::fakta(ui, &[("Jumlah blok", tema::angka(m.n as f64, 0)), ("Ukuran blok", m.ukuran.replace('.', ",")), ("Blok tampil", tema::angka(jml as f64, 0))]);
         if let Some(a) = &m.awas {
-            ui.colored_label(tema::kuning(), a);
+            ui.colored_label(tema::kuning(), tr(a));
         }
-        ui.checkbox(&mut b.tampak, "Tampilkan");
+        ui.checkbox(&mut b.tampak, tr("Tampilkan"));
         ui.horizontal(|ui| {
-            ui.label("Atribut");
+            ui.label(tr("Atribut"));
             let lama = b.atribut.clone();
-            egui::ComboBox::from_id_salt("atribut").width(ui.available_width() - 8.0).selected_text(&b.atribut).show_ui(ui, |ui| {
+            egui::ComboBox::from_id_salt("atribut").width(ui.available_width() - 8.0).selected_text(tr(&b.atribut)).show_ui(ui, |ui| {
                 for a in m.atribut() {
-                    ui.selectable_value(&mut b.atribut, a.clone(), a);
+                    ui.selectable_value(&mut b.atribut, a.clone(), tr(a));
                 }
             });
             if b.atribut != lama {
@@ -199,10 +201,10 @@ impl Kerja {
             let nama = |i: usize| if i == 0 { "Semua blok".to_string() } else { format!("≥ {}", kelas.batas[i - 1]).replace('.', ",") };
             b.mulai = b.mulai.min(kelas.batas.len());
             ui.horizontal(|ui| {
-                ui.label("Tampilkan blok");
-                egui::ComboBox::from_id_salt("mulai").width(ui.available_width() - 8.0).selected_text(nama(b.mulai)).show_ui(ui, |ui| {
+                ui.label(tr("Tampilkan blok"));
+                egui::ComboBox::from_id_salt("mulai").width(ui.available_width() - 8.0).selected_text(tr(nama(b.mulai))).show_ui(ui, |ui| {
                     for i in 0..=kelas.batas.len() {
-                        ui.selectable_value(&mut b.mulai, i, nama(i));
+                        ui.selectable_value(&mut b.mulai, i, tr(nama(i)));
                     }
                 });
             });
@@ -212,15 +214,18 @@ impl Kerja {
         }
         if !(self.taksir.lihat_uji && self.taksir.blok_uji.is_some()) {
             self.ui_sub_blok(ui);
+            if ui.add(egui::Button::new(tr("Ekspor .mdl…")).min_size(vec2(ui.available_width(), 28.0))).on_hover_text(tr("Untuk Surpac: semua blok beserta atributnya")).clicked() {
+                *ekspor = Some(MintaModel::Mdl);
+            }
             if self.lapor.hanya {
-                ui.colored_label(tema::kuning(), "Hanya blok terlapor yang tampil.");
-                if ui.button("Tampilkan semua blok").clicked() {
+                ui.colored_label(tema::kuning(), tr("Hanya blok terlapor yang tampil."));
+                if ui.button(tr("Tampilkan semua blok")).clicked() {
                     self.lapor.hanya = false;
                 }
             }
         }
         if self.g.blok.terlalu_banyak {
-            ui.colored_label(tema::kuning(), "Blok terlalu banyak untuk digambar semua di 3D; hanya sebagian yang tampak. Naikkan batas tampil atau nyalakan Slicer.");
+            ui.colored_label(tema::kuning(), tr("Blok terlalu banyak untuk digambar semua di 3D; hanya sebagian yang tampak. Naikkan batas tampil atau nyalakan Slicer."));
         }
         minta
     }
@@ -235,7 +240,7 @@ impl Kerja {
             ui.horizontal(|ui| {
                 let (r, _) = ui.allocate_exact_size(vec2(14.0, 12.0), Sense::hover());
                 ui.painter().rect_filled(egui::Rect::from_center_size(r.center(), vec2(10.0, 10.0)), 2.0, warna_kode(i));
-                ui.label(t);
+                ui.label(tr(t));
             });
         }
         if k.kamus.len() > 8 {
@@ -248,9 +253,9 @@ pub fn keterangan(ui: &mut egui::Ui, m: &Model, i: usize) {
     ui.label(tema::tebal(format!("Blok {}", m.nama)));
     ui.label(tema::redup(format!("RL {} m, {} m", tema::angka(m.z[i], 1), dh_core::model::ukuran_teks(m.sx[i] as f64, m.sy[i] as f64, m.sz[i] as f64).replace('.', ","))));
     for (k, v) in m.num.iter().take(14) {
-        ui.label(format!("{k}: {}", if v[i].is_nan() || v[i] <= -90.0 { "—".into() } else { tema::angka(v[i] as f64, 3) }));
+        ui.label(tr(format!("{k}: {}", if v[i].is_nan() || v[i] <= -90.0 { "—".into() } else { tema::angka(v[i] as f64, 3) })));
     }
     for (k, v) in m.kat.iter().take(8) {
-        ui.label(format!("{k}: {}", v.teks(i).unwrap_or("—")));
+        ui.label(tr(format!("{k}: {}", v.teks(i).unwrap_or("—"))));
     }
 }

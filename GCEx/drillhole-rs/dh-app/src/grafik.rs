@@ -1,4 +1,5 @@
 //! Grafik Geostatistik dan validasi, serta area tengah Studio Estimasi.
+use crate::bahasa::tr;
 use crate::pandang::langkah;
 use crate::panel_model::kotak_warna;
 use crate::panel_taksir::{KOLOM, status};
@@ -48,7 +49,7 @@ impl Bidang {
         self.p.with_clip_rect(self.r.expand(1.0)).extend(Shape::dashed_line(&q, s, 5.0, 4.0));
     }
     fn tulis(&self, di: Pos2, al: Align2, t: String) {
-        self.p.text(di, al, t, FontId::proportional(11.0), tema::abu());
+        self.p.text(di, al, tr(t), FontId::proportional(11.0), tema::abu());
     }
     /// Garis bantu mendatar dan angka kedua sumbu.
     fn kisi(&self, nama_x: &str) {
@@ -71,7 +72,7 @@ impl Bidang {
 fn bingkai(ui: &egui::Ui, l: Rect, judul: &str, kunci: &[(Color32, Tanda, &str)], x: [f64; 2], y: [f64; 2]) -> Bidang {
     let p = ui.painter_at(l);
     p.rect(l.shrink(3.0), 6.0, tema::dasar(), Stroke::new(1.0, tema::garis()), StrokeKind::Inside);
-    p.text(l.left_top() + vec2(14.0, 12.0), Align2::LEFT_TOP, judul, tema::huruf_tebal(12.5), tema::tx());
+    p.text(l.left_top() + vec2(14.0, 12.0), Align2::LEFT_TOP, tr(judul), tema::huruf_tebal(12.5), tema::tx());
     let mut q = l.left_top() + vec2(14.0, 39.0);
     for (w, t, n) in kunci {
         match t {
@@ -79,7 +80,7 @@ fn bingkai(ui: &egui::Ui, l: Rect, judul: &str, kunci: &[(Color32, Tanda, &str)]
             Tanda::Garis => drop(p.line_segment([q, q + vec2(12.0, 0.0)], Stroke::new(2.0, *w))),
             Tanda::Putus => drop(p.extend(Shape::dashed_line(&[q, q + vec2(12.0, 0.0)], Stroke::new(1.5, *w), 4.0, 3.0))),
         }
-        let g = p.layout_no_wrap(n.to_string(), FontId::proportional(11.0), tema::abu());
+        let g = p.layout_no_wrap(tr(n.to_string()), FontId::proportional(11.0), tema::abu());
         let w = g.size().x;
         p.galley(q + vec2(17.0, -7.0), g, tema::abu());
         q.x += w + 32.0;
@@ -87,7 +88,7 @@ fn bingkai(ui: &egui::Ui, l: Rect, judul: &str, kunci: &[(Color32, Tanda, &str)]
     Bidang { p, r: Rect::from_min_max(l.min + vec2(52.0, 54.0), l.max - vec2(18.0, 40.0)), x, y }
 }
 pub fn kosong(ui: &egui::Ui, l: Rect, t: &str) {
-    ui.painter_at(l).text(l.center(), Align2::CENTER_CENTER, t, FontId::proportional(13.0), tema::abu());
+    ui.painter_at(l).text(l.center(), Align2::CENTER_CENTER, tr(t), FontId::proportional(13.0), tema::abu());
 }
 /// Keterangan titik terdekat dari kursor.
 fn sorot(ui: &egui::Ui, l: Rect, id: &str, b: &Bidang, titik: &[(Pos2, String)]) {
@@ -95,7 +96,7 @@ fn sorot(ui: &egui::Ui, l: Rect, id: &str, b: &Bidang, titik: &[(Pos2, String)])
     let Some(c) = r.hover_pos() else { return };
     let Some((q, t)) = titik.iter().filter(|q| (q.0 - c).length() < 26.0).min_by(|a, b| (a.0 - c).length().total_cmp(&(b.0 - c).length())) else { return };
     b.p.circle_stroke(*q, 7.0, Stroke::new(1.5, Color32::WHITE));
-    r.on_hover_ui_at_pointer(|ui| drop(ui.label(t)));
+    r.on_hover_ui_at_pointer(|ui| drop(ui.label(tr(t))));
 }
 
 fn model(i: &Isi, range: [f64; 2], h: f64) -> f64 {
@@ -397,7 +398,7 @@ impl App {
                 for (i, (n, _)) in TAHAP.iter().enumerate() {
                     let on = k.taksir.tahap == i;
                     let t = format!("{}. {n}", i + 1);
-                    let b = egui::Button::new(if on { tema::tebal(t) } else { t.into() }).fill(if on { tema::tab() } else { Color32::TRANSPARENT }).stroke(Stroke::new(1.0, if on { tema::aksen() } else { tema::garis() }));
+                    let b = egui::Button::new(tr(if on { tema::tebal(t) } else { t.into() })).fill(if on { tema::tab() } else { Color32::TRANSPARENT }).stroke(Stroke::new(1.0, if on { tema::aksen() } else { tema::garis() }));
                     if ui.add(b).clicked() {
                         k.buka_tahap(i);
                     }
@@ -406,17 +407,17 @@ impl App {
             ui.horizontal_wrapped(|ui| {
                 let d = k.domain_utama().cloned();
                 let berparameter = d.as_ref().is_some_and(|d| Par::domain(d).is_some());
-                if ui.add(egui::Button::new(if k.taksir.tabel { "Status ▾" } else { "Status ▸" })).on_hover_text("Tampilkan atau lipat status tiap domain").clicked() {
+                if ui.add(egui::Button::new(tr(if k.taksir.tabel { "Status ▾" } else { "Status ▸" }))).on_hover_text(tr("Tampilkan atau lipat status tiap domain")).clicked() {
                     k.taksir.tabel = !k.taksir.tabel;
                 }
-                if ui.add_enabled(d.as_ref().is_some_and(|d| estimasi::mandiri(&k.model.gm).any(|x| x.id != d.id && Par::domain(x).is_some())), egui::Button::new("Salin parameter…")).on_hover_text("Dari domain lain ke domain aktif").clicked() {
+                if ui.add_enabled(d.as_ref().is_some_and(|d| estimasi::mandiri(&k.model.gm).any(|x| x.id != d.id && Par::domain(x).is_some())), egui::Button::new(tr("Salin parameter…"))).on_hover_text(tr("Dari domain lain ke domain aktif")).clicked() {
                     k.taksir.dialog = Some(Dialog::Salin(None, estimasi::Salin { variogram: true, orientasi: false, pencarian: true, topcut: true, batas: true }));
                 }
-                if ui.add_enabled(berparameter, egui::Button::new("Skenario…")).on_hover_text("Simpan, uji, dan bandingkan parameter domain aktif; block model tidak berubah").clicked() {
+                if ui.add_enabled(berparameter, egui::Button::new(tr("Skenario…"))).on_hover_text(tr("Simpan, uji, dan bandingkan parameter domain aktif; block model tidak berubah")).clicked() {
                     k.buka_skenario();
                 }
                 let siap = d.as_ref().is_some_and(|d| k.siap(d)) && k.taksir.berat.is_none();
-                let r = ui.add_enabled(siap, tema::utama("Jalankan domain aktif")).on_disabled_hover_text("Domain aktif belum siap: perlu solid, block model, dan parameter");
+                let r = ui.add_enabled(siap, tema::utama("Jalankan domain aktif")).on_disabled_hover_text(tr("Domain aktif belum siap: perlu solid, block model, dan parameter"));
                 if r.clicked() {
                     k.jalankan(vec![d.unwrap().id], &ctx);
                     k.buka_tahap(crate::taksir::JALANKAN);
@@ -453,7 +454,7 @@ impl Kerja {
         if l.is_empty() {
             ui.horizontal(|ui| {
                 ui.label(tema::redup("Belum ada domain."));
-                if ui.button("Buat domain").clicked() {
+                if ui.button(tr("Buat domain")).clicked() {
                     self.buka_tahap(1);
                 }
             });
@@ -476,10 +477,10 @@ impl Kerja {
                     });
                     for ((_, t), s) in KOLOM.iter().zip(status(self, d)) {
                         let r = match s {
-                            Some(s) => egui::RichText::new(s).size(12.0),
-                            None => egui::RichText::new("belum").size(12.0).color(tema::kuning()),
+                            Some(s) => egui::RichText::new(tr(s)).size(12.0),
+                            None => egui::RichText::new(tr("belum")).size(12.0).color(tema::kuning()),
                         };
-                        if ui.add(egui::Button::new(r).fill(Color32::TRANSPARENT).stroke(Stroke::NONE).wrap_mode(egui::TextWrapMode::Extend)).clicked() {
+                        if ui.add(egui::Button::new(tr(r)).fill(Color32::TRANSPARENT).stroke(Stroke::NONE).wrap_mode(egui::TextWrapMode::Extend)).clicked() {
                             buka = Some((d.id.clone(), Some(*t)));
                         }
                     }
@@ -529,7 +530,7 @@ impl Kerja {
                         let v = |k: &str, d: usize| r["v"][k].as_f64().map_or("-".into(), |v| a(v, d));
                         let cakupan = if r["first"] == true { "run pertama".into() } else if r["force"] == true { "semua blok".into() } else { format!("{} lubang berubah", n("nHole")) };
                         for t in [r["id"].to_string(), s("date"), s("dom"), s("el"), cakupan, n("nEst"), n("nFail"), n("nAddC"), v("mean", 3), v("comp", 3), format!("{} t", v("ton", 0)), s("par")] {
-                            ui.add(egui::Label::new(egui::RichText::new(t).size(12.0)).extend());
+                            ui.add(egui::Label::new(egui::RichText::new(tr(t)).size(12.0)).extend());
                         }
                         ui.end_row();
                     }
@@ -539,52 +540,70 @@ impl Kerja {
     }
 }
 
-/// Tonase (batang) dan kadar (garis) per cut-off, berdampingan karena satuannya berbeda.
-pub fn grade_tonase(ui: &mut egui::Ui, h: &Hasil) {
+/// Tonase (batang) dan kadar (garis) per cut-off, berdampingan karena satuannya berbeda. `kelas`: bertumpuk per kelas keyakinan.
+pub fn grade_tonase(ui: &mut egui::Ui, h: &Hasil, kelas: bool) {
     let k = h.atribut.iter().position(|a| *a == h.kadar).unwrap_or(0);
-    let d: Vec<[f64; 2]> = h.baris.iter().map(|g| { let t = reporting::total(g); [t.ton / 1000.0, if t.s.is_empty() { f64::NAN } else { t.kadar(k) }] }).collect();
+    let nilai = |t: &reporting::Isi| [t.ton / 1000.0, if t.s.is_empty() { f64::NAN } else { t.kadar(k) }];
+    // waste bukan sumber daya, jadi tidak ikut
+    let deret: Vec<(&str, Color32, Vec<[f64; 2]>)> = if kelas {
+        let isi = |n: &str| h.baris.iter().map(|g| g.get(&reporting::Grup::Kat(n.into())).map_or([0.0, f64::NAN], nilai)).collect::<Vec<_>>();
+        dh_core::kelas::NAMA.into_iter().zip([HIJAU, BIRU, JINGGA, tema::abu()]).map(|(n, w)| (n, w, isi(n))).filter(|d| d.2.iter().any(|q| q[0] > 0.0)).collect()
+    } else {
+        vec![("", BIRU, h.baris.iter().map(|g| nilai(&reporting::total(g))).collect())]
+    };
+    let n = h.baris.len();
     let dua = ui.available_width() >= 620.0;
     let w = if dua { ui.available_width() / 2.0 } else { ui.available_width() };
     let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), if dua { 230.0 } else { 460.0 }), Sense::hover());
     let u = h.satuan.get(k).map_or("", String::as_str);
-    for (i, judul, warna) in [(0, "Tonase (kt)".to_string(), BIRU), (1, format!("Kadar {} ({u})", h.kadar), JINGGA)] {
+    for (i, judul) in [(0, "Tonase (kt)".to_string()), (1, format!("Kadar {} ({u})", h.kadar))] {
         let l = Rect::from_min_size(r.min + if dua { vec2(w * i as f32, 0.0) } else { vec2(0.0, 230.0 * i as f32) }, vec2(w, 230.0));
-        let hy = d.iter().map(|q| q[i]).filter(|v| v.is_finite()).fold(0.0, f64::max) * 1.1;
-        let b = bingkai(ui, l, &judul, &[], [-0.5, d.len() as f64 - 0.5], [0.0, hy.max(1e-6)]);
-        let b = Bidang { r: Rect::from_min_max(b.r.min - vec2(0.0, 14.0), b.r.max), ..b };
+        let hy = if i == 0 { (0..n).map(|j| deret.iter().map(|d| d.2[j][0]).sum()).fold(0.0, f64::max) } else { deret.iter().flat_map(|d| &d.2).map(|q| q[1]).filter(|v| v.is_finite()).fold(0.0, f64::max) } * 1.1;
+        let kunci: Vec<_> = deret.iter().filter(|_| kelas).map(|d| (d.1, if i == 0 { Tanda::Titik } else { Tanda::Garis }, d.0)).collect();
+        let b = bingkai(ui, l, &judul, &kunci, [-0.5, n as f64 - 0.5], [0.0, hy.max(1e-6)]);
+        let b = Bidang { r: Rect::from_min_max(b.r.min - vec2(0.0, if kelas { 0.0 } else { 14.0 }), b.r.max), ..b };
         let g = langkah((b.y[1] - b.y[0]) / (b.r.height() as f64 / 44.0).max(1.0));
         for v in crate::pandang::tanda(b.y[0], b.y[1], g) {
             let y = b.di(0.0, v).y;
             b.p.hline(b.r.x_range(), y, Stroke::new(1.0, tema::kisi()));
             b.tulis(pos2(b.r.left() - 6.0, y), Align2::RIGHT_CENTER, sumbu(v, g));
         }
-        let kolom = b.r.width() / d.len() as f32;
+        let kolom = b.r.width() / n as f32;
         let tiap = (42.0 / kolom).ceil().max(1.0) as usize;
+        let cut = |j: usize| dh_core::js::angka(h.cut[j]).replace('.', ",");
+        (0..n).step_by(tiap).for_each(|j| b.tulis(pos2(b.di(j as f64, 0.0).x, b.r.bottom() + 4.0), Align2::CENTER_TOP, format!("≥ {}", cut(j))));
         let mut t = vec![];
-        if i == 1 {
-            for r in (0..d.len()).collect::<Vec<_>>().split(|&j| !d[j][1].is_finite()) {
-                b.garis(r.iter().map(|&j| (j as f64, d[j][1])), Stroke::new(2.0, warna));
+        let mut dasar = vec![0.0; n];
+        for (e, (nama, warna, d)) in deret.iter().enumerate() {
+            let warna = if i == 1 && !kelas { JINGGA } else { *warna };
+            let awal = if kelas { format!("{nama}, ") } else { String::new() };
+            if i == 1 {
+                for r in (0..n).collect::<Vec<_>>().split(|&j| !d[j][1].is_finite()) {
+                    b.garis(r.iter().map(|&j| (j as f64, d[j][1])), Stroke::new(2.0, warna));
+                }
             }
-        }
-        for (j, q) in d.iter().enumerate() {
-            let c = dh_core::js::angka(h.cut[j]).replace('.', ",");
-            if j % tiap == 0 {
-                b.tulis(pos2(b.di(j as f64, 0.0).x, b.r.bottom() + 4.0), Align2::CENTER_TOP, format!("≥ {c}"));
+            for (j, q) in d.iter().enumerate().filter(|(_, q)| q[i].is_finite()) {
+                if i == 0 {
+                    let (p, bawah) = (b.di(j as f64, dasar[j] + q[0]), b.di(j as f64, dasar[j]).y);
+                    dasar[j] += q[0];
+                    if q[0] <= 0.0 && kelas {
+                        continue;
+                    }
+                    let s = (kolom * 0.6).min(44.0) / 2.0;
+                    let ujung = if deret[e + 1..].iter().all(|d| d.2[j][0] <= 0.0) { 4 } else { 0 };
+                    // sela antar tumpukan
+                    let sela = if dasar[j] > q[0] && bawah - p.y > 4.0 { 2.0 } else { 0.0 };
+                    b.p.rect_filled(Rect::from_min_max(pos2(p.x - s, p.y), pos2(p.x + s, bawah - sela)), egui::CornerRadius { nw: ujung, ne: ujung, sw: 0, se: 0 }, warna);
+                    t.push((p, format!("{awal}≥ {}: {} kt", cut(j), a(q[0], 1))));
+                } else {
+                    let p = b.di(j as f64, q[1]);
+                    b.p.circle(p, 4.0, warna, Stroke::new(1.5, tema::dasar()));
+                    t.push((p, format!("{awal}≥ {}: {} {u}", cut(j), a(q[1], 3))));
+                }
             }
-            if !q[i].is_finite() {
-                continue;
-            }
-            let p = b.di(j as f64, q[i]);
-            if i == 0 {
-                let s = (kolom * 0.6).min(44.0) / 2.0;
-                b.p.rect_filled(Rect::from_min_max(pos2(p.x - s, p.y), pos2(p.x + s, b.r.bottom())), egui::CornerRadius { nw: 4, ne: 4, sw: 0, se: 0 }, warna);
-            } else {
-                b.p.circle(p, 4.0, warna, Stroke::new(1.5, tema::dasar()));
-            }
-            t.push((p, format!("≥ {c}: {}", if i == 0 { format!("{} kt", a(q[0], 1)) } else { format!("{} {u}", a(q[1], 3)) })));
         }
         b.p.hline(b.r.x_range(), b.r.bottom(), Stroke::new(1.0, tema::garis()));
         b.tulis(pos2(b.r.center().x, b.r.bottom() + 18.0), Align2::CENTER_TOP, format!("Cut-off {}", h.kadar));
-        sorot(ui, l, &judul, &b, &t);
+        sorot(ui, l, &format!("{judul}{kelas}"), &b, &t);
     }
 }

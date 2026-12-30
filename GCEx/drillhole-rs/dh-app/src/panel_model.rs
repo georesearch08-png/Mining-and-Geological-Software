@@ -1,4 +1,5 @@
 //! Panel kanan Domain Estimasi dan Ore Geometry.
+use crate::bahasa::tr;
 use crate::panel::{fakta, node};
 use crate::pandang::{angka, tunjam};
 use crate::pemodelan::{MintaModel, num};
@@ -26,7 +27,7 @@ pub fn lipat<R>(ui: &mut egui::Ui, t: &str, buka: bool, isi: impl FnOnce(&mut eg
 }
 pub fn baris(ui: &mut egui::Ui, t: &str, isi: impl FnOnce(&mut egui::Ui)) {
     ui.horizontal(|ui| {
-        ui.label(t);
+        ui.label(tr(t));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), isi);
     });
 }
@@ -39,7 +40,7 @@ pub fn deret(ui: &mut egui::Ui, l: &[(&str, &str)]) -> Option<usize> {
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 6.0;
         ui.spacing_mut().button_padding.x = 4.0;
-        l.iter().enumerate().filter(|(_, (t, h))| ui.add(egui::Button::new(*t).min_size(vec2(w, 28.0))).on_hover_text(*h).clicked()).map(|x| x.0).last()
+        l.iter().enumerate().filter(|(_, (t, h))| ui.add(egui::Button::new(tr(*t)).min_size(vec2(w, 28.0))).on_hover_text(tr(*h)).clicked()).map(|x| x.0).last()
     }).inner
 }
 pub struct Kolom {
@@ -65,7 +66,7 @@ pub fn isian(ui: &mut egui::Ui, p: &Value, l: &[Kolom], u: &mut Ubahan) {
 }
 pub fn centang(ui: &mut egui::Ui, p: &Value, k: &'static str, t: &str, bawaan: bool, u: &mut Ubahan) {
     let mut on = p[k].as_bool().unwrap_or(bawaan);
-    if ui.checkbox(&mut on, t).changed() {
+    if ui.checkbox(&mut on, tr(t)).changed() {
         u.push((k, on.into()));
     }
 }
@@ -73,9 +74,9 @@ pub fn pilihan(ui: &mut egui::Ui, p: &Value, k: &'static str, t: &str, l: &[(Val
     let sama = |v: &Value| p[k] == *v || (v.is_number() && num(&p[k], f64::NAN) == num(v, 0.0));
     let kini = l.iter().find(|x| sama(&x.0)).unwrap_or(&l[0]);
     baris(ui, t, |ui| {
-        egui::ComboBox::from_id_salt(k).width(150.0).selected_text(kini.1).show_ui(ui, |ui| {
+        egui::ComboBox::from_id_salt(k).width(150.0).selected_text(tr(kini.1)).show_ui(ui, |ui| {
             for x in l {
-                if ui.selectable_label(x.0 == kini.0, x.1).clicked() && x.0 != kini.0 {
+                if ui.selectable_label(x.0 == kini.0, tr(x.1)).clicked() && x.0 != kini.0 {
                     u.push((k, x.0.clone()));
                 }
             }
@@ -88,7 +89,7 @@ fn daftar(ui: &mut egui::Ui, p: &Value, k: &'static str, t: &str, petunjuk: &str
     let id = ui.make_persistent_id(k);
     let mut isi: String = ui.data(|d| d.get_temp(id)).unwrap_or_else(|| rapi.clone());
     baris(ui, t, |ui| {
-        let r = ui.add(egui::TextEdit::singleline(&mut isi).desired_width(150.0).hint_text(petunjuk)).on_hover_text("Dipisah titik koma, contoh: 0,5; 1; 2");
+        let r = ui.add(egui::TextEdit::singleline(&mut isi).desired_width(150.0).hint_text(tr(petunjuk))).on_hover_text(tr("Dipisah titik koma, contoh: 0,5; 1; 2"));
         if r.has_focus() {
             ui.data_mut(|d| d.insert_temp(id, isi.clone()));
         } else {
@@ -112,7 +113,7 @@ impl Kerja {
             ui.label(tema::tebal("Domain Estimasi").size(15.0));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let n = self.model.n_urung();
-                if ui.add_enabled(n > 0, egui::Button::new("Urungkan")).on_hover_text("Batalkan perubahan domain terakhir (Ctrl+Z)").clicked() {
+                if ui.add_enabled(n > 0, egui::Button::new(tr("Urungkan"))).on_hover_text(tr("Batalkan perubahan domain terakhir (Ctrl+Z)")).clicked() {
                     self.urungkan();
                 }
             });
@@ -149,7 +150,7 @@ impl Kerja {
                     ui.add_space(14.0);
                 }
                 let mut on = d.tampak;
-                if ui.checkbox(&mut on, "").on_hover_text("Tampilkan domain ini").changed() {
+                if ui.checkbox(&mut on, "").on_hover_text(tr("Tampilkan domain ini")).changed() {
                     tampak = Some((d.id.clone(), on));
                 }
                 kotak_warna(ui, &d.warna);
@@ -168,8 +169,8 @@ impl Kerja {
         }
         ui.horizontal(|ui| {
             let w = ui.available_width() - 84.0;
-            let r = ui.add(egui::TextEdit::singleline(&mut self.model.isian.nama).hint_text("Nama domain baru").desired_width(w));
-            if ui.button("Tambah").clicked() || (r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter))) {
+            let r = ui.add(egui::TextEdit::singleline(&mut self.model.isian.nama).hint_text(tr("Nama domain baru")).desired_width(w));
+            if ui.button(tr("Tambah")).clicked() || (r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter))) {
                 let n = domain::rapikan(&std::mem::take(&mut self.model.isian.nama));
                 self.ubah_gm(false, |g| g.tambah(&n));
             }
@@ -185,8 +186,8 @@ impl Kerja {
             let i = self.model.isian.kolom.unwrap_or(0);
             let mut j = i;
             baris(ui, "Kolom", |ui| {
-                egui::ComboBox::from_id_salt("kolom-kode").width(150.0).selected_text(&kolom[i].nama).show_ui(ui, |ui| {
-                    kolom.iter().enumerate().for_each(|(n, k)| drop(ui.selectable_value(&mut j, n, &k.nama)));
+                egui::ComboBox::from_id_salt("kolom-kode").width(150.0).selected_text(tr(&kolom[i].nama)).show_ui(ui, |ui| {
+                    kolom.iter().enumerate().for_each(|(n, k)| drop(ui.selectable_value(&mut j, n, tr(&k.nama))));
                 });
             });
             if j != i {
@@ -196,9 +197,9 @@ impl Kerja {
                 for m in self.model.isian.peta.iter_mut() {
                     ui.horizontal(|ui| {
                         let nama = if m.kode.is_empty() { "(kosong)" } else { &m.kode };
-                        ui.checkbox(&mut m.pakai, nama).on_hover_text(format!("{} interval di {} lubang, {} m", m.n, m.lubang, a(m.panjang, 0)));
+                        ui.checkbox(&mut m.pakai, tr(nama)).on_hover_text(tr(format!("{} interval di {} lubang, {} m", m.n, m.lubang, a(m.panjang, 0))));
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            ui.add_enabled(m.pakai, egui::TextEdit::singleline(&mut m.ke).desired_width(120.0)).on_hover_text("Nama domain. Beberapa kode dengan nama sama menjadi satu domain.");
+                            ui.add_enabled(m.pakai, egui::TextEdit::singleline(&mut m.ke).desired_width(120.0)).on_hover_text(tr("Nama domain. Beberapa kode dengan nama sama menjadi satu domain."));
                         });
                     });
                 }
@@ -207,7 +208,7 @@ impl Kerja {
                 angka(ui, &mut self.model.isian.sela, 0.0..=20.0, 1, "", " m", "Interval kode sama yang terputus tidak lebih dari ini dianggap menerus");
             });
             let n = self.model.isian.peta.iter().filter(|m| m.pakai && !m.ke.is_empty()).count();
-            if ui.add_enabled_ui(n > 0, |ui| lebar(ui, tema::utama("Buat domain dari kode"))).inner.on_hover_text("Flag lama di domain bernama sama diganti").clicked() {
+            if ui.add_enabled_ui(n > 0, |ui| lebar(ui, tema::utama("Buat domain dari kode"))).inner.on_hover_text(tr("Flag lama di domain bernama sama diganti")).clicked() {
                 let (d, b, p, s) = (self.proyek.data.clone(), self.bor.clone(), self.model.isian.peta.clone(), self.model.isian.sela);
                 self.ubah_gm(false, |g| g.dari_kolom(&d, &b, &kolom[i], &p, s));
             }
@@ -250,7 +251,7 @@ impl Kerja {
             for (i, n) in wf {
                 if self.model.gm.dom.iter().any(|d| d.wfx.as_ref() == Some(&n)) {
                     ui.label(tema::redup(format!("{n}: sudah menjadi domain")));
-                } else if lebar(ui, egui::Button::new(format!("Jadikan domain: {n}"))).on_hover_text("Batas domain persis wireframe, dan interval di dalamnya diberi flag").clicked() {
+                } else if lebar(ui, egui::Button::new(tr(format!("Jadikan domain: {n}")))).on_hover_text(tr("Batas domain persis wireframe, dan interval di dalamnya diberi flag")).clicked() {
                     self.domain_dari_wireframe(i);
                 }
             }
@@ -290,7 +291,7 @@ impl Kerja {
         }
         if let Some((i, e)) = ui.data(|x| x.get_temp::<(String, String)>(pesan)).filter(|x| x.0 == id && nama == d.nama) {
             let _ = i;
-            ui.colored_label(tema::kuning(), e);
+            ui.colored_label(tema::kuning(), tr(e));
         }
         baris(ui, "Warna", |ui| {
             let mut w = rgb(&d.warna);
@@ -300,10 +301,10 @@ impl Kerja {
         });
         if !boleh.is_empty() || induk.is_some() {
             baris(ui, "Cabang dari", |ui| {
-                egui::ComboBox::from_id_salt("induk").width(150.0).selected_text(induk.as_ref().map_or("Berdiri sendiri", |p| &p.1)).show_ui(ui, |ui| {
+                egui::ComboBox::from_id_salt("induk").width(150.0).selected_text(tr(induk.as_ref().map_or("Berdiri sendiri", |p| &p.1))).show_ui(ui, |ui| {
                     for x in std::iter::once(None).chain(boleh.iter().map(Some)) {
                         let on = x.map(|x| &x.0) == induk.as_ref().map(|p| &p.0);
-                        if ui.selectable_label(on, x.map_or("Berdiri sendiri", |x| &x.1)).clicked() && !on {
+                        if ui.selectable_label(on, tr(x.map_or("Berdiri sendiri", |x| &x.1))).clicked() && !on {
                             self.ubah_gm(false, |g| g.atur_induk(id, x.map(|x| x.0.clone())));
                         }
                     }
@@ -355,11 +356,11 @@ impl Kerja {
                     for (i, s) in self.model.gm.untai.iter().enumerate().filter(|x| x.1.dom == id) {
                         ui.horizontal(|ui| {
                             let mut on = s.tampak;
-                            if ui.checkbox(&mut on, &s.nama).on_hover_text(format!("{} titik. String yang disembunyikan tidak dipakai membentuk solid.", s.titik.len())).changed() {
+                            if ui.checkbox(&mut on, tr(&s.nama)).on_hover_text(tr(format!("{} titik. String yang disembunyikan tidak dipakai membentuk solid.", s.titik.len()))).changed() {
                                 aksi = Some((i, Some(on)));
                             }
                             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                if ui.small_button("×").on_hover_text(format!("Hapus {}", s.nama)).clicked() {
+                                if ui.small_button("×").on_hover_text(tr(format!("Hapus {}", s.nama))).clicked() {
                                     aksi = Some((i, None));
                                 }
                             });
@@ -371,12 +372,12 @@ impl Kerja {
                     Some((i, None)) => self.ubah_gm(false, |g| drop(g.untai.remove(i))),
                     None => {}
                 }
-                if n > 0 && lebar(ui, egui::Button::new("Hapus semua string domain ini")).clicked() {
+                if n > 0 && lebar(ui, egui::Button::new(tr("Hapus semua string domain ini"))).clicked() {
                     self.ubah_gm(false, |g| g.untai.retain(|s| s.dom != id));
                 }
             });
         }
-        if lebar(ui, egui::Button::new(format!("Hapus domain {}", d.nama))).on_hover_text("Flag, string, dan solidnya ikut terhapus. Bisa diurungkan.").clicked() {
+        if lebar(ui, egui::Button::new(tr(format!("Hapus domain {}", d.nama)))).on_hover_text(tr("Flag, string, dan solidnya ikut terhapus. Bisa diurungkan.")).clicked() {
             self.ubah_gm(false, |g| g.hapus(id));
         }
     }
@@ -393,12 +394,12 @@ impl Kerja {
         if self.model.sibuk[0] {
             ui.horizontal(|ui| {
                 ui.spinner();
-                ui.label("Membangun solid…");
+                ui.label(tr("Membangun solid…"));
             });
         }
         let sg = num(self.model.gm.opsi("imSG"), 2.6);
         match self.model.solid.get(id).map(|s| &s.1).filter(|_| d.solid()) {
-            Some(Err(e)) => drop(ui.colored_label(tema::kuning(), e)),
+            Some(Err(e)) => drop(ui.colored_label(tema::kuning(), tr(e))),
             Some(Ok(s)) => {
                 let r = &s.r;
                 let mut l = vec![("Volume", format!("{} m³", a(r.volume, 0))), ("Tonase", format!("{} t", a(r.volume * sg, 0)))];
@@ -419,10 +420,10 @@ impl Kerja {
                     ui.label(tema::redup(format!("{} interval berada di atas topografi (sudah ditambang).", r.flag[2])));
                 }
                 if r.jauh[0] > 0.25 {
-                    ui.colored_label(tema::kuning(), format!("{}% volume lebih dari 15 m dari kontak bor. Kecilkan radius strike atau pinch-out bila datanya jarang.", a(r.jauh[0] * 100.0, 0)));
+                    ui.colored_label(tema::kuning(), tr(format!("{}% volume lebih dari 15 m dari kontak bor. Kecilkan radius strike atau pinch-out bila datanya jarang.", a(r.jauh[0] * 100.0, 0))));
                 }
                 if r.terbuka > 0 {
-                    ui.colored_label(tema::kuning(), format!("{} sisi solid terbuka; volumenya bisa keliru.", r.terbuka));
+                    ui.colored_label(tema::kuning(), tr(format!("{} sisi solid terbuka; volumenya bisa keliru.", r.terbuka)));
                 }
             }
             None => {}
@@ -490,7 +491,7 @@ impl Kerja {
                     }
                 });
                 let mut hw = *self.model.gm.opsi("imSurf") == true;
-                if ui.checkbox(&mut hw, "Sertakan permukaan HW dan FW").changed() {
+                if ui.checkbox(&mut hw, tr("Sertakan permukaan HW dan FW")).changed() {
                     self.ubah_gm(false, |g| g.atur_opsi("imSurf", hw));
                 }
                 if let Some(i) = deret(ui, &[("OBJ…", "Leapfrog dan umum"), ("DXF…", "3DFACE"), ("STR + DTM…", "Surpac")]) {
@@ -528,7 +529,7 @@ impl Kerja {
             if self.model.sibuk[1] {
                 ui.horizontal(|ui| {
                     ui.spinner();
-                    ui.label("Menghitung…");
+                    ui.label(tr("Menghitung…"));
                 });
             } else if self.model.ore.is_none() && lebar(ui, tema::utama("Hitung intercept")).clicked() {
                 self.hitung_ore();
@@ -542,7 +543,7 @@ impl Kerja {
                     ("Lubang di luar jangkauan", h.lewat.to_string()),
                     ("Bidang vein", format!("dip {}° ke {}°", a(h.v.dip, 0), a(h.v.ddir, 0))),
                 ]);
-                if lebar(ui, egui::Button::new("Ekspor intercept (CSV)…")).clicked() {
+                if lebar(ui, egui::Button::new(tr("Ekspor intercept (CSV)…"))).clicked() {
                     minta = Some(MintaModel::CsvIntercept);
                 }
             }
@@ -570,7 +571,7 @@ impl Kerja {
                 ], &mut u);
                 daftar(ui, &p, "lsCls", "Batas kelas GT", "otomatis", &mut u);
                 centang(ui, &p, "show3d", "Tampilkan GT di 3D", true, &mut u);
-                if self.tab != Tab::Long && lebar(ui, egui::Button::new("Buka tab Long section")).clicked() {
+                if self.tab != Tab::Long && lebar(ui, egui::Button::new(tr("Buka tab Long section"))).clicked() {
                     self.tab = Tab::Long;
                 }
             });
@@ -598,12 +599,12 @@ impl Kerja {
                 ui.horizontal(|ui| {
                     ui.label(tema::tebal(&s.nama));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.small_button("×").on_hover_text(format!("Hapus sumbu {}", s.nama)).clicked() {
+                        if ui.small_button("×").on_hover_text(tr(format!("Hapus sumbu {}", s.nama))).clicked() {
                             hapus = Some(i);
                         }
                     });
                 });
-                ui.label(format!("Plunge {}, pitch {}°, panjang {} m", tunjam(&s.s), a(s.s.pitch, 0), a(s.s.panjang(), 0)));
+                ui.label(tr(format!("Plunge {}, pitch {}°, panjang {} m", tunjam(&s.s), a(s.s.pitch, 0), a(s.s.panjang(), 0))));
             }
             if let Some(i) = hapus {
                 // `shoot()` melewati sumbu yang tidak terbaca, jadi dicari menurut urutan yang terbaca
@@ -625,12 +626,12 @@ impl Kerja {
                 None => {}
             }
             if ui.data(|d| d.get_temp::<bool>(egui::Id::unique("usul-kurang"))) == Some(true) {
-                ui.colored_label(tema::kuning(), "Data GT belum cukup. Usulan perlu paling sedikit lima lubang ber-intercept.");
+                ui.colored_label(tema::kuning(), tr("Data GT belum cukup. Usulan perlu paling sedikit lima lubang ber-intercept."));
             }
             if let Some(r) = self.model.sumbu.iter().find(|x| x["auto"] == true).and_then(|x| x["el"].as_f64()) {
                 ui.label(tema::redup(format!("Usulan: GT {} kali lebih menerus di sumbu ini daripada tegak lurusnya.{}", a(r, 1), if r < 1.3 { " Arahnya lemah, periksa dengan data struktur." } else { "" })));
             }
-            if !l.is_empty() && lebar(ui, egui::Button::new("Ekspor sumbu shoot (CSV)…")).clicked() {
+            if !l.is_empty() && lebar(ui, egui::Button::new(tr("Ekspor sumbu shoot (CSV)…"))).clicked() {
                 *minta = Some(MintaModel::CsvSumbu);
             }
         });
@@ -664,13 +665,13 @@ impl Kerja {
             if self.model.sibuk[2] {
                 ui.horizontal(|ui| {
                     ui.spinner();
-                    ui.label("Menghitung grade shell…");
+                    ui.label(tr("Menghitung grade shell…"));
                 });
             } else if lebar(ui, tema::utama(if self.model.shell.is_empty() { "Hitung grade shell" } else { "Hitung ulang grade shell" })).clicked() {
                 self.hitung_shell(&ui.ctx().clone());
             }
             if let Some(e) = &self.model.galat_shell {
-                ui.colored_label(tema::kuning(), e);
+                ui.colored_label(tema::kuning(), tr(e));
             }
             let mut ganti = false;
             for (s, m) in &mut self.model.shell {
@@ -678,7 +679,7 @@ impl Kerja {
                     let [r, g, b] = m.warna;
                     let (k, _) = ui.allocate_exact_size(vec2(12.0, 12.0), Sense::hover());
                     ui.painter().rect_filled(k, 2.0, Color32::from_rgb(r, g, b));
-                    ganti |= ui.checkbox(&mut m.tampak, format!("≥ {}", js::angka(s.cut).replace('.', ","))).changed();
+                    ganti |= ui.checkbox(&mut m.tampak, tr(format!("≥ {}", js::angka(s.cut).replace('.', ",")))).changed();
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| ui.label(tema::mono(format!("{} m³", a(s.volume, 0)))));
                 });
                 let persen = |i: usize| if s.cek[i] > 0 { format!("{}%", a(100.0 * s.cek[i + 1] as f64 / s.cek[i] as f64, 0)) } else { "—".into() };

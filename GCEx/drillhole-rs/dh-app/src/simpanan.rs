@@ -1,4 +1,5 @@
 //! Menu Berkas: buka dan simpan proyek, import topografi, desain pit, dan wireframe. Pekerjaan berkas berjalan di latar.
+use crate::bahasa::tr;
 use crate::awal::Hasil;
 use crate::{App, Jalur, Kerja, tema};
 use dh_core::berkas::{self, P3, Ruas};
@@ -188,7 +189,7 @@ impl App {
         }
     }
     pub fn pilih_buka(&mut self, ctx: &egui::Context) {
-        if let Some(p) = rfd::FileDialog::new().add_filter("Proyek GC-Ex Drill Hole", PROYEK).pick_file() {
+        if let Some(p) = rfd::FileDialog::new().add_filter(tr("Proyek GC-Ex Drill Hole"), PROYEK).pick_file() {
             self.minta(Lalu::Buka(p), ctx);
         }
     }
@@ -197,7 +198,7 @@ impl App {
         let Some(k) = &self.kerja else { return };
         let prj = k.asal.clone().filter(|p| !sebagai && p.extension().is_some_and(|e| e.eq_ignore_ascii_case("prj")));
         let bersih: String = k.proyek.nama.chars().map(|c| if c.is_alphanumeric() || " -_.".contains(c) { c } else { '_' }).collect();
-        let ke = prj.or_else(|| rfd::FileDialog::new().add_filter("Proyek GC-Ex Drill Hole", &["prj"]).set_file_name(format!("{bersih}.prj")).save_file());
+        let ke = prj.or_else(|| rfd::FileDialog::new().add_filter(tr("Proyek GC-Ex Drill Hole"), &["prj"]).set_file_name(format!("{bersih}.prj")).save_file());
         match ke {
             Some(p) => self.simpan_ke(p, ctx),
             None => self.meja.lalu = None,
@@ -219,7 +220,7 @@ impl App {
         });
     }
     pub fn pilih_lapangan(&mut self, peran: Peran, ctx: &egui::Context) {
-        if let Some(f) = rfd::FileDialog::new().add_filter("STR, DTM, DXF, CSV, XYZ", GARIS).add_filter("Semua berkas", &["*"]).pick_files() {
+        if let Some(f) = rfd::FileDialog::new().add_filter(tr("STR, DTM, DXF, CSV, XYZ"), GARIS).add_filter(tr("Semua berkas"), &["*"]).pick_files() {
             self.impor_lapangan(peran, f, ctx);
         }
     }
@@ -227,7 +228,7 @@ impl App {
         self.latar("Membaca permukaan…", ctx, move || Selesai::Lapangan(peran, baca_berkas(f).and_then(|f| spasial::baca(&f))));
     }
     pub fn pilih_wireframe(&mut self, ctx: &egui::Context) {
-        if let Some(f) = rfd::FileDialog::new().add_filter("DXF, DTM + STR, OBJ, MSH", SOLID).pick_files() {
+        if let Some(f) = rfd::FileDialog::new().add_filter(tr("DXF, DTM + STR, OBJ, MSH"), SOLID).pick_files() {
             self.impor_wireframe(f, ctx);
         }
     }
@@ -236,7 +237,7 @@ impl App {
     }
 
     pub fn pilih_blok(&mut self, ctx: &egui::Context) {
-        if let Some(f) = rfd::FileDialog::new().add_filter("Block model MDL, CSV, TXT", &["mdl", "csv", "txt"]).pick_file() {
+        if let Some(f) = rfd::FileDialog::new().add_filter(tr("Block model MDL, CSV, TXT"), &["mdl", "csv", "txt"]).pick_file() {
             self.impor_blok(f, ctx);
         }
     }
@@ -339,7 +340,7 @@ impl App {
         }
     }
     pub fn pilih_tali(&mut self, ctx: &egui::Context) {
-        if let Some(f) = rfd::FileDialog::new().add_filter("STR, DXF", &["str", "dxf"]).pick_file() {
+        if let Some(f) = rfd::FileDialog::new().add_filter(tr("STR, DXF"), &["str", "dxf"]).pick_file() {
             self.impor_tali(f, ctx);
         }
     }
@@ -385,22 +386,22 @@ impl App {
     }
 
     pub fn ui_tanya(&mut self, ctx: &egui::Context) {
-        let jendela = |judul: &str| egui::Window::new(judul.to_string()).collapsible(false).resizable(false).anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0]).max_width(440.0);
+        let jendela = |judul: &str| egui::Window::new(tr(judul.to_string())).collapsible(false).resizable(false).anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0]).max_width(440.0);
         if let Some(l) = self.meja.tanya.clone() {
             let n = self.kerja.as_ref().map_or(String::new(), |k| k.proyek.nama.clone());
             jendela("Simpan proyek dulu?").show(ctx, |ui| {
-                ui.label(format!("Perubahan di proyek {n} belum disimpan."));
+                ui.label(tr(format!("Perubahan di proyek {n} belum disimpan.")));
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
                     if ui.add(tema::utama("Simpan")).clicked() {
                         (self.meja.tanya, self.meja.lalu) = (None, Some(l.clone()));
                         self.simpan(false, ctx);
                     }
-                    if ui.button("Jangan simpan").clicked() {
+                    if ui.button(tr("Jangan simpan")).clicked() {
                         self.meja.tanya = None;
                         self.jalankan(l.clone(), ctx);
                     }
-                    if ui.button("Batal").clicked() {
+                    if ui.button(tr("Batal")).clicked() {
                         self.meja.tanya = None;
                     }
                 });
@@ -408,7 +409,7 @@ impl App {
         }
         if let Some(t) = self.meja.galat.clone() {
             jendela("Tidak berhasil").show(ctx, |ui| {
-                ui.label(t);
+                ui.label(tr(t));
                 ui.add_space(6.0);
                 if ui.add(tema::utama("Tutup pesan")).clicked() {
                     self.meja.galat = None;

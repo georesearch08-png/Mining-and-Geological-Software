@@ -8,6 +8,7 @@ use dh_core::ekspor;
 use dh_core::estimasi::{self, Aoi, Bahan, HasilUji, HitungAoi, Keadaan, Opsi, Salin, Terpasang, Toko, Validasi};
 use dh_core::geostat::{self, Analisis, Atur, Isi, Langkah, Saran, Saring, Tersimpan, UsulIrisan};
 use dh_core::krige::{self, AturKna, AturUji, Kna, Maju, PASS_BAWAAN, Uji};
+use dh_core::kelas::{self, Ambang};
 use dh_core::model::Model;
 use dh_core::sayatan::Bidang;
 use dh_core::solid::{Solid, Topo};
@@ -102,6 +103,8 @@ pub struct Taksir {
     pub toko: Option<Arc<Toko>>,
     pub pas: Option<Arc<Terpasang>>,
     pub urung: Option<Option<Arc<Toko>>>,
+    /// ambang klasifikasi yang terpasang di block model
+    pub kelas: Option<Ambang>,
     pub opsi: Opsi,
     /// domain yang tidak ikut run
     pub lewat: HashSet<String>,
@@ -123,7 +126,7 @@ pub struct Taksir {
     rx: Receiver<Kabar>,
 }
 impl Taksir {
-    pub fn baru(b: &Bor, dasar: Option<Arc<Model>>, toko: Option<Toko>) -> Taksir {
+    pub fn baru(b: &Bor, dasar: Option<Arc<Model>>, toko: Option<Toko>, kelas: Option<Ambang>) -> Taksir {
         let (tx, rx) = channel();
         Taksir {
             atur: Atur { unsur: b.unsur_awal(), ..Default::default() },
@@ -144,6 +147,7 @@ impl Taksir {
             toko: toko.map(Arc::new),
             pas: None,
             urung: None,
+            kelas,
             opsi: Default::default(),
             lewat: HashSet::new(),
             status: vec![],
@@ -251,6 +255,7 @@ impl Kerja {
         let w = Arc::make_mut(&mut self.proyek.work);
         dh_core::blok::pasang(w, Some(&m));
         self.taksir.dasar = Some(Arc::new(m));
+        self.taksir.kelas = None;
         self.bm = None;
         self.pasang_hasil(berkas);
         self.bm_diganti = true;
@@ -259,8 +264,12 @@ impl Kerja {
     /// Susun block model yang tampil: dasar ditambah hasil estimasi.
     pub fn pasang_hasil(&mut self, berkas: Option<std::path::PathBuf>) {
         let t = &mut self.taksir;
-        let Some(dasar) = t.dasar.clone() else { return };
-        t.pas = t.toko.as_ref().map(|s| Arc::new(estimasi::pasang(&dasar, s, &self.model.gm)));
+        let Some(mut dasar) = t.dasar.clone() else { return };
+        let mut pas = t.toko.as_ref().map(|s| estimasi::pasang(&dasar, s, &self.model.gm));
+        if let Some(a) = &t.kelas {
+            kelas::pasang(Arc::make_mut(pas.as_mut().map_or(&mut dasar, |p| &mut p.m)), a);
+        }
+        t.pas = pas.map(Arc::new);
         t.nama_dom = self.model.gm.dom.iter().map(|d| d.nama.clone()).collect();
         let m = t.pas.as_ref().map_or(dasar, |p| p.m.clone());
         match &mut self.bm {
@@ -273,6 +282,18 @@ impl Kerja {
             }
             None => self.bm = Some(Blok::dari(m, self.bor.unsur.get(self.unsur).map_or("", |u| u), &self.kelas, berkas)),
         }
+    }
+    /// Klasifikasi Measured, Indicated, Inferred dari hasil estimasi; ambangnya ikut block model di proyek.
+    pub fn pasang_kelas(&mut self, a: Ambang) {
+        self.taksir.kelas = Some(a);
+        a.ke_work(Arc::make_mut(&mut self.proyek.work));
+        self.pasang_hasil(None);
+        self.ubah += 1;
+    }
+    /// Block model yang tampil sebagai berkas `.mdl` Surpac.
+    pub fn berkas_mdl(&self) -> Result<dh_core::mdl_tulis::Mdl, String> {
+        let m = &self.bm.as_ref().ok_or("Belum ada block model.")?.m;
+        dh_core::mdl_tulis::tulis(m, self.taksir.dasar.as_ref().map_or(m.n, |d| d.n), &waktu::iso(waktu::sekarang())[..10].replace('-', ""))
     }
     /// Simpanan hasil estimasi berganti: tulis ke proyek dan pasang.
     fn ganti_toko(&mut self, t: Option<Arc<Toko>>) {

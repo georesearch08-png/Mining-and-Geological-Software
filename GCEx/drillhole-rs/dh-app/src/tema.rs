@@ -180,13 +180,13 @@ fn gaya(ctx: &egui::Context) {
     });
 }
 pub fn tebal(t: impl Into<String>) -> RichText {
-    RichText::new(t).family(FontFamily::Name(TEBAL.into()))
+    RichText::new(crate::bahasa::teks(&t.into())).family(FontFamily::Name(TEBAL.into()))
 }
 pub fn redup(t: impl Into<String>) -> RichText {
-    RichText::new(t).color(abu())
+    RichText::new(crate::bahasa::teks(&t.into())).color(abu())
 }
 pub fn mono(t: impl Into<String>) -> RichText {
-    RichText::new(t).monospace()
+    RichText::new(crate::bahasa::teks(&t.into())).monospace()
 }
 pub fn huruf_tebal(ukuran: f32) -> FontId {
     FontId::new(ukuran, FontFamily::Name(TEBAL.into()))
@@ -197,7 +197,7 @@ pub fn utama(t: &str) -> egui::Button<'static> {
 }
 /// Tombol yang menyala bila `on`.
 pub fn sakelar(t: &str, on: bool) -> egui::Button<'static> {
-    if on { utama(t) } else { egui::Button::new(t.to_string()).fill(Color32::TRANSPARENT) }
+    if on { utama(t) } else { egui::Button::new(crate::bahasa::teks(t)).fill(Color32::TRANSPARENT) }
 }
 /// Angka gaya Indonesia: titik ribuan, koma desimal.
 pub fn angka(v: f64, desimal: usize) -> String {

@@ -1,5 +1,6 @@
 //! Layout & Ekspor: lembar peta A4/A3 dari gambar yang sedang dilihat, disimpan sebagai PDF atau PNG (`mapLayoutOut`).
 //! Isi peta memakai renderer yang sama dengan jendela, dengan latar putih; pratinjaunya bisa digeser langsung.
+use crate::bahasa::tr;
 use crate::kamera::Pandang2;
 use crate::pandang::{gulir, langkah, tanda, titik_layar, tunjam, warna_kode};
 use crate::render3d::{Gambar, Ruas};
@@ -110,7 +111,18 @@ impl Kerja {
                 k.lembar.ruas = (g.versi, crate::pandang::nomor_baru(), Arc::new(r));
             }
             (g.area, g.versi, g.ruas) = (2, k.lembar.ruas.1, k.lembar.ruas.2.clone());
-            (lembar::susun(&a), g)
+            // diterjemahkan sebelum disusun supaya lebarnya pas, lalu teks bawaan lembarnya sendiri
+            a.ket = tr(a.ket);
+            a.legenda.iter_mut().for_each(|b| match b {
+                Baris::Judul(t) | Baris::Butir { nama: t, .. } => *t = tr(&*t),
+            });
+            let mut o = lembar::susun(&a);
+            o.iter_mut().for_each(|x| {
+                if let Op::Teks(t) = x {
+                    t.t = if t.t == "U" { crate::pandang::mata_angin(0.0).into() } else { tr(&t.t) };
+                }
+            });
+            (o, g)
         })
     }
     /// Pusat yang sama dengan tabnya; skalanya bulat dan memuat selebar layar terakhir.
@@ -164,7 +176,7 @@ impl Kerja {
             ui.horizontal(|ui| {
                 ui.allocate_ui_with_layout(vec2(86.0, 24.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
                     ui.set_width(86.0);
-                    ui.label(t);
+                    ui.label(tr(t));
                 });
                 isi(ui);
             });
@@ -178,9 +190,9 @@ impl Kerja {
         });
         let id = kertas(&self.peta("paper")).0;
         baris(ui, "Kertas", &mut |ui| {
-            egui::ComboBox::from_id_salt("kertas").width(ui.available_width() - 8.0).selected_text(kertas(id).1).show_ui(ui, |ui| {
+            egui::ComboBox::from_id_salt("kertas").width(ui.available_width() - 8.0).selected_text(tr(kertas(id).1)).show_ui(ui, |ui| {
                 for (k, n, _) in KERTAS {
-                    if ui.selectable_label(k == id, n).clicked() && k != id {
+                    if ui.selectable_label(k == id, tr(n)).clicked() && k != id {
                         self.setel_peta("paper", k);
                     }
                 }
@@ -189,9 +201,9 @@ impl Kerja {
         if self.lembar.isi != Tab::TigaD {
             baris(ui, "Skala", &mut |ui| {
                 let nama = |s: Option<f64>| s.map_or("Otomatis".to_string(), |v| format!("1 : {}", tema::angka(v, 0)));
-                egui::ComboBox::from_id_salt("skala").width(ui.available_width() - 8.0).selected_text(nama(self.lembar.skala)).show_ui(ui, |ui| {
+                egui::ComboBox::from_id_salt("skala").width(ui.available_width() - 8.0).selected_text(tr(nama(self.lembar.skala))).show_ui(ui, |ui| {
                     for s in std::iter::once(None).chain(SKALA.map(Some)) {
-                        ui.selectable_value(&mut self.lembar.skala, s, nama(s));
+                        ui.selectable_value(&mut self.lembar.skala, s, tr(nama(s)));
                     }
                 });
             });
@@ -199,17 +211,17 @@ impl Kerja {
         for (k, t, contoh) in [("title", "Judul", "Peta Geologi"), ("sub", "Lokasi", self.proyek.nama.as_str().to_owned().as_str()), ("auth", "Dibuat oleh", "Nama")] {
             let mut v = self.peta(k);
             let mut ubah = false;
-            baris(ui, t, &mut |ui| ubah = ui.add(egui::TextEdit::singleline(&mut v).hint_text(contoh).desired_width(ui.available_width() - 12.0)).changed());
+            baris(ui, t, &mut |ui| ubah = ui.add(egui::TextEdit::singleline(&mut v).hint_text(tr(contoh)).desired_width(ui.available_width() - 12.0)).changed());
             if ubah {
                 self.setel_peta(k, &v);
             }
         }
         ui.add_space(6.0);
         let lebar = vec2(ui.available_width(), 30.0);
-        if ui.add(tema::utama("Simpan PDF…").min_size(lebar)).on_hover_text("Skala tepat bila dicetak pada ukuran kertas yang sama, tanpa penyesuaian ke halaman").clicked() {
+        if ui.add(tema::utama("Simpan PDF…").min_size(lebar)).on_hover_text(tr("Skala tepat bila dicetak pada ukuran kertas yang sama, tanpa penyesuaian ke halaman")).clicked() {
             minta = Some(true);
         }
-        if ui.add(egui::Button::new("Simpan PNG…").min_size(lebar)).on_hover_text("Lembar yang sama sebagai gambar").clicked() {
+        if ui.add(egui::Button::new(tr("Simpan PNG…")).min_size(lebar)).on_hover_text(tr("Lembar yang sama sebagai gambar")).clicked() {
             minta = Some(false);
         }
         minta
@@ -252,7 +264,7 @@ impl App {
     pub fn pilih_lembar(&mut self, pdf: bool) {
         let Some(k) = &self.kerja else { return };
         let (nama, jenis, eks) = (k.nama_lembar(), if pdf { "PDF" } else { "Gambar PNG" }, if pdf { "pdf" } else { "png" });
-        if let Some(f) = rfd::FileDialog::new().add_filter(jenis, &[eks]).set_file_name(format!("{nama}.{eks}")).save_file() {
+        if let Some(f) = rfd::FileDialog::new().add_filter(tr(jenis), &[eks]).set_file_name(format!("{nama}.{eks}")).save_file() {
             self.simpan_lembar(&f, pdf);
         }
     }
@@ -291,7 +303,7 @@ impl App {
     pub fn pilih_tampilan(&mut self, ctx: &egui::Context) {
         let Some(k) = &self.kerja else { return };
         let nama = format!("{}_{}.png", js_nama(&k.proyek.nama), waktu::ringkas(waktu::sekarang()));
-        if let Some(f) = rfd::FileDialog::new().add_filter("Gambar PNG", &["png"]).set_file_name(nama).save_file() {
+        if let Some(f) = rfd::FileDialog::new().add_filter(tr("Gambar PNG"), &["png"]).set_file_name(nama).save_file() {
             self.potret_tampilan(f, ctx);
         }
     }

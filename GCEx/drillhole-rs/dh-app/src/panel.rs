@@ -1,4 +1,5 @@
 //! Panel kiri (Project Tree, Lapisan) dan panel kanan (Properti, Data).
+use crate::bahasa::tr;
 use crate::pandang::warna_kelas;
 use crate::simpanan::Asal;
 use crate::{App, Jalur, Kerja, tema};
@@ -18,12 +19,12 @@ pub fn node(ui: &mut egui::Ui, t: &str, ket: Result<String, &str>, pilih: bool) 
     if pilih || (ket.is_ok() && s.hovered()) {
         p.rect_filled(r, 5.0, if pilih { tema::pilih() } else { tema::panel2() });
     }
-    p.text(r.left_center() + vec2(10.0, 0.0), egui::Align2::LEFT_CENTER, t, egui::FontId::proportional(13.0), if ket.is_ok() { tema::tx() } else { tema::mati() });
+    p.text(r.left_center() + vec2(10.0, 0.0), egui::Align2::LEFT_CENTER, tr(t), egui::FontId::proportional(13.0), if ket.is_ok() { tema::tx() } else { tema::mati() });
     match &ket {
         Ok(k) => {
-            p.text(r.right_center() - vec2(8.0, 0.0), egui::Align2::RIGHT_CENTER, k, egui::FontId::monospace(11.0), tema::abu());
+            p.text(r.right_center() - vec2(8.0, 0.0), egui::Align2::RIGHT_CENTER, tr(k), egui::FontId::monospace(11.0), tema::abu());
         }
-        Err(k) => drop(s.clone().on_hover_text(*k)),
+        Err(k) => drop(s.clone().on_hover_text(tr(*k))),
     }
     s.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ket.is_ok(), t));
     s.clicked()
@@ -156,7 +157,7 @@ impl App {
         ui.horizontal(|ui| {
             for (t, d) in [("Properti", false), ("Data", true)] {
                 let on = self.panel_data == d;
-                if ui.add(egui::Button::new(if on { tema::tebal(t) } else { tema::redup(t) }).fill(if on { tema::tab() } else { Color32::TRANSPARENT }).stroke(Stroke::NONE)).clicked() {
+                if ui.add(egui::Button::new(tr(if on { tema::tebal(t) } else { tema::redup(t) })).fill(if on { tema::tab() } else { Color32::TRANSPARENT }).stroke(Stroke::NONE)).clicked() {
                     self.panel_data = d;
                 }
             }
@@ -169,7 +170,7 @@ impl App {
         egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| match (data, k.pilih) {
             (false, "spasial") => minta = k.ui_spasial(ui),
             (false, "wf") => minta = k.ui_wireframe(ui),
-            (false, "bm") => minta_bm = k.ui_blok(ui),
+            (false, "bm") => minta_bm = k.ui_blok(ui, &mut minta_model),
             (false, "dom") => minta_model = k.ui_domain(ui),
             (false, "og") => minta_model = k.ui_ore(ui),
             (false, "gs") => minta_model = k.ui_geostat(ui),
@@ -207,18 +208,18 @@ impl Kerja {
                 ui.label(tema::redup("Belum ada. Berkas STR, DTM, DXF, CSV, atau XYZ."));
             }
             for q in &v {
-                if ui.add(egui::RadioButton::new(q.aktif, &q.nama)).on_hover_text(if q.aktif { "Versi yang dipakai" } else { "Pakai versi ini" }).clicked() && !q.aktif {
+                if ui.add(egui::RadioButton::new(q.aktif, tr(&q.nama))).on_hover_text(tr(if q.aktif { "Versi yang dipakai" } else { "Pakai versi ini" })).clicked() && !q.aktif {
                     self.aktifkan(p, &q.id);
                 }
                 ui.label(tema::redup(&q.info).size(11.5));
             }
             if let Some(i) = self.muka.iter().position(|t| t.asal == Asal::Lapangan(p)) {
                 let mut on = self.muka[i].muka.tampak;
-                if ui.checkbox(&mut on, "Tampilkan").changed() {
+                if ui.checkbox(&mut on, tr("Tampilkan")).changed() {
                     self.tampakkan(i, on);
                 }
             }
-            if ui.add(egui::Button::new(format!("Import {}…", p.nama().to_lowercase())).min_size(vec2(ui.available_width(), 30.0))).on_hover_text("Menjadi versi yang dipakai; versi sebelumnya tetap tersimpan di proyek").clicked() {
+            if ui.add(egui::Button::new(tr(format!("Import {}…", p.nama().to_lowercase()))).min_size(vec2(ui.available_width(), 30.0))).on_hover_text(tr("Menjadi versi yang dipakai; versi sebelumnya tetap tersimpan di proyek")).clicked() {
                 minta = Some(Asal::Lapangan(p));
             }
             ui.separator();
@@ -227,7 +228,7 @@ impl Kerja {
     }
     fn ui_wireframe(&mut self, ui: &mut egui::Ui) -> Option<Asal> {
         ui.label(tema::tebal("Wireframe geologi").size(15.0));
-        let r = ui.add(egui::Button::new("Import wireframe geologi…").min_size(vec2(ui.available_width(), 30.0)));
+        let r = ui.add(egui::Button::new(tr("Import wireframe geologi…")).min_size(vec2(ui.available_width(), 30.0)));
         let minta = r.clicked().then_some(Asal::Model(0));
         ui.label(tema::redup("DXF 3DFACE, DTM beserta STR-nya, OBJ, atau MSH Leapfrog."));
         ui.separator();
@@ -242,17 +243,17 @@ impl Kerja {
             ui.horizontal(|ui| {
                 let (k, _) = ui.allocate_exact_size(vec2(12.0, 12.0), Sense::hover());
                 ui.painter().rect_filled(k, 2.0, Color32::from_rgb(r, g, b));
-                if ui.checkbox(&mut on, &nama).changed() {
+                if ui.checkbox(&mut on, tr(&nama)).changed() {
                     self.tampakkan(i, on);
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.small_button("×").on_hover_text(format!("Hapus {nama} dari proyek; berkas aslinya tidak berubah")).clicked() {
+                    if ui.small_button("×").on_hover_text(tr(format!("Hapus {nama} dari proyek; berkas aslinya tidak berubah"))).clicked() {
                         hapus = Some(i);
                     }
                 });
             });
             ui.label(tema::redup(format!("{} segitiga", bulat(n))).size(11.5));
-            if !self.model.gm.dom.iter().any(|d| d.wfx.as_ref() == Some(&nama)) && ui.button("Jadikan domain").on_hover_text("Batas domain persis wireframe ini, dan interval bor di dalamnya diberi flag").clicked() {
+            if !self.model.gm.dom.iter().any(|d| d.wfx.as_ref() == Some(&nama)) && ui.button(tr("Jadikan domain")).on_hover_text(tr("Batas domain persis wireframe ini, dan interval bor di dalamnya diberi flag")).clicked() {
                 domain = Some(i);
             }
         }
@@ -271,17 +272,17 @@ impl Kerja {
             ui.label(tema::redup("Tidak ada data assay. Hanya garis jejak lubang yang digambar."));
         } else {
             ui.horizontal(|ui| {
-                ui.label("Unsur");
-                egui::ComboBox::from_id_salt("unsur").width(ui.available_width() - 8.0).selected_text(&b.unsur[self.unsur]).show_ui(ui, |ui| {
+                ui.label(tr("Unsur"));
+                egui::ComboBox::from_id_salt("unsur").width(ui.available_width() - 8.0).selected_text(tr(&b.unsur[self.unsur])).show_ui(ui, |ui| {
                     for (i, u) in b.unsur.iter().enumerate() {
-                        ui.selectable_value(&mut self.unsur, i, u);
+                        ui.selectable_value(&mut self.unsur, i, tr(u));
                     }
                 });
             });
             ui.horizontal(|ui| {
-                ui.label("Batas kelas");
+                ui.label(tr("Batas kelas"));
                 let r = ui.add(egui::TextEdit::singleline(&mut self.teks_kelas).desired_width(f32::INFINITY));
-                if r.on_hover_text("Paling banyak enam batas, dipisah titik koma. Contoh: 0,5; 1; 3").changed() {
+                if r.on_hover_text(tr("Paling banyak enam batas, dipisah titik koma. Contoh: 0,5; 1; 3")).changed() {
                     self.kelas = Kelas::baca(&self.teks_kelas);
                 }
             });
@@ -293,7 +294,7 @@ impl Kerja {
             ui.horizontal(|ui| {
                 ui.label(tema::tebal(&h.id).size(15.0));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.button("Batal pilih").clicked() {
+                    if ui.button(tr("Batal pilih")).clicked() {
                         self.lubang = None;
                     }
                 });
@@ -308,13 +309,13 @@ impl Kerja {
                 ("Interval assay", bulat(h.assay.len())),
                 ("Interval geologi", bulat(h.geo.len())),
             ]);
-            if ui.add(egui::Button::new("Buka di tab Log").min_size(vec2(ui.available_width(), 30.0))).clicked() {
+            if ui.add(egui::Button::new(tr("Buka di tab Log")).min_size(vec2(ui.available_width(), 30.0))).clicked() {
                 self.tab = crate::Tab::Log;
             }
             ui.separator();
         }
         ui.label(tema::tebal("Daftar lubang").size(15.0));
-        ui.add(egui::TextEdit::singleline(&mut self.cari).hint_text("Cari Hole ID").desired_width(f32::INFINITY));
+        ui.add(egui::TextEdit::singleline(&mut self.cari).hint_text(tr("Cari Hole ID")).desired_width(f32::INFINITY));
         let c = self.cari.trim().to_lowercase();
         let cocok: Vec<usize> = (0..b.lubang.len()).filter(|&i| c.is_empty() || b.lubang[i].id.to_lowercase().contains(&c)).collect();
         if cocok.is_empty() {
@@ -344,7 +345,7 @@ impl Kerja {
                 ui.set_width(ui.available_width());
                 ui.horizontal_wrapped(|ui| {
                     ui.label(tema::tebal(&t.jenis));
-                    ui.label(RichText::new(t.tingkat.nama().to_lowercase()).size(11.5).color(w));
+                    ui.label(RichText::new(tr(t.tingkat.nama().to_lowercase())).size(11.5).color(w));
                 });
                 if !t.lubang.is_empty() {
                     ui.label(tema::mono(&t.lubang));
@@ -401,7 +402,7 @@ impl Kerja {
                 ui.horizontal(|ui| {
                     let (r, _) = ui.allocate_exact_size(vec2(12.0, 12.0), Sense::hover());
                     ui.painter().rect_filled(r, 2.0, warna_kelas(i));
-                    ui.label(self.kelas.nama(i).replace('.', ","));
+                    ui.label(tr(self.kelas.nama(i).replace('.', ",")));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| ui.label(tema::mono(format!("{} m, rerata {}", tema::angka(j.panjang, 1), o(j.rerata())))));
                 });
             }

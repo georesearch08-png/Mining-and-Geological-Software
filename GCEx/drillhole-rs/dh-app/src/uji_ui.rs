@@ -900,3 +900,39 @@ fn demo_menjaga_kerja_dan_bisa_dilewati() {
     m.lukis(vec![tombol(egui::Key::Escape)]);
     assert!(m.a.demo_langkah().is_none());
 }
+
+/// Dari estimasi ke kelas keyakinan, laporan per kelas, simpan dan buka lagi, lalu berkas `.mdl`.
+#[test]
+fn klasifikasi_dan_mdl() {
+    let mut m = Meja::latihan();
+    m.ukuran = egui::vec2(1600.0, 2200.0);
+    m.siap_estimasi([5.0; 3]);
+    m.klik("Reporting BM");
+    m.klik("Klasifikasi keyakinan");
+    assert!(m.tampil("Block model ini belum punya hasil estimasi"));
+    let ctx = m.ctx.clone();
+    let ikut = m.k().ikut();
+    m.k().jalankan(ikut, &ctx);
+    m.tunggu_model();
+    m.klik("Hitung klasifikasi");
+    m.tunggu_model();
+    assert!(m.tampil("Tonase dan kadar per kelas keyakinan") && m.tampil("Ini usulan geostatistik"));
+    let jumlah = |m: &mut Meja| m.k().bm.as_ref().unwrap().m.kat["klasifikasi"].jumlah.clone();
+    let j = jumlah(&mut m);
+    let terisi = m.k().taksir.toko.as_ref().unwrap().b.iter().filter(|b| b.pass > 0).count();
+    assert_eq!(j[..3].iter().sum::<usize>(), terisi);
+    assert!(j[2] > 0, "{j:?}");
+    // atribut asal block model tidak ikut berubah
+    assert!(!m.k().taksir.dasar.as_ref().unwrap().kat.contains_key("klasifikasi"));
+    let mut b = m.simpan_buka("kelas");
+    assert_eq!(jumlah(&mut b), j);
+    // berkas .mdl dibaca lagi dengan kelas yang sama
+    let t = b.k().berkas_mdl().unwrap();
+    let f = std::env::temp_dir().join(format!("dh_ui_{}.mdl", std::process::id()));
+    std::fs::write(&f, &t.isi).unwrap();
+    let k = dh_core::blok::baca(&f).unwrap();
+    std::fs::remove_file(&f).unwrap();
+    let c = &k.kat["klasifikasi"];
+    let measured = |c: &dh_core::model::Kategori, n: &str| (0..c.kode.len()).filter(|&i| c.teks(i) == Some(n)).count();
+    assert_eq!([measured(c, "Measured"), measured(c, "Indicated"), measured(c, "Inferred")], j[..3]);
+}

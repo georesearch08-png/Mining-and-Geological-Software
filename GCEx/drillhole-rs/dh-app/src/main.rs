@@ -2,6 +2,7 @@
 //! Desain: versi HTML 0.25 (rujukan/KEPUTUSAN_BERLAKU.md, "Tampilan Drill Hole sejak 0.25").
 #![cfg_attr(windows, windows_subsystem = "windows")]
 mod awal;
+mod bahasa;
 mod blok;
 mod demo;
 mod gerbang;
@@ -25,6 +26,7 @@ mod tema;
 #[cfg(test)]
 mod uji_ui;
 
+use crate::bahasa::tr;
 use dh_core::bor::Bor;
 use dh_core::periksa::Temuan;
 use dh_core::proyek::Proyek;
@@ -187,12 +189,21 @@ impl App {
             self.catat(false, format!("Hasil estimasi di proyek tidak terbaca, tetap disimpan: {e}"));
             None
         });
+        // klasifikasi disusun ulang dari hasil estimasi dengan ambang yang tersimpan
+        let ambang = dh_core::kelas::Ambang::dari_work(&h.proyek.work);
+        if let (Some(m), true) = (&mut h.bm, ambang.is_some()) {
+            dh_core::kelas::lepas(m);
+        }
         // proyek HTML menyimpan block model beserta hasil estimasinya; di sini dasarnya dipisah lagi
         if let (Some(m), Some(t)) = (&mut h.bm, &toko) {
             let lama = (m.n, m.num.len());
             dh_core::estimasi::lepas(m, t);
             if lama != (m.n, m.num.len()) {
-                dh_core::blok::pasang(Arc::make_mut(&mut h.proyek.work), Some(m));
+                let w = Arc::make_mut(&mut h.proyek.work);
+                dh_core::blok::pasang(w, Some(m));
+                if let Some(a) = &ambang {
+                    a.ke_work(w);
+                }
             }
         }
         self.kerja = Some(Kerja {
@@ -203,7 +214,7 @@ impl App {
             tersimpan: h.latihan as u64,
             muka: h.muka,
             versi_muka: 1,
-            taksir: taksir::Taksir::baru(&b, h.bm.map(Arc::new), toko),
+            taksir: taksir::Taksir::baru(&b, h.bm.map(Arc::new), toko, ambang),
             lapor: Default::default(),
             lembar: Default::default(),
             bm: None,
@@ -270,10 +281,10 @@ impl App {
             });
         }
         let mut buka = self.tentang;
-        egui::Window::new("Tentang").open(&mut buka).collapsible(false).resizable(false).anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0]).show(&ui.ctx().clone(), |ui| {
+        egui::Window::new(tr("Tentang")).open(&mut buka).collapsible(false).resizable(false).anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0]).show(&ui.ctx().clone(), |ui| {
             ui.label(tema::tebal("GC-Ex Drill Hole Ultimate").size(16.0));
-            ui.label(format!("Versi native {VERSI}, tahap 4"));
-            ui.label(tema::redup("Pekerjaan nyata masih memakai GC-Ex Drill Hole yang biasa.\nTahap ini sampai Geostatistik, Model Estimation, dan Studio Estimasi.\nReporting, klasifikasi, dan layout belum ada."));
+            ui.label(tr(format!("Versi native {VERSI}")));
+            ui.label(tema::redup("Belum pernah dipakai untuk pekerjaan nyata. Cocokkan hasilnya dengan GC-Ex Drill Hole yang biasa dulu.\nProyeknya (.prj) bisa dibuka di kedua versi."));
             ui.label(tema::redup("© Copyright Habil Abdillah 2026"));
         });
         self.tentang = buka;
@@ -286,28 +297,28 @@ impl App {
             // logo dua baris (permintaan pemilik): lebar baris bawah = "GC-Ex"
             let (r, _) = ui.allocate_exact_size(egui::vec2(78.0, 38.0), egui::Sense::hover());
             let p = ui.painter();
-            p.text(r.center_top() + egui::vec2(0.0, 1.0), egui::Align2::CENTER_TOP, "GC-Ex", tema::huruf_tebal(22.0), tema::tx());
-            p.text(r.center_bottom() + egui::vec2(0.0, -1.0), egui::Align2::CENTER_BOTTOM, "DRILL HOLE ULTIMATE", tema::huruf_tebal(6.8), tema::emas());
+            p.text(r.center_top() + egui::vec2(0.0, 1.0), egui::Align2::CENTER_TOP, tr("GC-Ex"), tema::huruf_tebal(22.0), tema::tx());
+            p.text(r.center_bottom() + egui::vec2(0.0, -1.0), egui::Align2::CENTER_BOTTOM, tr("DRILL HOLE ULTIMATE"), tema::huruf_tebal(6.8), tema::emas());
             ui.separator();
             if let Some(k) = &self.kerja {
-                ui.label(tema::tebal(format!("{}{}", k.proyek.nama, if k.berubah() { " •" } else { "" }))).on_hover_text(match (&k.asal, k.berubah()) {
+                ui.label(tema::tebal(format!("{}{}", k.proyek.nama, if k.berubah() { " •" } else { "" }))).on_hover_text(tr(match (&k.asal, k.berubah()) {
                     (_, true) => "Ada perubahan yang belum disimpan".into(),
                     (Some(p), _) => p.display().to_string(),
                     _ => "Belum disimpan sebagai berkas".into(),
-                });
-                let chip = egui::Button::new(RichText::new(k.jalur.nama()).size(12.0)).fill(Color32::TRANSPARENT).stroke(Stroke::new(1.0, tema::garis())).corner_radius(12).sense(egui::Sense::hover());
-                ui.add(chip).on_hover_text("Jalan masuk proyek ini");
+                }));
+                let chip = egui::Button::new(RichText::new(tr(k.jalur.nama())).size(12.0)).fill(Color32::TRANSPARENT).stroke(Stroke::new(1.0, tema::garis())).corner_radius(12).sense(egui::Sense::hover());
+                ui.add(chip).on_hover_text(tr("Jalan masuk proyek ini"));
                 ui.separator();
             }
             let w = &mut ui.visuals_mut().widgets.inactive;
             (w.weak_bg_fill, w.bg_stroke) = (Color32::TRANSPARENT, Stroke::NONE);
-            ui.menu_button("Berkas ▾", |ui| self.menu_berkas(ui));
-            ui.menu_button("Tampilan ▾", |ui| self.menu_tampilan(ui));
-            ui.menu_button("Demo ▾", |ui| self.menu_demo(ui));
+            ui.menu_button(tr("Berkas ▾"), |ui| self.menu_berkas(ui));
+            ui.menu_button(tr("Tampilan ▾"), |ui| self.menu_tampilan(ui));
+            ui.menu_button(tr("Demo ▾"), |ui| self.menu_demo(ui));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.label(tema::redup("Grade Control Excellence"));
                 if let Some(k) = self.ket_sibuk() {
-                    ui.label(k);
+                    ui.label(tr(k));
                     ui.spinner();
                 }
             });
@@ -315,55 +326,55 @@ impl App {
     }
     fn menu_berkas(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
-        if ui.button("Proyek baru: import data bor…").clicked() {
+        if ui.button(tr("Proyek baru: import data bor…")).clicked() {
             self.minta(Lalu::Baru, &ctx);
         }
-        if ui.button("Buka proyek…").clicked() {
+        if ui.button(tr("Buka proyek…")).clicked() {
             self.pilih_buka(&ctx);
         }
         if self.kerja.is_some() {
-            if ui.add(egui::Button::new("Simpan proyek").shortcut_text("Ctrl+S")).clicked() {
+            if ui.add(egui::Button::new(tr("Simpan proyek")).shortcut_text("Ctrl+S")).clicked() {
                 self.simpan(false, &ctx);
             }
-            if ui.button("Simpan sebagai…").clicked() {
+            if ui.button(tr("Simpan sebagai…")).clicked() {
                 self.simpan(true, &ctx);
             }
         }
         ui.separator();
         if let Some(j) = self.kerja.as_ref().map(|k| k.jalur) {
             for p in [Peran::Topo, Peran::Pit] {
-                if ui.button(format!("Import {}…", p.nama().to_lowercase())).clicked() {
+                if ui.button(tr(format!("Import {}…", p.nama().to_lowercase()))).clicked() {
                     self.pilih_lapangan(p, &ctx);
                 }
             }
-            if j == Jalur::Lanjut && ui.button("Import wireframe geologi…").clicked() {
+            if j == Jalur::Lanjut && ui.button(tr("Import wireframe geologi…")).clicked() {
                 self.pilih_wireframe(&ctx);
             }
-            if j == Jalur::Lanjut && ui.button("Import block model…").clicked() {
+            if j == Jalur::Lanjut && ui.button(tr("Import block model…")).clicked() {
                 self.pilih_blok(&ctx);
             }
             ui.separator();
         }
         if self.kerja.is_some() {
-            if ui.button("Simpan gambar tampilan (PNG)…").clicked() {
+            if ui.button(tr("Simpan gambar tampilan (PNG)…")).clicked() {
                 self.pilih_tampilan(&ctx);
             }
-            if ui.button("Layout peta…").clicked() {
+            if ui.button(tr("Layout peta…")).clicked() {
                 self.ke_tab(Tab::Lembar);
             }
             ui.separator();
         }
-        if ui.button("Buka data latihan").clicked() {
+        if ui.button(tr("Buka data latihan")).clicked() {
             self.minta(Lalu::Latihan, &ctx);
         }
         ui.separator();
-        if ui.button("Lisensi GC-Ex…").clicked() {
+        if ui.button(tr("Lisensi GC-Ex…")).clicked() {
             self.info_lisensi = true;
         }
-        if ui.button("Tentang…").clicked() {
+        if ui.button(tr("Tentang…")).clicked() {
             self.tentang = true;
         }
-        if ui.button("Keluar").clicked() {
+        if ui.button(tr("Keluar")).clicked() {
             self.minta(Lalu::Keluar, &ctx);
         }
     }
@@ -373,31 +384,32 @@ impl App {
         }
     }
     fn menu_tampilan(&mut self, ui: &mut egui::Ui) {
-        ui.menu_button("Tema", |ui| self.menu_tema(ui));
+        ui.menu_button(tr("Tema"), |ui| self.menu_tema(ui));
+        ui.menu_button(tr("Bahasa"), |ui| self.menu_bahasa(ui));
         if self.kerja.is_none() {
             return;
         }
         ui.separator();
-        if ui.button("Semua data").clicked() {
+        if ui.button(tr("Semua data")).clicked() {
             self.semua();
         }
         ui.separator();
-        ui.checkbox(&mut self.log_tampil, "Log sesi");
-        ui.checkbox(&mut self.kotak.legenda, "Legenda");
-        ui.checkbox(&mut self.kotak.kompas, "Kompas");
-        ui.checkbox(&mut self.kotak.skala, "Skala");
-        ui.checkbox(&mut self.kotak.bilah, "Bilah Sayatan");
+        ui.checkbox(&mut self.log_tampil, tr("Log sesi"));
+        ui.checkbox(&mut self.kotak.legenda, tr("Legenda"));
+        ui.checkbox(&mut self.kotak.kompas, tr("Kompas"));
+        ui.checkbox(&mut self.kotak.skala, tr("Skala"));
+        ui.checkbox(&mut self.kotak.bilah, tr("Bilah Sayatan"));
     }
 
     fn bilah_alat(&mut self, ui: &mut egui::Ui) {
         ui.horizontal_centered(|ui| {
             for (t, v, k) in [("Top", [0.0, 0.0, 1.0], "Dari atas, utara di atas"), ("Front", [0.0, -1.0, 0.0], "Dari selatan ke utara"), ("Side", [1.0, 0.0, 0.0], "Dari timur ke barat"), ("Iso", [-1.0, -1.0, 0.9], "Serong dari barat daya")] {
-                if ui.add(tema::sakelar(t, false)).on_hover_text(k).clicked() {
+                if ui.add(tema::sakelar(t, false)).on_hover_text(tr(k)).clicked() {
                     self.arah(v);
                 }
             }
             let Some(k) = &mut self.kerja else { return };
-            if ui.add(tema::sakelar("Slicer", k.potong)).on_hover_text("3D hanya menampilkan data di dalam slab sayatan").clicked() {
+            if ui.add(tema::sakelar("Slicer", k.potong)).on_hover_text(tr("3D hanya menampilkan data di dalam slab sayatan")).clicked() {
                 k.potong = !k.potong;
                 if k.potong && !matches!(k.tab, Tab::Split | Tab::Studio) {
                     k.tab = Tab::TigaD;
@@ -406,7 +418,7 @@ impl App {
                 self.catat(true, t);
             }
             let Some(k) = &mut self.kerja else { return };
-            if ui.add(tema::sakelar("Ortho", k.g.kam.orto)).on_hover_text("Tanpa perspektif: ukuran tidak mengecil karena jauh").clicked() {
+            if ui.add(tema::sakelar("Ortho", k.g.kam.orto)).on_hover_text(tr("Tanpa perspektif: ukuran tidak mengecil karena jauh")).clicked() {
                 k.g.kam.orto = !k.g.kam.orto;
             }
         });
@@ -419,14 +431,14 @@ impl App {
             let sisa = ui.available_width() - if self.log_tampil { 0.0 } else { 92.0 };
             egui::ScrollArea::horizontal().max_width(sisa).scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden).show(ui, |ui| for (t, n, ket) in TAB {
                 let on = kini == Some(t);
-                let b = egui::Button::new(if on { tema::tebal(n) } else { RichText::new(n) }).fill(if on { tema::tab() } else { Color32::TRANSPARENT }).stroke(Stroke::NONE);
-                if ui.add(b).on_hover_text(ket).clicked() {
+                let b = egui::Button::new(tr(if on { tema::tebal(n) } else { RichText::new(tr(n)) })).fill(if on { tema::tab() } else { Color32::TRANSPARENT }).stroke(Stroke::NONE);
+                if ui.add(b).on_hover_text(tr(ket)).clicked() {
                     pindah = Some((t, n));
                 }
             });
             if !self.log_tampil {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.button("Log sesi +").clicked() {
+                    if ui.button(tr("Log sesi +")).clicked() {
                         self.log_tampil = true;
                     }
                 });
@@ -464,7 +476,7 @@ impl App {
         ui.add_space(3.0);
         ui.horizontal(|ui| {
             let t = tema::tebal(if self.log_buka { "Log sesi ▾" } else { "Log sesi ▸" }).size(12.0).color(tema::kuning());
-            if ui.add(egui::Label::new(t).sense(egui::Sense::click())).on_hover_text("Buka atau lipat seluruh log sesi").clicked() {
+            if ui.add(egui::Label::new(tr(t)).sense(egui::Sense::click())).on_hover_text(tr("Buka atau lipat seluruh log sesi")).clicked() {
                 self.log_buka = !self.log_buka;
             }
             let sisa = ui.available_width() - 30.0;
@@ -474,7 +486,7 @@ impl App {
                     baris(ui, l);
                 }
             });
-            if ui.add(egui::Button::new("−").small().fill(Color32::TRANSPARENT).stroke(Stroke::NONE)).on_hover_text("Kecilkan log sesi").clicked() {
+            if ui.add(egui::Button::new("−").small().fill(Color32::TRANSPARENT).stroke(Stroke::NONE)).on_hover_text(tr("Kecilkan log sesi")).clicked() {
                 self.log_tampil = false;
             }
         });
@@ -493,11 +505,11 @@ impl App {
         ui.horizontal_centered(|ui| {
             let kecil = |t: String| tema::redup(t).size(11.5);
             let u = k.bor.unsur.get(k.unsur).map_or("tanpa assay", |u| u);
-            ui.label(kecil(format!("{} · {u} ({} lubang)", k.bor.nama, tema::angka(k.bor.lubang.len() as f64, 0))));
+            ui.label(tr(kecil(format!("{} · {u} ({} lubang)", k.bor.nama, tema::angka(k.bor.lubang.len() as f64, 0)))));
             let a = |v: f64| tema::angka(v, 1);
-            ui.label(RichText::new(k.g.kursor.map_or("E —  N —  RL —".into(), |p| format!("E {}  N {}  RL {}", a(p[0] + k.bor.offset[0]), a(p[1] + k.bor.offset[1]), a(p[2])))).size(11.5));
-            ui.label(RichText::new(k.ket_sayatan()).size(11.5));
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| ui.label(kecil("© Copyright Habil Abdillah 2026".into())));
+            ui.label(RichText::new(tr(k.g.kursor.map_or("E —  N —  RL —".into(), |p| format!("E {}  N {}  RL {}", a(p[0] + k.bor.offset[0]), a(p[1] + k.bor.offset[1]), a(p[2]))))).size(11.5));
+            ui.label(RichText::new(tr(k.ket_sayatan())).size(11.5));
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| ui.label(tr(kecil("© Copyright Habil Abdillah 2026".into()))));
         });
     }
 }
@@ -539,11 +551,11 @@ impl eframe::App for Jendela {
 
 fn kotak_galat(isi: &str) {
     eprintln!("{isi}");
-    rfd::MessageDialog::new().set_level(rfd::MessageLevel::Error).set_title("GC-Ex Drill Hole - galat").set_description(isi).show();
+    rfd::MessageDialog::new().set_level(rfd::MessageLevel::Error).set_title(tr("GC-Ex Drill Hole - galat")).set_description(isi).show();
 }
 fn main() {
     let opsi = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default().with_title(format!("GC-Ex Drill Hole native {VERSI} (tahap 4)")).with_inner_size([1600.0, 900.0]).with_min_inner_size([1000.0, 600.0]),
+        viewport: egui::ViewportBuilder::default().with_title(format!("GC-Ex Drill Hole native {VERSI}")).with_inner_size([1600.0, 900.0]).with_min_inner_size([1000.0, 600.0]),
         depth_buffer: 32,
         multisampling: render3d::MSAA as u16,
         renderer: eframe::Renderer::Wgpu,

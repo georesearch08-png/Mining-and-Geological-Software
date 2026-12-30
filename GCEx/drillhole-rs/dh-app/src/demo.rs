@@ -1,6 +1,7 @@
 //! Demo terpandu: langkah demi langkah menjalankan fungsi yang sama dengan tombolnya, di atas data latihan, mengikuti jalan masuk
 //! proyek (`demo_dh.js`). Kursor hanya menunjuk; tindakannya dijalankan langsung supaya tidak bergantung pada letak tombol.
 //! Kerangkanya diringkas dari `block-model/blockmodel-rs/bm-app/src/demo.rs`.
+use crate::bahasa::tr;
 use crate::lapor::Bagian;
 use crate::simpanan::Lalu;
 use crate::{App, Jalur, Kerja, Tab, taksir, tema};
@@ -239,13 +240,13 @@ impl App {
         let ctx = ui.ctx().clone();
         for (t, j) in [("Mulai dari nol", Jalur::Nol), ("Lanjutkan", Jalur::Lanjut)] {
             ui.label(tema::redup(format!("Demo {t}")));
-            if ui.button("Dari awal").on_hover_text("Membuka data latihan, lalu menunjukkan setiap bagian").clicked() {
+            if ui.button(tr("Dari awal")).on_hover_text(tr("Membuka data latihan, lalu menunjukkan setiap bagian")).clicked() {
                 self.minta(Lalu::Demo(j, 0), &ctx);
             }
-            ui.menu_button("Mulai dari bagian", |ui| {
+            ui.menu_button(tr("Mulai dari bagian"), |ui| {
                 let s = susun(j);
                 for (i, x) in s.iter().enumerate() {
-                    if (i == 0 || s[i - 1].bagian != x.bagian) && ui.button(x.bagian).clicked() {
+                    if (i == 0 || s[i - 1].bagian != x.bagian) && ui.button(tr(x.bagian)).clicked() {
                         self.minta(Lalu::Demo(j, i), &ctx);
                     }
                 }
@@ -253,9 +254,9 @@ impl App {
         }
         ui.separator();
         ui.horizontal(|ui| {
-            ui.label("Laju");
+            ui.label(tr("Laju"));
             for (i, x) in LAJU.iter().enumerate() {
-                if ui.selectable_label(self.laju_demo == i, x.0).clicked() {
+                if ui.selectable_label(self.laju_demo == i, tr(x.0)).clicked() {
                     self.laju_demo = i;
                 }
             }
@@ -349,6 +350,7 @@ impl App {
     fn demo_sasaran(&self, ctx: &egui::Context) -> Option<Rect> {
         let d = self.demo.as_ref()?;
         let s = d.langkah[d.ke].tunjuk.iter().rev().find(|s| s.0 <= d.t)?.1;
+        let s = tr(s);
         let lapis: Vec<egui::LayerId> = ctx.memory(|m| m.layer_ids().collect());
         ctx.graphics(|g| {
             lapis.iter().filter(|l| l.order != egui::Order::Tooltip).find_map(|l| {
@@ -390,17 +392,17 @@ impl App {
                     ui.label(tema::tebal(x.judul).size(15.0));
                     ui.label(tema::redup(x.bagian));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        kecil = ui.button(if d.kecil { "+" } else { "−" }).on_hover_text(if d.kecil { "Buka keterangan" } else { "Kecilkan" }).clicked();
-                        henti = ui.button("Berhenti").on_hover_text("Esc").clicked();
-                        lewat = ui.button("Lewati").on_hover_text("Tombol panah kanan").clicked();
-                        jeda = ui.button(if d.jeda { "Lanjut" } else { "Jeda" }).on_hover_text("Tombol spasi").clicked();
+                        kecil = ui.button(tr(if d.kecil { "+" } else { "−" })).on_hover_text(tr(if d.kecil { "Buka keterangan" } else { "Kecilkan" })).clicked();
+                        henti = ui.button(tr("Berhenti")).on_hover_text(tr("Esc")).clicked();
+                        lewat = ui.button(tr("Lewati")).on_hover_text(tr("Tombol panah kanan")).clicked();
+                        jeda = ui.button(tr(if d.jeda { "Lanjut" } else { "Jeda" })).on_hover_text(tr("Tombol spasi")).clicked();
                         if tunggu {
                             ui.spinner();
                         }
                     });
                 });
                 if !d.kecil {
-                    ui.label(x.ket);
+                    ui.label(tr(x.ket));
                     // tempatnya tetap ada supaya tinggi bilah tidak berubah saat hasilnya muncul
                     ui.label(tema::tebal(if d.teks_hasil.is_empty() { " ".into() } else { format!("Hasil: {}", d.teks_hasil) }).color(tema::aksen_tx()));
                 }
