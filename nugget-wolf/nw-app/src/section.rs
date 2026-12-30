@@ -164,7 +164,9 @@ fn gambar(p: &Painter, r: Rect, l: &Panel, tengah: [f64; 2], mpp: f64, pas: bool
         };
     }
     for (t, n) in &l.nama {
-        q.text(s(*t) + vec2(0.0, -4.0), Align2::CENTER_BOTTOM, n, FontId::proportional(8.5), tema::tx());
+        // lubang di tepi atas: namanya tetap di dalam bingkai
+        let t = s(*t) + vec2(0.0, -4.0);
+        q.text(pos2(t.x, t.y.max(f.top() + 11.0)), Align2::CENTER_BOTTOM, n, FontId::proportional(8.5), tema::tx());
     }
     for (g, n) in &l.potong {
         q.line_segment(g.map(s), Stroke::new(1.0, tema::pri()));
