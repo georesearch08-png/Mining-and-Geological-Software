@@ -10049,7 +10049,10 @@ function slBangunGrid(){const t0=performance.now(),H=slData(),L=SL.L,nl=L.length
   st.push({n:Dt.length,np:H.filter(h=>h.L[l]&&h.L[l].pres).length,nc:H.filter(h=>h.L[l]&&h.L[l].cens).length,tav:Dt.length?tm/Dt.length:0,tmin:Dt.length?tn:0,tmax:tx});
   for(let k=0;k<N;k++){if(!mask[k])continue;const a=S[l][k],xk=gx(k%nx),yk=gy(Math.floor(k/nx));let b;
    if(o.sm==='elev'&&De.length)b=Math.min(a,slIdw(De,Ie,xk,yk,code[k]));else{const t=Dt.length?slIdw(Dt,It,xk,yk,code[k]):0;b=a-Math.max(0,isFinite(t)?t:0);}S[l+1][k]=b;}}
- const vol=[];for(let l=0;l<nT;l++){let v=0;for(let k=0;k<N;k++)if(mask[k]&&isFinite(S[l][k])&&isFinite(S[l+1][k]))v+=Math.max(0,S[l][k]-S[l+1][k])*cell*cell;vol.push(v);}
+ /* volume = volume solid lapisan (slSolid): prisma per segitiga grid yang ketiga simpulnya sah, bukan sel penuh per simpul
+    (sel penuh menambah setengah sel di sepanjang tepi, sehingga laporan lebih besar dari solid yang diekspor) */
+ const vol=[];for(let l=0;l<nT;l++){let v=0;const ok=k=>mask[k]&&isFinite(S[l][k])&&isFinite(S[l+1][k]),th=k=>Math.max(0,S[l][k]-S[l+1][k]);
+  for(let j=0;j<ny-1;j++)for(let i=0;i<nx-1;i++){const a=j*nx+i,b=a+1,c=a+nx+1,d=a+nx;for(const [p,q,r] of [[a,b,c],[a,c,d]])if(ok(p)&&ok(q)&&ok(r))v+=(th(p)+th(q)+th(r))/3*cell*cell/2;}vol.push(v);}
  return {x0,y0,cell,nx,ny,mask,S,nT,hasB,H,st,vol,topo:useTopo,nf:F.length,ms:performance.now()-t0};}
 /* mesh: permukaan (terbuka) & solid lapisan (tertutup: atap + lantai + dinding batas) */
 function slPermukaan(R,Sk){const N=R.nx*R.ny,ix=new Int32Array(N).fill(-1),V=[],T=[];
