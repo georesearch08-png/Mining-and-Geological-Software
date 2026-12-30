@@ -13,6 +13,7 @@ Kasus:
   8. Batas permukaan P08 (ukuran sub-blok minimum, sub-blok 0,25 m, blok induk di tepi area, blok lebih dari 65.536 sub-blok).
   9. Batas permukaan S1-S5 lewat berkas .mdl + .str/.dtm (uji_emas/permukaan/uji_permukaan_app.py --ketat), proses tersendiri.
   10. Reporting > Pit & progres: progres dua topografi dan per desain pit pada permukaan datar (bug 0.25.2).
+  11. Ringan di laptop: saat 3D diputar peta klik ditunda dan resolusi = layar, pulih sesudah berhenti; buka proyek <= 2 gambar 3D.
 Pakai : python tools/uji/uji_regresi_dh.py [--html path/ke/index.html]   (keluar 0 bila semua LULUS, 1 bila ada GAGAL)
 Tambahkan kasus setiap perbaikan bug / fitur baru Drillhole.
 """
@@ -196,6 +197,30 @@ def kasus_ukuran_csv(pg):
         benar(r['B']) and 'dikoreksi' in r['B']['warn'] and 'dikoreksi' not in r['C']['warn'], '' if benar(r['B']) else r['B'])
 
 
+def kasus_putar_ringan(pg):
+    """11. Memutar 3D (lambat di laptop, 0.25.3): tiap bingkai menggambar seluruh data dua kali (gambar + peta klik) pada resolusi 2x.
+    Selama kamera bergerak peta klik harus ditunda dan resolusi = layar; sesudah berhenti keduanya kembali seperti semula."""
+    pg.evaluate("""(function(){var p=plotDiv._fullLayout.scene._scene.glplot,gl=p.gl,U=window.__UP={gerak:0,peta:0,lebar:0,awal:0,ulang:0,penuh:p.canvas.width};
+      /* peta klik digambar di antara awal bingkai (camera.tick) dan onrender */
+      var da=gl.drawArrays.bind(gl),ct=p.camera.tick;p.camera.tick=function(){U.awal=1;return ct.apply(this,arguments);};
+      gl.drawArrays=function(m,f,c){if(U.awal)U.peta++;return da(m,f,c);};
+      var bf=gl.bindFramebuffer.bind(gl);gl.bindFramebuffer=function(t,f){if(f&&!U.awal)U.ulang++;return bf(t,f);};
+      var o=p.onrender;p.onrender=function(){U.awal=0;U.gerak++;U.lebar=p.canvas.width;return o&&o.apply(this,arguments);};})()""")
+    k = pg.evaluate("(function(){var r=plotDiv._fullLayout.scene._scene.glplot.canvas.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2,r.width];})()")
+    pg.mouse.move(k[0], k[1]); pg.wait_for_timeout(600); pg.mouse.down()
+    for i in range(6): pg.mouse.move(k[0] + 8 * i, k[1] + 3 * i); pg.wait_for_timeout(30)
+    pg.evaluate("__UP.gerak=__UP.peta=__UP.ulang=0")
+    for i in range(6, 26): pg.mouse.move(k[0] + 8 * i, k[1] + 3 * i); pg.wait_for_timeout(30)
+    a = pg.evaluate("({gerak:__UP.gerak,ulang:__UP.ulang,peta:__UP.peta,lebar:__UP.lebar,penuh:__UP.penuh})")
+    cek('11a putar 3D: %d bingkai, %d gambar peta klik (harus 0), lebar kanvas %d (layar %d, diam %d)' % (a['gerak'], a['peta'], a['lebar'], k[2], a['penuh']),
+        a['gerak'] >= 3 and a['peta'] == 0 and a['lebar'] <= k[2] + 1 < a['penuh'])
+    cek('11d hanya lubang bor (tanpa objek tembus pandang): %d gambar kedua (harus 0)' % a['ulang'], a['ulang'] == 0)
+    pg.mouse.up(); pg.wait_for_timeout(1200)
+    b = pg.evaluate("({peta:__UP.peta,lebar:__UP.lebar,penuh:__UP.penuh})")
+    cek('11b sesudah berhenti: resolusi kembali %d (harus %d) dan peta klik digambar lagi (%d)' % (b['lebar'], b['penuh'], b['peta']),
+        b['lebar'] == b['penuh'] and b['peta'] > 0)
+
+
 def kasus_pit_progres(pg):
     """Bug 0.25.2 (30 Des 2026): komentar yang tidak ditutup di rppit.js mematikan pembacaan versi Data Spasial, sehingga Reporting > Pit &
     progres selalu gagal ("v is not defined"). Memakai kisi 100 x 100 blok 10 m dari kasus 7 dan permukaan datar RL 380, 350, dan 320."""
@@ -239,6 +264,9 @@ with sync_playwright() as pw:
         ok_m = m is not None and max(abs(m[i] - ex_m[i]) for i in range(3)) < 1e-2
         cek('3 desurvey: tegak %s, miring %s (harus [15, 0, -25.98])' % (t, m), ok_t and ok_m)
 
+        # 11. putar 3D ringan (lambat di laptop, 30 Des 2026)
+        kasus_putar_ringan(pg)
+
         # 4. simpan -> buka di profil baru
         with pg.expect_download(timeout=60000) as dl:
             pg.evaluate('SA.downloadProj()')
@@ -247,6 +275,8 @@ with sync_playwright() as pw:
         pg2.goto(P); pg2.wait_for_function('window.SA && SA.openProjFile && window.Plotly', timeout=60000); pg2.wait_for_timeout(800)
         pg2.evaluate("(function(){var i=document.createElement('input');i.type='file';i.id='ujiBuka';i.style.display='none';"
                      "i.onchange=function(){SA.openProjFile(i.files[0]);};document.body.appendChild(i);})()")
+        pg2.evaluate("""(function(){window.__nR=0;['react','newPlot'].forEach(function(k){var f=Plotly[k];Plotly[k]=function(g){if((g&&g.id||g)==='plotDiv')__nR++;return f.apply(this,arguments);};});
+          var b=SA.boot;SA.boot=function(){__nR=0;var r=b.apply(this,arguments);window.__nBuka=__nR;return r;};})()""")
         pg2.set_input_files('#ujiBuka', str(f))
         pg2.wait_for_function("document.getElementById('imp').classList.contains('off') && window.collars && collars.length>0", timeout=180000)
         pg2.wait_for_timeout(2500)
@@ -254,6 +284,9 @@ with sync_playwright() as pw:
         beda = [k for k in ('c', 'a', 'p') if A[k] != B[k]]
         cek('4 simpan (%d kB) -> buka di profil baru: collar, assay, jejak lubang identik' % (f.stat().st_size // 1024),
             not beda and not err2, 'berbeda: %s; galat: %s' % (beda, err2[:2]) if beda or err2 else '')
+
+        nb = pg2.evaluate('window.__nBuka')
+        cek('11c buka proyek: 3D digambar %s kali selama pembukaan (harus <= 2)' % nb, nb is not None and 1 <= nb <= 2)
 
         # 5. export .mdl kerangka AOI -> header >= 10 tingkat octree, baca ulang identik
         pg.evaluate("""(function(){uiTab('BM');var x=collars.map(function(c){return c[1];}),y=collars.map(function(c){return c[2];});
