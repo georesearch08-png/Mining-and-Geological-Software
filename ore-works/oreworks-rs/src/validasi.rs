@@ -279,6 +279,12 @@ pub fn vg_guess(k: &str, tb: &Csv, tpl: &HashMap<String, String>) -> Vec<String>
     if k == "assay" {
         set(&mut m, &rx.au, "au", None);
         set(&mut m, &R.au, "au", Some(&|i: usize| i > 2));
+        // tanpa kolom emas: kolom pertama yang judulnya nama unsur (Ni, Cu_pct, ...) menjadi kadar utama
+        if !ada(&m, "au") {
+            if let Some(i) = tb.hd0.iter().enumerate().position(|(i, h)| m[i].is_empty() && crate::unsur::utama_dari_judul(h).is_some()) {
+                m[i] = "au".into();
+            }
+        }
         set(&mut m, &R.sid, "sid", None);
         let numr = |i: usize| -> bool {
             let (mut n, mut c) = (0usize, 0usize);

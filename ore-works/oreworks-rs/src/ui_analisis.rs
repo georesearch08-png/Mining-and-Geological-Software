@@ -941,7 +941,7 @@ fn panel_env(ui: &mut egui::Ui, a: &mut StateAnalisis, origin: [f64; 3]) {
     if a.env != e0 && a.env_auto {
         a.paksa_env = true;
     }
-    ui.label(RichText::new(format!("Envelope GT ≥ {} g/t·m · {} domain (adaptif) · {}", ogf(a.env.gt, 3), a.lapis.env.len(), a.env_ket)).small().color(crate::tema::redup()));
+    ui.label(RichText::new(format!("Envelope GT ≥ {} g/t·m · {} domain (adaptif) · {}", ogf(a.env.gt, 3), a.lapis.env.len(), a.env_ket).replacen("g/t·m", &crate::ui_unsur::gtu(), 1)).small().color(crate::tema::redup()));
     ui.separator();
     let rows = an::tabel_env(&a.lapis.env, origin);
     egui::Grid::new("tenv").striped(true).num_columns(8).spacing([14.0, 4.0]).show(ui, |ui| {

@@ -1085,6 +1085,7 @@ impl eframe::App for App {
         self.demo_tick(&ctx);
         self.pf_tick(&ctx);
         self.terima(frame);
+        self.ue_segarkan_utama();
         self.jadwalkan(&ctx);
         if self.perlu_pas && self.batas_tampil().is_some() && self.sibuk() == 0 {
             self.perlu_pas = false;

@@ -346,3 +346,21 @@ fn kadar_negatif_ditandai() {
     let iss: Vec<(usize, usize, &str)> = r["assay"].iss.iter().filter(|q| q.c == 3).map(|q| (q.r, q.c, q.rule)).collect();
     assert_eq!(iss, [(1, 3, "Nilai negatif: dibaca tanpa assay"), (2, 3, "Nilai negatif: dibaca batas deteksi"), (3, 3, "Nilai negatif: dibaca tanpa assay")]);
 }
+
+/// Kadar utama mengikuti data: tanpa kolom emas, kolom unsur pertama (Ni) menjadi kadar utama dan dataset
+/// mengenali nama serta satuannya dari judul kolom di tabel mentah; data emas tetap tanpa penanda.
+#[test]
+fn kadar_utama_mengikuti_data() {
+    let tabel = |hd: &[&str]| Csv { sep: '.', hd: hd.iter().map(|h| h.to_lowercase()).collect(), hd0: hd.iter().map(|s| s.to_string()).collect(), rows: vec![vec!["L1", "0", "2", "LIM", "0.8", "45"].iter().map(|s| s.to_string()).collect()] };
+    let peta = |hd: &[&str]| vg_guess("assay", &tabel(hd), &HashMap::new());
+    assert_eq!(peta(&["Hole_ID", "From", "To", "Code", "Ni_pct", "Fe"])[3..], ["oth", "au", "el"]);
+    // emas tetap menang walau ada unsur lain di depannya
+    assert_eq!(peta(&["Hole_ID", "From", "To", "Code", "Ni", "Au"])[3..], ["oth", "el", "au"]);
+    let ds = |hd: &[&str]| {
+        let j = json!({"nm": "A", "raw": {"kind": "auto", "t": {"assay": {"name": "a.csv", "tb": {"hd0": hd, "rows": [], "sep": "."}, "map": peta(hd)}}}});
+        oreworks::model::dataset_dari(&oreworks::format::V::dari_json(&j), [0.0; 3]).utama
+    };
+    assert_eq!(ds(&["Hole_ID", "From", "To", "Code", "Ni_pct", "Fe"]), Some(("Ni".to_string(), "%".to_string())));
+    assert_eq!(ds(&["Hole_ID", "From", "To", "Code", "Ni", "Au"]), None);
+    assert_eq!(oreworks::model::dataset_dari(&oreworks::format::V::dari_json(&json!({"nm": "A"})), [0.0; 3]).utama, None);
+}

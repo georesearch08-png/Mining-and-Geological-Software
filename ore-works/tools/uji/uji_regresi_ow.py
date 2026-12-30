@@ -20,6 +20,8 @@ Kasus (data sintetis dibuat di folder sementara; tidak ada data nyata):
   13. Desurvey minimum curvature (bawaan dialog impor): titik akhir lubang = rumus baku yang dihitung terpisah;
       pilihan Tangent memberi hasil cara lama                                                    (fitur 0.40.7).
   14. Komposit: Ekspor XYZ memberi titik tengah tiap komposit di lintasan lubang (E, N, RL)      (fitur 0.40.7).
+  15. Kadar utama mengikuti data: assay tanpa kolom emas (Ni, Fe) dipetakan sendiri dengan Ni sebagai kadar utama,
+      dan label memakai "Ni (%)" / "%·m", bukan "Au (g/t)"; data emas tetap "Au (g/t)"         (fitur 0.40.7).
 
 Pakai : python tools/uji/uji_regresi_ow.py [--html path/ke/index.html]
 Perlu : playwright + chromium (python -m playwright install chromium).
@@ -329,6 +331,22 @@ async def k11_inggris(br, GC):
     return ok, {'sisa': sisa[:25], 'jumlah sisa': len(sisa), 'teks': len(teks), 'kompas': kompas, 'nama': nama, 'galat': g[:3]}
 
 
+async def k15_kadar_utama(br, GC):
+    c = tulis('ni_collar.csv', [['Hole_ID', 'Easting', 'Northing', 'RL', 'Total_depth'], ['LT_01', 1000, 2000, 250, 6]])
+    a = tulis('ni_assay.csv', [['Hole_ID', 'From', 'To', 'Ni', 'Fe'], ['LT_01', 0, 2, 0.8, 45], ['LT_01', 2, 4, 1.9, 20], ['LT_01', 4, 6, 1.2, 12]])
+    baca = "()=>({nm:UNM(),ns:UNS(),gtu:UGTU(),sat:USAT(' '),au:DS[0]?[...DS[0].holes[0].au]:[],opsi:document.getElementById('uel').options[0].textContent,peta:DS[0]&&DS[0].raw?DS[0].raw.t.assay.map:[]})"
+    ctx = await br.new_context(viewport={'width': 1400, 'height': 900}); pg, er = await buka(ctx)
+    await impor(pg, {'collar': c, 'assay': a}, 'Laterit')
+    n = await pg.evaluate(baca); g = await galat(pg, er); await ctx.close()
+    # data emas tidak berubah
+    ctx = await br.new_context(viewport={'width': 1400, 'height': 900}); pg, er = await buka(ctx)
+    await impor(pg, GC, 'GC')
+    e = await pg.evaluate(baca); g += await galat(pg, er); await ctx.close()
+    ok = n['nm'] == 'Ni (%)' and n['ns'] == 'Ni' and n['gtu'] == '%·m' and n['sat'] == ' %' and n['au'] == [0.8, 1.9, 1.2] and n['opsi'] == 'Ni (kadar bawaan)' and n['peta'][3:] == ['au', 'el'] \
+        and e['nm'] == 'Au (g/t)' and e['ns'] == 'Au' and e['gtu'] == 'g/t·m' and e['opsi'] == 'Au (kadar bawaan)' and not g
+    return ok, {'ni': n, 'emas': {k: e[k] for k in ('nm', 'ns', 'gtu', 'opsi')}, 'galat': g[:3]}
+
+
 async def k12_kode_negatif(br):
     c = tulis('neg_collar.csv', [['Hole_ID', 'Easting', 'Northing', 'RL', 'Total_depth'], ['GC_90', 1000, 2000, 250, 10]])
     a = tulis('neg_assay.csv', [['Hole_ID', 'From', 'To', 'Au', 'Cu_ppm'], ['GC_90', 0, 2, 0.01, 5], ['GC_90', 2, 4, -1, -1],
@@ -410,7 +428,8 @@ async def main():
                  ('11 bahasa Inggris lengkap', lambda: k11_inggris(br, GC)),
                  ('12 kadar negatif di atas kadar terkecil = kode tanpa assay', lambda: k12_kode_negatif(br)),
                  ('13 desurvey minimum curvature', lambda: k13_desurvey(br)),
-                 ('14 komposit Ekspor XYZ', lambda: k14_komposit_xyz(br, GC))]
+                 ('14 komposit Ekspor XYZ', lambda: k14_komposit_xyz(br, GC)),
+                 ('15 kadar utama mengikuti data (Ni %)', lambda: k15_kadar_utama(br, GC))]
         for nm, fn in jalur:
             try:
                 r = await fn()
