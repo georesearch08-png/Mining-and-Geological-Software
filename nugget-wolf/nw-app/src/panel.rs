@@ -883,7 +883,7 @@ impl App {
                         ada = true;
                         // nomor pass dari kriging aplikasi ini = urutan di parameternya
                         let mentok = self.krig.as_ref().and_then(|p| p.domain.get(&d.nama)?.pas.get(k.pas.as_ref()?.parse::<usize>().ok()?.checked_sub(1)?)).is_some_and(|p| p.maks == MAKS);
-                        let saran = if mentok && k.putusan == Putusan::TerlaluBeragam { "Batas 40 komposit sudah terpakai. Naikkan maksimum per lubang, atau periksa nugget dan range variogram." } else { k.putusan.saran() };
+                        let saran = if mentok && k.putusan == Putusan::TerlaluBeragam { "Batas 40 komposit sudah terpakai. Naikkan maksimum per lubang, atau periksa nugget dan range variogram." } else { k.putusan.saran_sesudah(self.krig.is_some() && self.krig_setel) };
                         ui.label(format!("• {n}: {}. {saran}", k.putusan.teks().to_lowercase()));
                     }
                     if k.bias().abs() > 0.05 {

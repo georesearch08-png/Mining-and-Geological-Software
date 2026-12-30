@@ -117,3 +117,12 @@ fn acuan_simulasi() {
     let l = nw_core::lapor::blok(&b, &t, &h, Some(&s));
     assert!(l.lines().all(|l| l.split(',').count() == 14) && l.lines().count() == b.len() + 1);
 }
+
+/// Sesudah Setel otomatis, pass yang masih terlalu beragam tidak lagi disuruh menambah maksimum komposit: itu sudah dicoba semua.
+#[test]
+fn saran_sesudah_setel() {
+    let s = Putusan::TerlaluBeragam.saran_sesudah(true);
+    assert!(s.contains("per lubang") && s.contains("radius") && !s.starts_with("Tambah jumlah maksimum"));
+    assert_eq!(Putusan::TerlaluBeragam.saran_sesudah(false), Putusan::TerlaluBeragam.saran());
+    assert_eq!(Putusan::TerlaluHalus.saran_sesudah(true), Putusan::TerlaluHalus.saran());
+}

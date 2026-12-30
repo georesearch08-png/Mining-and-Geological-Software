@@ -191,6 +191,8 @@ pub struct App {
     pub b_buatan: bool,
     /// parameter kriging terakhir; None = kadar dari CSV
     pub krig: Option<Par>,
+    /// kriging terakhir dijalankan dengan Setel otomatis
+    pub krig_setel: bool,
     /// data bor mentah dan cara membuat kompositnya
     pub bor: DataBor,
     pub opsi_kom: OpsiKomposit,
@@ -245,6 +247,7 @@ impl App {
             langkah: 16,
             b_buatan: false,
             krig: None,
+            krig_setel: false,
             bor: DataBor::default(),
             opsi_kom: OpsiKomposit::default(),
             cat_bor: None,
@@ -468,7 +471,7 @@ impl App {
             }
         }
         match Kriging::siapkan(&self.k.isi, &self.b.isi, &self.tanda, &self.par, setel) {
-            Ok(k) => (self.kerja, self.langkah, self.pesan) = (Some(Kerja::Kriging(Box::new(k))), 64, None),
+            Ok(k) => (self.kerja, self.langkah, self.pesan, self.krig_setel) = (Some(Kerja::Kriging(Box::new(k))), 64, None, setel),
             Err(e) => self.gagal(e),
         }
     }
@@ -742,7 +745,7 @@ mod uji {
         assert!(!a.siap());
         a.mulai_kriging(true);
         tuntas(&mut a);
-        assert!(a.b.isi.len() == luar && a.hasil.is_some() && !a.basi && a.tab == Tab::Kalibrasi && !a.krig_lama());
+        assert!(a.b.isi.len() == luar && a.hasil.is_some() && !a.basi && a.tab == Tab::Kalibrasi && !a.krig_lama() && a.krig_setel);
         // laporan simulasi dari aplikasi memakai parameter yang sudah disetel
         assert_ne!(a.par.domain["VN_01"].pas[0].maks, 16);
         a.mulai_simulasi();
@@ -758,7 +761,7 @@ mod uji {
         assert!(a.sim.is_none());
         // data berubah di tengah jalan: hitungan dihentikan
         a.mulai_kriging(false);
-        assert!(a.kerja.is_some() && a.b.isi.len() < luar);
+        assert!(a.kerja.is_some() && !a.krig_setel && a.b.isi.len() < luar);
         a.data_berubah();
         assert!(a.kerja.is_none());
     }
