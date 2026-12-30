@@ -238,6 +238,7 @@ jobs:
           $z = (Get-ChildItem dist-bmrs/*.zip | Select-Object -First 1).FullName; if (-not $z) { throw "zip native tidak ada" }
           ($f, $z | ForEach-Object { (Get-FileHash $_ -Algorithm SHA256).Hash.ToLower() + "  " + (Split-Path $_ -Leaf) }) | Set-Content -Encoding ascii dist/SHA256SUMS.txt
           gh release view $tag *> $null
-          if ($LASTEXITCODE -ne 0) { gh release create $tag --target $env:GITHUB_SHA --title "GC-Ex Block Model HA $v" --latest=false --generate-notes; if ($LASTEXITCODE -ne 0) { throw "membuat Release gagal" } }
-          gh release upload $tag $f $z dist/SHA256SUMS.txt --clobber
-          if ($LASTEXITCODE -ne 0) { throw "mengunggah berkas Release gagal" }
+          # Release di repo ini terkunci begitu terbit (immutable): berkas dikirim sekaligus saat Release dibuat, dan Release yang sudah ada dibiarkan
+          if ($LASTEXITCODE -eq 0) { Write-Host "::warning::Release $tag sudah ada dan tidak diubah; naikkan versi bila isi installer berubah"; exit 0 }
+          gh release create $tag $f $z dist/SHA256SUMS.txt --target $env:GITHUB_SHA --title "GC-Ex Block Model HA $v" --latest=false --generate-notes
+          if ($LASTEXITCODE -ne 0) { throw "menerbitkan Release gagal" }
