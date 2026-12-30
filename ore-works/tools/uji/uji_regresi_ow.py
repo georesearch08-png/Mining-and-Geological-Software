@@ -19,6 +19,7 @@ Kasus (data sintetis dibuat di folder sementara; tidak ada data nyata):
       Pilihan impor "Separuh batas deteksi": nilai di bawah deteksi dibaca 1/2 DL            (fitur 0.40.7).
   13. Desurvey minimum curvature (bawaan dialog impor): titik akhir lubang = rumus baku yang dihitung terpisah;
       pilihan Tangent memberi hasil cara lama                                                    (fitur 0.40.7).
+  14. Komposit: Ekspor XYZ memberi titik tengah tiap komposit di lintasan lubang (E, N, RL)      (fitur 0.40.7).
 
 Pakai : python tools/uji/uji_regresi_ow.py [--html path/ke/index.html]
 Perlu : playwright + chromium (python -m playwright install chromium).
@@ -373,6 +374,23 @@ async def k13_desurvey(br):
     return ok, {**hasil, 'harap_mc': mc, 'harap_tangent': tg}
 
 
+async def k14_komposit_xyz(br, GC):
+    ctx = await br.new_context(viewport={'width': 1400, 'height': 900}); pg, er = await buka(ctx)
+    await impor(pg, GC, 'GC')
+    r = await pg.evaluate("()=>{document.getElementById('kmsave').click();return {xyz:KM.csvXyz(),csv:KM.csv(),tombol:!!document.getElementById('kmxyz')}}")
+    g = await galat(pg, er); await ctx.close()
+    brs = [l.split(',') for l in r['xyz'].strip().split('\r\n')]
+    salah = []
+    for b in brs[1:]:
+        i = int(b[0].split('_')[1]); m = (float(b[1]) + float(b[2])) / 2   # lubang GC_i: dip -60, azimuth 90
+        harap = [1000 + i * 12 + m * math.cos(math.radians(60)), 2000 + (i % 3) * 10, 250 - m * math.sin(math.radians(60))]
+        if any(abs(float(b[3 + j]) - harap[j]) > 0.06 for j in range(3)):
+            salah.append([b[:6], harap])
+    ok = (r['tombol'] and brs[0][:7] == ['HoleID', 'From', 'To', 'X', 'Y', 'Z', 'Status'] and len(brs) > 8
+          and len(brs) == len(r['csv'].strip().split('\r\n')) and not salah and not g)
+    return ok, {'baris': len(brs), 'kepala': brs[0], 'salah': salah[:3], 'galat': g}
+
+
 async def main():
     print(f'Uji regresi Ore Works: {HTML}')
     GC, EK = data_kampanye(); DR = data_drape(); BK = data_bukit()
@@ -391,7 +409,8 @@ async def main():
                  ('10 tampilan ringkas', lambda: k10_ringkas(br, GC)),
                  ('11 bahasa Inggris lengkap', lambda: k11_inggris(br, GC)),
                  ('12 kadar negatif di atas kadar terkecil = kode tanpa assay', lambda: k12_kode_negatif(br)),
-                 ('13 desurvey minimum curvature', lambda: k13_desurvey(br))]
+                 ('13 desurvey minimum curvature', lambda: k13_desurvey(br)),
+                 ('14 komposit Ekspor XYZ', lambda: k14_komposit_xyz(br, GC))]
         for nm, fn in jalur:
             try:
                 r = await fn()
