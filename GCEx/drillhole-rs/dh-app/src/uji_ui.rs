@@ -794,3 +794,23 @@ fn layout_dari_tampilan_terakhir() {
     m.klik("Layout");
     assert!(m.ada("Tidak berskala"));
 }
+
+/// Gerbang: syarat dulu, lalu kunci lisensi; proyek tidak bisa dibuka sebelum keduanya.
+#[test]
+fn syarat_dan_lisensi_menjaga_pintu() {
+    use dh_core::lisensi::{Penyimpan, kunci_publik, syarat_disetujui};
+    let d = std::env::temp_dir().join(format!("dhgerbang_{}", std::process::id()));
+    let mut m = Meja::baru();
+    let p = Penyimpan::dengan(&d, "AAAA-BBBB-CCCC-DDDD".into(), kunci_publik(), Box::new(|| "2027-01-05".into()));
+    m.a.lisensi = Some(crate::gerbang::Lisensi { p, appdata: d.clone(), teks: String::new(), pesan: None });
+    m.a.hitung_gerbang();
+    assert!(!m.ada("Dari mana proyek ini dimulai?"));
+    m.klik("Setuju");
+    assert!(syarat_disetujui(&d));
+    assert!(m.ada("AAAA-BBBB-CCCC-DDDD") && !m.ada("Dari mana proyek ini dimulai?") && !m.ada("Batal"));
+    m.a.lisensi.as_mut().unwrap().teks = "GCEX1.bukan.kunci".into();
+    m.klik("Aktifkan");
+    assert!(m.ada("Isi kunci rusak (salah salin?)."));
+    assert_eq!(m.a.gerbang, crate::gerbang::Gerbang::Aktivasi);
+    std::fs::remove_dir_all(d).unwrap();
+}

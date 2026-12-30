@@ -3,6 +3,7 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 mod awal;
 mod blok;
+mod gerbang;
 mod grafik;
 mod kamera;
 mod lapor;
@@ -136,11 +137,16 @@ pub struct App {
     /// untuk menggambar lembar di luar layar; kosong di uji tanpa jendela
     pub gpu: Option<eframe::egui_wgpu::RenderState>,
     pub potretan: Option<lembar::Potretan>,
+    pub gerbang: gerbang::Gerbang,
+    /// kosong = lisensi tidak diperiksa
+    pub lisensi: Option<gerbang::Lisensi>,
+    pub info_lisensi: bool,
+    pub ganti_kunci: bool,
 }
 
 impl Default for App {
     fn default() -> Self {
-        App { awal: Default::default(), kerja: None, meja: Default::default(), kotak: Kotak { legenda: true, kompas: true, skala: true, bilah: true }, log_tampil: true, log_buka: false, panel_data: false, log: vec![], tentang: false, layar: egui::Rect::NOTHING, tinggi_bilah: 42.0, geser: [egui::Vec2::ZERO; 2], gpu: None, potretan: None }
+        App { awal: Default::default(), kerja: None, meja: Default::default(), kotak: Kotak { legenda: true, kompas: true, skala: true, bilah: true }, log_tampil: true, log_buka: false, panel_data: false, log: vec![], tentang: false, layar: egui::Rect::NOTHING, tinggi_bilah: 42.0, geser: [egui::Vec2::ZERO; 2], gpu: None, potretan: None, gerbang: Default::default(), lisensi: None, info_lisensi: false, ganti_kunci: false }
     }
 }
 
@@ -218,6 +224,9 @@ impl App {
     }
 
     pub fn lukis(&mut self, ui: &mut egui::Ui) {
+        if self.gerbang != gerbang::Gerbang::Buka {
+            return self.ui_gerbang(ui);
+        }
         self.awal_detak(ui.ctx());
         self.detak(ui.ctx());
         self.detak_tampilan(ui.ctx());
@@ -259,6 +268,7 @@ impl App {
             ui.label(tema::redup("© Copyright Habil Abdillah 2026"));
         });
         self.tentang = buka;
+        self.ui_info_lisensi(&ui.ctx().clone());
     }
 
     fn bilah_atas(&mut self, ui: &mut egui::Ui) {
@@ -338,6 +348,9 @@ impl App {
             self.minta(Lalu::Latihan, &ctx);
         }
         ui.separator();
+        if ui.button("Lisensi GC-Ex…").clicked() {
+            self.info_lisensi = true;
+        }
         if ui.button("Tentang…").clicked() {
             self.tentang = true;
         }
@@ -527,8 +540,10 @@ fn main() {
         if let Some(rs) = &cc.wgpu_render_state {
             render3d::pasang(rs);
         }
+        let mut app = App { gpu: cc.wgpu_render_state.clone(), lisensi: gerbang::Lisensi::komputer_ini(), ..Default::default() };
+        app.hitung_gerbang();
         Ok(Box::new(Jendela {
-            app: App { gpu: cc.wgpu_render_state.clone(), ..Default::default() },
+            app,
             #[cfg(feature = "potret")]
             potret: potret::Potret::dari_argumen(),
         }))
