@@ -5,6 +5,7 @@ import struct
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -268,3 +269,50 @@ def test_bench_summary_blok_induk_dibagi_per_irisan(cache_env):
             k = int(np.ceil((z[i] - sz[i] / 2 + (q + .5) * 2.5) / 2.5 - 1e-9) - 1)
             harap[k] = harap.get(k, 0.0) + vol[i] / nz
     assert halus == pytest.approx(harap, rel=1e-12)
+
+
+@pytest.mark.parametrize("des", [b"", b"Model fiktif"])
+def test_kepala_berdeskripsi(cache_env, des):
+    """Audit 30 Des 2026: teks deskripsi model sesudah nama dulu membuat header ditolak."""
+    f, g = cache_env / "uji.mdl", cache_env / "des.mdl"
+    blocks = make_mdl(f)
+    b = f.read_bytes()
+    q = b.index(b"uji.mdl\0") + 8
+    g.write_bytes(b[:q] + des + b[q:])
+    H = M.read_header(g)
+    assert [a["name"] for a in H["attrs"]] == ["au", "rock", "pass", "ox", "kelas"] and H["root"] == list(RT)
+    assert M.build_cache(g)["n"] == len(blocks)
+    c, _ = M.open_cache(g)
+    o = io.BytesIO()
+    M.write_subset(c, M.select(c), o)
+    assert o.getvalue() == g.read_bytes()
+
+
+def test_berotasi_ditolak_dengan_pesan_jelas(cache_env):
+    f = cache_env / "uji.mdl"
+    make_mdl(f)
+    f.write_bytes(f.read_bytes().replace(b"Version 4.0\n", b"Version 4.0\nRotated\n", 1))
+    with pytest.raises(ValueError, match="berotasi"):
+        M.read_header(f)
+
+
+def test_banyak_teks_kategori_tetap_cepat(tmp_path, monkeypatch):
+    """Audit 30 Des 2026: tiap teks baru membuat seluruh sisa potongan diperiksa ulang, jadi berkas dengan puluhan ribu teks macet.
+    Banyaknya record yang diperiksa harus sebanding dengan banyaknya blok, bukan blok x teks."""
+    monkeypatch.setenv("GCEX_CACHE", str(tmp_path / "cache"))
+    f = tmp_path / "teks.mdl"
+    make_mdl(f, n=1)
+    b, n = f.read_bytes(), 40000
+    H = M.read_header(f)
+    rek = [struct.pack(">IIdi", 0x23, 0, 1.0, -(k + 1)) + b"T%d\0" % k + struct.pack(">ii", 0, 1) for k in range(n)]
+    f.write_bytes(b[:H["data"]] + b"".join(rek) + M.END_MARK)
+    periksa, asli = [0], np.frombuffer
+
+    def hitung(*a, **k):
+        r = asli(*a, **k)
+        periksa[0] += len(r)
+        return r
+    monkeypatch.setattr(M.np, "frombuffer", hitung)
+    m = M.build_cache(f)
+    assert m["n"] == n and len(m["dicts"]["1"]) == n and m["dicts"]["1"][str(n)] == f"T{n - 1}"
+    assert periksa[0] < 100 * n

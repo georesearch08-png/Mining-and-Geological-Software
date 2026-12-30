@@ -304,12 +304,16 @@ fn parse_kepala(u: &[u8], nama_berkas: &str) -> Result<KepalaMdl, Gagal> {
     if p >= l {
         return Err(Gagal::Kurang);
     }
+    if u[p..].starts_with(b"Rotated\n") {
+        return Err(Gagal::Galat(format!("{nama_berkas}: model .mdl ini berotasi; rotasi belum didukung.")));
+    }
     if u[p] == 0 {
         p += 1;
     }
     let nm0 = p;
     let (nm, np) = b.str0(p)?;
-    p = np + 1;
+    // deskripsi model
+    p = b.str0(np)?.1;
     if p + 12 + 72 + 8 > l {
         return Err(Gagal::Kurang);
     }

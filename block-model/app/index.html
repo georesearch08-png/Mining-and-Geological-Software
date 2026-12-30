@@ -14156,15 +14156,16 @@ SA.mdlParseHead=function(u,N,fname){var dv=new DataView(u.buffer,u.byteOffset,u.
   var str=function(p){var e=p;while(e<L&&u[e]!==0)e++;if(e>=L)more();return{s:td.decode(u.subarray(p,e)),p:e+1};};
   if(td.decode(u.subarray(0,19))!=='### Block Model ###')throw new Error(fname+': bukan file block model Surpac (.mdl).');
   var p=u.indexOf(10,0)+1;p=u.indexOf(10,p)+1;var ver=td.decode(u.subarray(20,p-1));if(!/Version\s*4/.test(ver))throw new Error(fname+': versi '+ver+' belum didukung (yang didukung: Version 4.0).');
-  if(u[p]===0)p++;var nm0=p,nm=str(p);p=nm.p+1;need(p,12+72+8);p+=12;
+  if(td.decode(u.subarray(p,p+8))==='Rotated\n')throw new Error(fname+': model .mdl ini berotasi; rotasi belum didukung.');
+  if(u[p]===0)p++;var nm0=p,nm=str(p);p=str(nm.p).p;/* deskripsi model */need(p,12+72+8);p+=12;
   var D=[];for(var i=0;i<9;i++)D.push(dv.getFloat64(p+i*8));p+=72;var O=[D[0],D[1],D[2]],RT=[D[3],D[4],D[5]],EX=[D[6],D[7],D[8]];
   var rot=dv.getInt32(p),na=dv.getInt32(p+4);p+=8;if(!(na>0&&na<500))throw new Error('Header .mdl tidak dikenali (jumlah atribut '+na+').');
   if(!(RT[0]>0&&RT[1]>0&&RT[2]>0&&EX[0]>0))throw new Error('Header .mdl tidak dikenali (ukuran model).');
   /* daftar atribut: web-src/mdlattr.js (dipakai juga GC-Ex Drillhole) */var R=mdlAttrs(u,p,na),A=R.A;p=R.p;
   p+=4;need(p,0);var ST=A.filter(function(a){return !a.calc;}),recMin=8;ST.forEach(function(a){recMin+=a.type===3||a.type===1?4:8;});
   return{name:nm.s.replace(/\.mdl$/i,''),fname:fname,N:N,origin:O,root:RT,extent:EX,rot:rot,attrs:A,stored:ST,data:p,recMin:recMin,estN:Math.round((N-p)/recMin),hraw:u.slice(0,p),nmA:nm0,nmB:nm.p-1};};
-/* L = banyaknya tingkat octree menurut header (int32 kedua sesudah nama model); sub-blok minimum = akar / 2^L. 0 = tidak terbaca */
-SA.mdlLv=function(h,nmB){if(!h||!(h.length>=nmB+10))return 0;var q=nmB+6,l=((h[q]<<24)|(h[q+1]<<16)|(h[q+2]<<8)|h[q+3]);return l>0&&l<32?l:0;};
+/* L = banyaknya tingkat octree menurut header (int32 ketiga sesudah nama dan deskripsi model; yang kedua = tingkat blok induk); sub-blok minimum = akar / 2^L. 0 = tidak terbaca */
+SA.mdlLv=function(h,nmB){if(!h)return 0;var q=nmB+1;while(q<h.length&&h[q]!==0)q++;q+=9;if(!(h.length>=q+4))return 0;var l=((h[q]<<24)|(h[q+1]<<16)|(h[q+2]<<8)|h[q+3]);return l>0&&l<32?l:0;};
 /* atribut yang dibutuhkan atribut kalkulasi */
 SA.mdlDeps=function(H,keep){var set={};keep.forEach(function(k){set[k]=1;});var A=H.attrs,ch=true;
   while(ch){ch=false;A.forEach(function(a){if(a.calc&&set[a.name]){try{SA.mdlExpr(a.expr,A).vars.forEach(function(v){if(!set[v]){set[v]=1;ch=true;}});}catch(e){}}});}
@@ -15588,7 +15589,7 @@ body.dark #imp .sb{background:var(--pr)!important;color:#11151d!important}
 
 </style>
 <script id="gxBrandJs">
-window.GCEX_APP='bm';window.GCEX_VER='0.24.129';
+window.GCEX_APP='bm';window.GCEX_VER='0.24.130';
 /* ================= GC-Ex 0.19: identitas visual bersama + nama project site =================
    GCEX_APP ('bm' | 'dh') ditulis oleh skrip build di depan file ini.
    - logo dua baris (GC-Ex / BLOCK MODEL | DRILL HOLE ULTIMATE), lebar kedua baris disamakan

@@ -82,3 +82,18 @@ fn mdl_ditulis_sama_dengan_html() {
     let teks = |m: &Model| (0..m.n).map(|i| m.kat["klasifikasi"].teks(i).unwrap().to_string()).collect::<Vec<_>>();
     assert_eq!(teks(&b), teks(&m));
 }
+
+/// Audit 30 Des 2026: atribut hasil estimasi ditambahkan ke berkas yang modelnya punya deskripsi; letak jumlah atribut ikut bergeser.
+#[test]
+fn mdl_berdeskripsi_ditambah_atribut() {
+    let b = std::fs::read(di("mini.mdl")).unwrap();
+    let q = blok::baca(&di("mini.mdl")).unwrap().mdl["nmB"].as_u64().unwrap() as usize + 1;
+    let f = std::env::temp_dir().join(format!("dh_{}_deskripsi.mdl", std::process::id()));
+    std::fs::write(&f, [&b[..q], b"Model fiktif", &b[q..]].concat()).unwrap();
+    let mut m = blok::baca(&f).unwrap();
+    isi(&mut m);
+    std::fs::write(&f, tulis(&m, m.n, "20261230").unwrap().isi).unwrap();
+    let h = blok::baca(&f).unwrap();
+    std::fs::remove_file(&f).unwrap();
+    assert_eq!((h.n, &h.x, &h.num["au_final"]), (m.n, &m.x, &m.num["au_final"]));
+}

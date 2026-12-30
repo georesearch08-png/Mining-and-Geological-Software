@@ -18,7 +18,7 @@ Kasus:
 Pakai : python tools/uji/uji_regresi_bm.py [--html path/ke/index.html]   (keluar 0 bila semua LULUS, 1 bila ada GAGAL)
 Tambahkan kasus setiap perbaikan bug / fitur baru Block Model.
 """
-import json, math, random, re, shutil, subprocess, sys, tempfile, time, urllib.request
+import json, math, random, re, shutil, struct, subprocess, sys, tempfile, time, urllib.request
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -181,6 +181,31 @@ def kasus_p08(pg):
             '' if ok else r)
 
 
+def kepala_surpac(b, des):
+    """Kepala .mdl seperti berkas nyata: deskripsi model sesudah nama, lalu tiga int32 1, tingkat blok induk (7), tingkat minimum (10)."""
+    q = b.index(b'.mdl\0') + 5
+    return b[:q] + des + b'\0' + struct.pack('>3i', 1, 7, 10) + b[q + 13:]
+
+
+def kasus_kepala_mdl(pg):
+    """Bug kepala .mdl (audit 30 Des 2026): model berdeskripsi ditolak ("Header .mdl tidak dikenali"), dan tingkat minimum diambil dari
+    int32 kedua (tingkat blok induk), bukan ketiga, sehingga blok induk di tepi area hilang. Versi 0.24.129 gagal di semuanya.
+    Jawabannya sama dengan jawaban_p08.json: hanya kepala berkasnya yang diubah."""
+    d = ROOT / 'uji_emas' / 'permukaan'
+    J = json.loads((d / 'jawaban_p08.json').read_text(encoding='utf-8'))
+    dekat = lambda a, b: abs(a - b) <= 1e-9 * max(1.0, abs(b))
+    for k in [k for k in J['kasus'] if k['nama'] in ('4c blok induk 48 m, pusatnya di luar area', '4a header .mdl')]:
+        for des in (b'', b'Model fiktif'):
+            h, b = k['harap'], kepala_surpac((d / (k['model'] + '.mdl')).read_bytes(), des)
+            r = pg.evaluate(P08, {'k': k, 'nama': k['model'], 'bytes': list(b), 'asal': J['asal']})
+            ok = 'galat' not in r and r['dimuat'] == h['dimuat'] and dekat(r['volume'], h['volume']) and r['ukuran'] == h['ukuran'] and r['asal'] == 'header'
+            cek('12 kepala .mdl, deskripsi "%s", tingkat induk 7 minimum 10 (%s): volume %s m3 (harus %.3f)' % (des.decode(), k['model'], r.get('volume'), h['volume']), ok, '' if ok else r)
+    b = (d / 'p08_tepi.mdl').read_bytes()
+    r = pg.evaluate("async (a)=>{try{await SA.mdlHead(new File([new Uint8Array(a)],'uji.mdl'));return 'terbaca';}catch(e){return e.message;}}",
+                    list(b.replace(b'Version 4.0\n', b'Version 4.0\nRotated\n', 1)))
+    cek('12 model .mdl berotasi ditolak dengan pesan jelas: %s' % r, 'berotasi' in r)
+
+
 def kasus_ukuran_csv(pg):
     """Bug (24 Des 2026): ukuran blok CSV tanpa kolom ukuran ditebak dari cuplikan tiap n/50.000 baris. Pada kisi 100 x 100 x 20
     cuplikannya seirama dengan urutan baris: blok 10 m terbaca 40 m di X, sehingga volume dan tonase 4 kali."""
@@ -285,6 +310,8 @@ with sync_playwright() as pw:
         kasus_blok_induk(pg)
         # 10. batas permukaan P08
         kasus_p08(pg)
+        # 12. kepala .mdl dengan deskripsi dan tingkat blok induk (audit 30 Des 2026)
+        kasus_kepala_mdl(pg)
         # 7. ukuran blok CSV tanpa kolom ukuran (bug 24 Des 2026)
         kasus_ukuran_csv(pg)
         cek('8 tidak ada galat halaman sepanjang uji', not err, err[:2])

@@ -100,6 +100,8 @@ Ini aturan induk yang melahirkan sebagian besar perbaikan UI sesi ini.
   `bxLim3D()` membatasi blok 3D (hemat 60k / seimbang 150k / penuh 400k).
 - Drill Hole: `dhBesarAuto()` dengan ambang ≥ 20.000 sampel, ≥ 200 lubang, atau ≥ 250.000 blok,
   dipanggil dari `SA.boot`.
+- Drill Hole 0.25.4 (`web-src-dh/ringan_patch.py`): selama kamera 3D bergerak, peta klik ditunda dan resolusi mengikuti layar;
+  0,25 detik sesudah berhenti keduanya pulih dan gambarnya sama persis dengan 0.25.3. Membuka proyek paling banyak dua gambar 3D.
 - Lag diukur dari **jeda `requestAnimationFrame` > 50 ms selama drag tetikus sungguhan** pada
   `#pos`. Jangan mengukur `wait_for_timeout` sendiri — itu mengukur tidurnya harness, bukan lag.
 

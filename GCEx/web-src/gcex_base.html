@@ -4017,7 +4017,8 @@ SA.mdlParseHead=function(u,N,fname){var dv=new DataView(u.buffer,u.byteOffset,u.
   var str=function(p){var e=p;while(e<L&&u[e]!==0)e++;if(e>=L)more();return{s:td.decode(u.subarray(p,e)),p:e+1};};
   if(td.decode(u.subarray(0,19))!=='### Block Model ###')throw new Error(fname+': bukan file block model Surpac (.mdl).');
   var p=u.indexOf(10,0)+1;p=u.indexOf(10,p)+1;var ver=td.decode(u.subarray(20,p-1));if(!/Version\s*4/.test(ver))throw new Error(fname+': versi '+ver+' belum didukung (yang didukung: Version 4.0).');
-  if(u[p]===0)p++;var nm0=p,nm=str(p);p=nm.p+1;need(p,12+72+8);p+=12;
+  if(td.decode(u.subarray(p,p+8))==='Rotated\n')throw new Error(fname+': model .mdl ini berotasi; rotasi belum didukung.');
+  if(u[p]===0)p++;var nm0=p,nm=str(p);p=str(nm.p).p;/* deskripsi model */need(p,12+72+8);p+=12;
   var D=[];for(var i=0;i<9;i++)D.push(dv.getFloat64(p+i*8));p+=72;var O=[D[0],D[1],D[2]],RT=[D[3],D[4],D[5]],EX=[D[6],D[7],D[8]];
   var rot=dv.getInt32(p),na=dv.getInt32(p+4);p+=8;if(!(na>0&&na<500))throw new Error('Header .mdl tidak dikenali (jumlah atribut '+na+').');
   if(!(RT[0]>0&&RT[1]>0&&RT[2]>0&&EX[0]>0))throw new Error('Header .mdl tidak dikenali (ukuran model).');

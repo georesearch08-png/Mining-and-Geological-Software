@@ -10,8 +10,8 @@ const SA = {}; const MA = fs.readFileSync(path.join(root, 'web-src', 'mdlattr.js
 new Function('SA', 'TextDecoder', MA + '\n' + src.slice(a, b))(SA, TextDecoder);
 const enc = s => Buffer.from(s, 'latin1');
 const i32 = v => { const x = Buffer.alloc(4); x.writeInt32BE(v); return x; }, f64 = v => { const x = Buffer.alloc(8); x.writeDoubleBE(v); return x; };
-function header(attrs) {
-  const P = [enc('### Block Model ###\nVersion 4.0\n'), Buffer.from([0]), enc('uji_sintetis.mdl'), Buffer.from([0]), Buffer.from([0]), Buffer.alloc(12)];
+function header(attrs, des = '') {
+  const P = [enc('### Block Model ###\nVersion 4.0\n'), Buffer.from([0]), enc('uji_sintetis.mdl'), Buffer.from([0]), enc(des), Buffer.from([0]), Buffer.alloc(12)];
   [500000, 9000000, 100, 12, 12, 6, 1200, 1200, 300].forEach(v => P.push(f64(v)));
   P.push(i32(0), i32(attrs.length));
   attrs.forEach(t => { P.push(enc(t.name), Buffer.from([0]));
@@ -41,6 +41,9 @@ for (const [nm, pre] of Object.entries(varian)) {
     if (!ok) gagal++;
   } catch (e) { console.log('  GAGAL ' + nm + ': ' + e.message); gagal++; }
 }
+/* 30-12-2026: deskripsi MODEL sesudah nama -> dulu 'Header .mdl tidak dikenali (jumlah atribut ...)' */
+try { const H = SA.mdlParseHead(new Uint8Array(header(tail, 'Model fiktif')), 1e6, 'uji.mdl'), ok = H.attrs.length === 3 && H.root[0] === 12 && H.name === 'uji_sintetis';
+  console.log((ok ? '  ok   ' : '  GAGAL ') + 'model berdeskripsi'); if (!ok) gagal++; } catch (e) { console.log('  GAGAL model berdeskripsi: ' + e.message); gagal++; }
 for (const f of process.argv.slice(2)) { const u = new Uint8Array(fs.readFileSync(f).subarray(0, 1 << 20));
   try { const H = SA.mdlParseHead(u, fs.statSync(f).size, path.basename(f)); console.log('  ok   ' + path.basename(f) + ': ' + H.attrs.length + ' atribut: ' + H.attrs.map(x => x.name + (x.calc ? '=calc' : ':' + x.type)).join(', ')); }
   catch (e) { console.log('  GAGAL ' + path.basename(f) + ': ' + e.message); gagal++; } }

@@ -158,6 +158,9 @@ print('Menu Geomodeller Vein / Stratified-Laterite / Sesar 3D: OK (' + str(n_gm)
 import nyata_patch
 s = nyata_patch.patch(s)
 print('ID2 pembanding Model Estimation: OK')
+import ringan_patch
+s = ringan_patch.patch(s)
+print('Putar 3D dan buka proyek lebih ringan: OK')
 import brand_build
 s = brand_build.apply(s, 'dh', OUT, open(SHARED + 'theme_earthy.css', encoding='utf-8').read() + '\n')
 # 0.25: tampilan GC-Ex native (acuan video pemilik): warna grafik mode gelap, tema awal, huruf tertanam (luring), gaya terakhir
