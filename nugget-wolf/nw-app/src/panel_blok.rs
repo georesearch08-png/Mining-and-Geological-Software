@@ -315,7 +315,7 @@ impl App {
                 ui.colored_label(c, "■");
                 ui.label(tebal(n));
             });
-            ubah |= isian(ui, "Pass paling besar", &mut s.pass, 0.1, 1..=5, "");
+            ubah |= isian(ui, "Jarak paling jauh", &mut s.jarak, 0.05, 0.1..=5.0, " × range");
             ubah |= isian(ui, "Komposit paling sedikit", &mut s.komposit, 0.1, 1..=40, "");
             ubah |= isian(ui, "Slope of regression paling kecil", &mut s.sor, 0.01, 0.0..=1.0, "");
             ubah |= isian(ui, "Lubang paling sedikit", &mut s.lubang, 0.1, 1..=20, "");
@@ -335,7 +335,7 @@ impl App {
     pub(crate) fn isi_klasifikasi(&mut self, ui: &mut Ui) {
         ui.label(tebal("Tonase per kelas").size(17.0));
         if self.golongan.iter().all(|k| k.is_none()) {
-            return catatan(ui, "Jalankan kriging dulu. Kelas dihitung dari jumlah komposit, jumlah lubang, pass, slope of regression, dan spasi bor tiap blok, jadi tidak bisa dinilai dari CSV block model.");
+            return catatan(ui, "Jalankan kriging dulu. Kelas dihitung dari jumlah komposit dan lubang di dalam jarak tertentu, slope of regression, dan spasi bor tiap blok, jadi tidak bisa dinilai dari CSV block model.");
         }
         if let Some((n, m)) = self.kelas_mentok() {
             awas(ui, format!("{n}: pass 1 hanya memakai {m} komposit, di bawah syarat Indicated ({}), jadi bloknya pasti Inferred. Setel otomatis sengaja mengurangi komposit supaya varians cocok dengan SMU. Untuk klasifikasi, naikkan maksimum komposit di panel Kriging, lalu Jalankan apa adanya.", self.par.ambang.indicated.komposit));

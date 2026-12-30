@@ -45,7 +45,8 @@ instalasi, tanpa internet, dan data tidak dikirim ke mana pun.
 - Long section dan peta menampilkan kadar rata-rata berbobot tebal dan tebal tegak lurus bidang gambar (horizontal di long section, tegak di
   peta), bukan true thickness.
 - *Simpan gambar* (PNG) dan *Simpan PDF* untuk satu section; *Laporan PDF* untuk semuanya: ringkasan, denah letak section, semua section, peta
-  tebal, swath plot, dan grade-tonase. Kertas A4 mendatar, skala bulat, selalu berlatar putih.
+  tebal, swath plot, dan grade-tonase. Density bawaan yang belum diganti disebut di halaman pertama. Vertical exaggeration otomatis naik
+  untuk lapisan tipis. Kertas A4 mendatar, skala bulat, selalu berlatar putih.
 
 ## Pembaruan bulanan
 1. **Buka data**: `.mdl` bulan lalu, berkas parameter bulan lalu (`.nwolf.json`), data bor dan wireframe terbaru, dan boundary bila perlu.
@@ -68,7 +69,9 @@ instalasi, tanpa internet, dan data tidak dikirim ke mana pun.
 - Sub-blok: tiap sub-blok minimum dinilai dari titik pusatnya, delapan yang domainnya sama digabung lagi. Kadarnya = kadar blok induk.
 - Density per blok: inverse distance kuadrat dari pengukuran (kolom density di komposit atau assay, atau tabel density) di dalam domain
   yang sama; blok yang tidak terjangkau memakai angka density domain.
-- Klasifikasi: pass, jumlah komposit, jumlah lubang, slope of regression, dan spasi bor setempat; ambang awal sama dengan GC-Ex Drill Hole.
+- Klasifikasi: jumlah komposit dan lubang di dalam jarak tertentu (Measured 0,5 × range, Indicated 1 × range), slope of regression, dan
+  spasi bor setempat. Jarak menggantikan nomor pass, jadi radius pencarian yang lebih besar tidak melonggarkan kelas; ambang lainnya sama
+  dengan GC-Ex Drill Hole.
 - Validasi silang: satu komposit atau satu lubang disembunyikan, lalu ditaksir dengan variogram dan pencarian yang sama seperti blok.
 - Simulasi: turning bands pada normal score, dikondisikan ke komposit. P10 = nilai rendah (10 % realisasi di bawahnya).
 - Data bor: desurvey minimum curvature; komposit panjang tetap dipotong dari atas tiap rangkaian sampel berdomain sama, kadar berbobot
@@ -86,8 +89,7 @@ instalasi, tanpa internet, dan data tidak dikirim ke mana pun.
 - Information effect belum dihitung.
 - Setel otomatis mengurangi jumlah komposit, sehingga blok bisa turun menjadi Inferred. Untuk klasifikasi, jalankan kriging dengan
   komposit yang cukup (paling sedikit 7 untuk Indicated, 12 untuk Measured).
-- Radius bawaan **Vein** (2 / 3 / 4 × range) baru diuji di satu data gold: varians 104 % dari target f, bias sekitar +5 %. Pass 1 menjadi lebih
-  longgar, jadi periksa lagi syarat pass sebelum memakai usulan klasifikasi.
+- Radius bawaan **Vein** (2 / 3 / 4 × range) baru diuji di satu data gold: varians 104 % dari target f, bias sekitar +5 %.
 - Pencarian belum mengikuti lengkungan vein (dynamic anisotropy).
 - Pas otomatis variogram memakai satu struktur dan tidak mengubah arah sumbu; sill total dikunci ke varians komposit. Hasilnya titik awal,
   bukan pengganti pemeriksaan kurva di tiap arah. Model dua struktur tetap diisi dengan tangan.

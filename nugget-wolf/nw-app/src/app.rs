@@ -1039,6 +1039,22 @@ mod uji {
         a.terapkan_tipe(Tipe::Vein);
         assert!(a.par.smu == [6.5; 3] && a.tanda.nama.iter().all(|n| a.par.domain[n].pas.iter().map(|p| p.radius).eq([2.0, 3.0, 4.0])));
     }
+    /// Radius pencarian yang lebih besar tidak melonggarkan usulan kelas.
+    #[test]
+    fn kelas_tidak_ikut_radius_pencarian() {
+        let mut a = App::baru(false);
+        a.buka_contoh();
+        a.lepas_model();
+        let n = [1.0, 3.0].map(|awal| {
+            for n in a.tanda.nama.clone() {
+                a.par.domain.get_mut(&n).unwrap().pas = [0.0, 1.0, 2.0].map(|n| nw_core::kriging::Pas { radius: awal + n, min: 3, maks: 16, per_lubang: 4 }).into();
+            }
+            a.mulai_kriging(false, false);
+            tuntas(&mut a);
+            Kelas::SEMUA.map(|k| a.golongan.iter().filter(|g| **g == Some(k)).count() as f64 / a.b.isi.len() as f64)
+        });
+        assert!(n[0][2] > 0.05 && (0..3).all(|k| (n[0][k] - n[1][k]).abs() < 0.02), "{n:?}");
+    }
     /// Hanya komposit, wireframe, dan parameter: blok, kriging, kalibrasi, dan simulasi dibuat aplikasi.
     #[test]
     fn kriging_dan_simulasi_tanpa_block_model() {
@@ -1145,7 +1161,7 @@ mod uji {
         let n = |a: &App, k| a.golongan.iter().filter(|g| **g == Some(k)).count();
         assert_eq!(a.golongan.iter().filter(|g| g.is_none()).count(), 0);
         let dulu = n(&a, Kelas::Inferred);
-        (a.par.ambang.measured.pass, a.par.ambang.indicated.sor) = (1, 5.0);
+        a.par.ambang.indicated.sor = 5.0;
         a.par.ambang.measured.sor = 5.0;
         a.isi_kelas();
         assert!(n(&a, Kelas::Inferred) == a.b.isi.len() && dulu < a.b.isi.len());

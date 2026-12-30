@@ -2,7 +2,7 @@
 use crate::app::{App, Palet, Tab, WARNA_TOPO, Warna, kelas_ke, tanpa};
 use crate::cetak::{self, A4, METER_PER_POIN, Pdf};
 use crate::grafik::{self, Garis, Seri, Tanda, angka, ribuan};
-use crate::panel::{awas, baris, catatan, isian, persen, utama};
+use crate::panel::{baris, catatan, isian, persen, utama};
 use crate::panel_blok::siluet;
 use crate::tema::{self, tebal};
 use eframe::egui::{self, Align2, Color32, FontFamily, FontId, Mesh, Painter, Pos2, Rect, RichText, Sense, Stroke, Ui, Vec2, pos2, vec2};
@@ -36,8 +36,8 @@ pub struct Section {
     pub posisi: [Option<f64>; 2],
     pub koridor: [Option<f64>; 2],
     pub jarak: [Option<f64>; 2],
-    /// vertical exaggeration
-    pub ve: f64,
+    /// vertical exaggeration; `None` = 1, atau lebih untuk lapisan tipis
+    pub ve: Option<f64>,
     pub domain: Option<usize>,
     pub nama: bool,
     /// bagian laporan: cross, long, horizontal, peta, swath, grade-tonase
@@ -48,7 +48,7 @@ pub struct Section {
 }
 impl Default for Section {
     fn default() -> Self {
-        Section { jenis: Jenis::Cross, az: None, posisi: [None; 2], koridor: [None; 2], jarak: [None; 2], ve: 1.0, domain: None, nama: true, bagian: [true; 6], pandang: None, simpanan: None }
+        Section { jenis: Jenis::Cross, az: None, posisi: [None; 2], koridor: [None; 2], jarak: [None; 2], ve: None, domain: None, nama: true, bagian: [true; 6], pandang: None, simpanan: None }
     }
 }
 
@@ -99,7 +99,7 @@ fn skala_bulat(mpp: f64) -> f64 {
 // ------------------------------------------------------------ menggambar
 
 /// Ruang untuk judul, angka sumbu, dan nama sumbu di sekeliling bingkai.
-const TEPI: [f32; 4] = [58.0, 24.0, 12.0, 38.0];
+const TEPI: [f32; 4] = [74.0, 24.0, 12.0, 38.0];
 fn bingkai(r: Rect) -> Rect {
     Rect::from_min_max(r.min + vec2(TEPI[0], TEPI[1]), r.max - vec2(TEPI[2], TEPI[3]))
 }
@@ -163,10 +163,21 @@ fn gambar(p: &Painter, r: Rect, l: &Panel, tengah: [f64; 2], mpp: f64, pas: bool
             None => q.circle_filled(s(*t), 1.0, tema::tx()),
         };
     }
-    for (t, n) in &l.nama {
+    // nama lubang: mendatar bila lapang, tegak bila bersinggungan; yang tetap bertumpuk saat tegak dilewati
+    let nama: Vec<_> = l.nama.iter().map(|(t, n)| (s(*t) + vec2(0.0, -4.0), p.layout_no_wrap(n.clone(), FontId::proportional(8.5), tema::tx()))).filter(|(t, _)| f.x_range().contains(t.x)).collect();
+    let kotak = |tegak: bool| -> Vec<Rect> {
         // lubang di tepi atas: namanya tetap di dalam bingkai
-        let t = s(*t) + vec2(0.0, -4.0);
-        q.text(pos2(t.x, t.y.max(f.top() + 11.0)), Align2::CENTER_BOTTOM, n, FontId::proportional(8.5), tema::tx());
+        nama.iter().map(|(t, g)| { let u = if tegak { g.size().yx() } else { g.size() }; Rect::from_min_size(pos2(t.x - u.x / 2.0, (t.y - u.y).max(f.top() + 1.0)), u) }).collect()
+    };
+    let datar = kotak(false);
+    let tegak = (0..datar.len()).any(|i| datar[..i].iter().any(|k| k.intersects(datar[i])));
+    let mut ada: Vec<Rect> = vec![];
+    for (k, (_, g)) in kotak(tegak).into_iter().zip(&nama) {
+        if tegak && ada.iter().any(|a| a.shrink(1.0).intersects(k)) {
+            continue;
+        }
+        ada.push(k);
+        q.add(egui::epaint::TextShape::new(if tegak { k.left_bottom() } else { k.min }, g.clone(), tema::tx()).with_angle(if tegak { -std::f32::consts::FRAC_PI_2 } else { 0.0 }));
     }
     for (g, n) in &l.potong {
         q.line_segment(g.map(s), Stroke::new(1.0, tema::pri()));
@@ -295,6 +306,13 @@ impl App {
         }
         g[0][0].is_finite().then_some(g)
     }
+    /// Lapisan tipis dan lebar dibesarkan tegak supaya terbaca; vein tetap berskala asli.
+    fn ve(&self) -> f64 {
+        self.sect.ve.unwrap_or_else(|| {
+            let a = self.batas_section(&self.bidang(Jenis::Cross)).map_or(1.0, |g| (g[0][1] - g[0][0]) / (g[1][1] - g[1][0]).max(1e-6));
+            [(30.0, 10.0), (12.0, 5.0), (8.0, 2.0)].into_iter().find(|v| a >= v.0).map_or(1.0, |v| v.1)
+        })
+    }
     fn koridor(&self, a: usize) -> f64 {
         self.sect.koridor[a].unwrap_or_else(|| if a == 0 { self.spasi_bor().unwrap_or(25.0).round().max(1.0) } else { self.induk()[2] })
     }
@@ -321,7 +339,7 @@ impl App {
             (_, 0.0) => "Utara (m)".into(),
             _ => format!("Jarak sepanjang {} (m), {} ke {}", if j == Jenis::Cross { "section" } else { "strike" }, derajat(az + 180.0), derajat(az)),
         };
-        let ve = if j.arah() == 1 { 1.0 } else { self.sect.ve };
+        let ve = if j.arah() == 1 { 1.0 } else { self.ve() };
         let judul = if ve != 1.0 { format!("{judul} · tegak diperbesar {}×", ribuan(ve, 1).trim_end_matches(",0")) } else { judul };
         let batas = [0, 1].map(|k| { let t = ((g[k][1] - g[k][0]) * 0.04).max(1.0); [g[k][0] - t, g[k][1] + t] });
         let tegak = if j.arah() == 1 { "Utara (m)" } else { "Elevasi (m)" };
@@ -368,8 +386,11 @@ impl App {
             }
         }
         if self.sect.nama && j == Jenis::Cross {
-            // nama di luar batas gambar ditaruh di tepi atas
-            l.nama = atas.into_iter().map(|(n, q)| ([q[0], q[1].min(l.batas[1][1] - (l.batas[1][1] - l.batas[1][0]) * 0.03)], n.to_string())).collect();
+            // ruang untuk nama di atas lubang teratas
+            if !atas.is_empty() {
+                l.batas[1][1] += (l.batas[1][1] - l.batas[1][0]) * 0.2;
+            }
+            l.nama = atas.into_iter().map(|(n, q)| (q, n.to_string())).collect();
         }
         Some(l)
     }
@@ -492,7 +513,7 @@ impl App {
         }
         let j = self.sect.jenis;
         let d = if j.potongan() { self.posisi(j).map_or(0.0, |p| p.0) } else { 0.0 };
-        let kunci: Kunci = (j, self.adegan.versi, [self.az(), d, self.koridor(j.arah()), self.sect.ve, self.kelas.iter().sum()], self.sect.domain, self.sect.nama, tema::terang(), self.palet);
+        let kunci: Kunci = (j, self.adegan.versi, [self.az(), d, self.koridor(j.arah()), self.ve(), self.kelas.iter().sum()], self.sect.domain, self.sect.nama, tema::terang(), self.palet);
         if self.sect.simpanan.as_ref().is_none_or(|s| s.0 != kunci) {
             let l = self.panel_layar().unwrap_or_default();
             self.sect.simpanan = Some((kunci, Rc::new(l)));
@@ -580,8 +601,9 @@ impl App {
         if self.sect.az.is_some() && ui.button("Ikuti arah wireframe").clicked() {
             (self.sect.az, self.sect.posisi[0], self.sect.pandang) = (None, None, None);
         }
-        if isian(ui, "Vertical exaggeration", &mut self.sect.ve, 0.1, 1.0..=20.0, "×") {
-            self.sect.pandang = None;
+        let mut ve = self.ve();
+        if isian(ui, "Vertical exaggeration", &mut ve, 0.1, 1.0..=20.0, "×") {
+            (self.sect.ve, self.sect.pandang) = (Some(ve), None);
         }
         for (a, n) in ["Koridor bor, cross section", "Koridor bor, horizontal"].iter().enumerate() {
             let mut v = self.koridor(a);
@@ -724,8 +746,11 @@ impl App {
         }
         Ok(cetak::dengan_terang(|| {
             let mut f = Pdf::baru();
-            let mut no = 1;
-            f.tambah(|ui| a.halaman_ringkas(ui, &kelas));
+            let mut no = 0;
+            for l in bagi_tabel(a.tabel_ringkas(&kelas)) {
+                no += 1;
+                f.tambah(|ui| a.halaman_ringkas(ui, &l, no));
+            }
             let mut lembar = |f: &mut Pdf, judul: &str, l: Vec<Panel>| {
                 let n = if l.iter().any(|l| matches!(l.legenda, Legenda::Tebal(_))) { 2 } else { per_halaman(&l) };
                 for l in l.chunks(n) {
@@ -759,65 +784,89 @@ impl App {
             f.tulis(&format!("Laporan block model {}", a.par.unsur))
         }))
     }
-    fn halaman_ringkas(&self, ui: &mut Ui, kelas: &[crate::estimasi::TonaseKelas]) {
-        let r = self.kerangka_halaman(ui, &format!("Laporan block model {}", self.par.unsur), "Bahan validasi, bukan pernyataan Mineral Resource. Klasifikasi tetap wewenang Competent Person (JORC / KCMI).", Some(1));
+    /// Tabel laporan: tonase dan kadar, kelas, lalu data dan parameter.
+    fn tabel_ringkas(&self, kelas: &[crate::estimasi::TonaseKelas]) -> Vec<Tabel> {
         let (sat, (mb, mt)) = (self.par.satuan(), self.par.metal());
-        let g = r.shrink2(vec2(8.0, 0.0));
-        ui.scope_builder(egui::UiBuilder::new().max_rect(g), |ui| {
-            ui.spacing_mut().item_spacing.y = 6.0;
-            let judul = |ui: &mut Ui, t: &str| { ui.add_space(8.0); ui.label(tebal(t).size(12.5)); };
-            let tabel = |ui: &mut Ui, id: &str, kepala: &[String], isi: &[Vec<String>]| {
-                egui::Grid::new(id).striped(true).spacing([22.0, 5.0]).show(ui, |ui| {
-                    kepala.iter().for_each(|t| { ui.label(tebal(t.as_str()).size(10.5)); });
+        let mut l = vec![];
+        if let Some(h) = self.hasil.as_ref().filter(|_| !self.basi) {
+            let mut isi = vec![];
+            let mut tambah = |n: &str, vol: f64, density: f64, k: &nw_core::hitung::Kurva, kal: Option<&nw_core::hitung::Kalibrasi>, f: Option<f64>| {
+                let Some(t) = k.kriging.first() else { return };
+                let nn = k.nn.first().map_or(f64::NAN, |t| t.kadar());
+                isi.push(vec![n.to_string(), ribuan(vol, 0), ribuan(density, 2), ribuan(t.ton / 1e3, 1), ribuan(t.kadar(), 2), ribuan(nn, 2), persen((t.kadar() / nn - 1.0) * 100.0, 1), ribuan(t.metal / mb, 1), kal.map_or("-".into(), |k| ribuan(k.nisbah, 3)), f.map_or("-".into(), |f| ribuan(f, 3))]);
+            };
+            for d in &h.domain {
+                tambah(&d.nama, d.volume_blok, self.density_rata(Some(&d.nama)), &d.kurva, d.kal.first(), Some(d.f));
+            }
+            if h.domain.len() > 1 {
+                tambah("Total", h.domain.iter().map(|d| d.volume_blok).sum(), self.density_rata(None), &h.total, None, None);
+            }
+            let mut catatan = vec![format!("Angka pada cut-off {} {sat}. Nisbah varians yang dekat dengan f berarti kriging tidak terlalu halus untuk SMU {}.", ribuan(h.cutoff.first().copied().unwrap_or(0.0), 2), self.par.smu.map(|v| ribuan(v, 1)).join(" × "))];
+            let bawaan = self.density_bawaan();
+            if !bawaan.is_empty() {
+                catatan.push(format!("Density {} memakai angka bawaan {} t/m³, bukan hasil ukur. Tonase dan metal mengikuti angka itu.", bawaan.join(", "), ribuan(nw_core::hitung::ParDomain::default().density, 2)));
+            }
+            l.push(Tabel { judul: "Tonase dan kadar per domain", kepala: ["Domain", "Volume (m³)", "Density (t/m³)", "Tonase (kt)", &format!("Kriging ({sat})"), &format!("NN ({sat})"), "Selisih", &format!("Metal ({mt})"), "Nisbah varians", "Target f"].map(String::from).into(), isi, catatan });
+        } else {
+            l.push(Tabel { judul: "Tonase dan kadar per domain", kepala: vec![], isi: vec![], catatan: vec!["Tabel tonase, swath plot, dan grade-tonase tidak dimuat: tekan Hitung di aplikasi lebih dulu.".into()] });
+        }
+        if !kelas.is_empty() {
+            let isi = kelas.iter().map(|(k, n, ton, u)| vec![k.map_or("Belum dinilai", |k| k.nama()).to_string(), nw_core::js::ribuan(*n), ribuan(ton / 1e3, 1), ribuan(u[0].kadar(), 2), ribuan(u[0].metal / mb, 1)]).collect();
+            l.push(Tabel { judul: "Tonase per kelas, usulan", kepala: vec!["Kelas".into(), "Blok".into(), "Tonase (kt)".into(), format!("{} ({sat})", self.par.unsur), format!("Metal ({mt})")], isi, catatan: vec![] });
+        }
+        let lubang = self.k.isi.iter().map(|k| &k.lubang).filter(|l| !l.is_empty()).collect::<std::collections::HashSet<_>>().len();
+        let mut isi = vec![
+            vec!["Komposit".into(), format!("{} dari {} lubang", nw_core::js::ribuan(self.k.isi.len()), nw_core::js::ribuan(lubang))],
+            vec!["Block model".into(), format!("{} blok, induk {} m", nw_core::js::ribuan(self.b.isi.len()), self.induk().map(angka).join(" × "))],
+        ];
+        for n in &self.tanda.nama {
+            if let Some(p) = self.par.domain.get(n).filter(|p| p.vario.periksa().is_ok()) {
+                let v = &p.vario;
+                let s = v.struktur.iter().rev().find(|s| s.sill > 0.0);
+                isi.push(vec![format!("Variogram {n}"), format!("nugget {} % sill, range {} m, arah {}/{}/{}, top-cut {}", ribuan(100.0 * v.nugget / v.sill(), 0), s.map_or("-".into(), |s| s.range.map(|r| ribuan(r, 0)).join(" / ")), ribuan(v.dip_dir, 0), ribuan(v.dip, 0), ribuan(v.pitch, 0), p.top_cut.map_or("tidak ada".into(), angka))]);
+            }
+        }
+        l.push(Tabel { judul: "Data dan parameter", kepala: vec!["Isi".into(), "Nilai".into()], isi, catatan: vec![] });
+        l
+    }
+    /// Density rata-rata berbobot volume blok berdomain.
+    fn density_rata(&self, nama: Option<&str>) -> f64 {
+        let (mut v, mut t) = (0.0, 0.0);
+        for (b, d) in self.b.isi.iter().zip(&self.tanda.blok) {
+            let Some(n) = d.map(|d| &self.tanda.nama[d as usize]).filter(|n| nama.is_none_or(|x| x == n.as_str())) else { continue };
+            let u = b.uk.iter().product::<f64>();
+            v += u;
+            t += u * b.density.unwrap_or_else(|| self.par.domain.get(n).cloned().unwrap_or_default().density);
+        }
+        t / v
+    }
+    /// Domain yang tonasenya memakai density bawaan aplikasi: tidak diisi pengguna dan bloknya tanpa density sendiri.
+    fn density_bawaan(&self) -> Vec<&str> {
+        let mut perlu = vec![false; self.tanda.nama.len()];
+        self.b.isi.iter().zip(&self.tanda.blok).filter(|(b, _)| b.density.is_none()).filter_map(|(_, d)| *d).for_each(|d| perlu[d as usize] = true);
+        let b = nw_core::hitung::ParDomain::default().density;
+        self.tanda.nama.iter().zip(perlu).filter(|(n, p)| *p && self.par.domain.get(*n).is_none_or(|d| d.density == b)).map(|(n, _)| n.as_str()).collect()
+    }
+    fn halaman_ringkas(&self, ui: &mut Ui, l: &[Tabel], no: usize) {
+        let r = self.kerangka_halaman(ui, &format!("Laporan block model {}", self.par.unsur), "Bahan validasi, bukan pernyataan Mineral Resource. Klasifikasi tetap wewenang Competent Person (JORC / KCMI).", Some(no));
+        ui.scope_builder(egui::UiBuilder::new().max_rect(r.shrink2(vec2(8.0, 0.0))), |ui| {
+            ui.spacing_mut().item_spacing.y = 4.0;
+            ui.spacing_mut().interact_size.y = 0.0;
+            for (i, t) in l.iter().enumerate() {
+                ui.add_space(8.0);
+                ui.label(tebal(t.judul).size(12.5));
+                egui::Grid::new(("ringkas", i)).striped(true).spacing([20.0, 6.0]).show(ui, |ui| {
+                    t.kepala.iter().for_each(|t| { ui.label(tebal(t.as_str()).size(10.5)); });
                     ui.end_row();
-                    for b in isi {
-                        for (i, t) in b.iter().enumerate() {
-                            if i == 0 || kepala.len() == 2 { ui.label(RichText::new(t).size(10.5)) } else { ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| ui.label(RichText::new(t).size(10.5).monospace())).inner };
+                    for b in &t.isi {
+                        for (i, x) in b.iter().enumerate() {
+                            if i == 0 || t.kepala.len() == 2 { ui.label(RichText::new(x).size(10.5)) } else { ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| ui.label(RichText::new(x).size(10.5).monospace())).inner };
                         }
                         ui.end_row();
                     }
                 });
-            };
-            match self.hasil.as_ref().filter(|_| !self.basi) {
-                Some(h) => {
-                    judul(ui, "Tonase dan kadar per domain, tanpa cut-off");
-                    let mut isi = vec![];
-                    let mut tambah = |n: &str, vol: Option<f64>, k: &nw_core::hitung::Kurva, kal: Option<&nw_core::hitung::Kalibrasi>, f: Option<f64>| {
-                        let Some(t) = k.kriging.first() else { return };
-                        let nn = k.nn.first().map_or(f64::NAN, |t| t.kadar());
-                        isi.push(vec![n.to_string(), vol.map_or("-".into(), |v| ribuan(v, 0)), ribuan(t.ton / 1e3, 1), ribuan(t.kadar(), 2), ribuan(nn, 2), persen((t.kadar() / nn - 1.0) * 100.0, 1), ribuan(t.metal / mb, 1), kal.map_or("-".into(), |k| ribuan(k.nisbah, 3)), f.map_or("-".into(), |f| ribuan(f, 3))]);
-                    };
-                    for d in &h.domain {
-                        tambah(&d.nama, Some(d.volume_blok), &d.kurva, d.kal.first(), Some(d.f));
-                    }
-                    if h.domain.len() > 1 {
-                        tambah("Total", Some(h.domain.iter().map(|d| d.volume_blok).sum()), &h.total, None, None);
-                    }
-                    tabel(ui, "rdom", &["Domain".into(), "Volume (m³)".into(), "Tonase (kt)".into(), format!("Kriging ({sat})"), format!("NN ({sat})"), "Selisih".into(), format!("Metal ({mt})"), "Nisbah varians".into(), "Target f".into()], &isi);
-                    catatan(ui, format!("Angka pada cut-off {} {sat}. Nisbah varians yang dekat dengan f berarti kriging tidak terlalu halus untuk SMU {}.", ribuan(h.cutoff.first().copied().unwrap_or(0.0), 2), self.par.smu.map(|v| ribuan(v, 1)).join(" × ")));
-                }
-                None => awas(ui, "Tabel tonase, swath plot, dan grade-tonase tidak dimuat: tekan Hitung di aplikasi lebih dulu."),
+                t.catatan.iter().for_each(|c| catatan(ui, c.as_str()));
             }
-            if !kelas.is_empty() {
-                judul(ui, "Tonase per kelas, usulan");
-                let isi: Vec<Vec<String>> = kelas.iter().map(|(k, n, ton, u)| vec![k.map_or("Belum dinilai", |k| k.nama()).to_string(), nw_core::js::ribuan(*n), ribuan(ton / 1e3, 1), ribuan(u[0].kadar(), 2), ribuan(u[0].metal / mb, 1)]).collect();
-                tabel(ui, "rkls", &["Kelas".into(), "Blok".into(), "Tonase (kt)".into(), format!("{} ({sat})", self.par.unsur), format!("Metal ({mt})")], &isi);
-            }
-            judul(ui, "Data dan parameter");
-            let uk = self.induk();
-            let lubang = self.k.isi.iter().map(|k| &k.lubang).filter(|l| !l.is_empty()).collect::<std::collections::HashSet<_>>().len();
-            let mut isi = vec![
-                vec!["Komposit".into(), format!("{} dari {} lubang", nw_core::js::ribuan(self.k.isi.len()), nw_core::js::ribuan(lubang))],
-                vec!["Block model".into(), format!("{} blok, induk {} m", nw_core::js::ribuan(self.b.isi.len()), uk.map(|v| angka(v)).join(" × "))],
-            ];
-            for n in &self.tanda.nama {
-                if let Some(p) = self.par.domain.get(n).filter(|p| p.vario.periksa().is_ok()) {
-                    let v = &p.vario;
-                    let s = v.struktur.iter().rev().find(|s| s.sill > 0.0);
-                    isi.push(vec![format!("Variogram {n}"), format!("nugget {} % sill, range {} m, arah {}/{}/{}, top-cut {}", ribuan(100.0 * v.nugget / v.sill(), 0), s.map_or("-".into(), |s| s.range.map(|r| ribuan(r, 0)).join(" / ")), ribuan(v.dip_dir, 0), ribuan(v.dip, 0), ribuan(v.pitch, 0), p.top_cut.map_or("tidak ada".into(), angka))]);
-                }
-            }
-            tabel(ui, "rpar", &["Isi".into(), "Nilai".into()], &isi);
         });
     }
     fn halaman_swath(&self, ui: &mut Ui, no: usize) {
@@ -859,6 +908,38 @@ impl App {
             });
         }
     }
+}
+struct Tabel {
+    judul: &'static str,
+    kepala: Vec<String>,
+    isi: Vec<Vec<String>>,
+    catatan: Vec<String>,
+}
+/// Membagi tabel ke halaman yang masing-masing memuat paling banyak `BARIS` baris, termasuk judul, kepala, dan catatan.
+fn bagi_tabel(l: Vec<Tabel>) -> Vec<Vec<Tabel>> {
+    const BARIS: usize = 20;
+    let (mut o, mut sisa) = (vec![vec![]], BARIS);
+    for mut t in l {
+        loop {
+            let tinggi = 3 + t.catatan.len();
+            // tabel yang muat di satu halaman tidak dipotong
+            if tinggi + t.isi.len() > sisa && sisa < BARIS {
+                o.push(vec![]);
+                sisa = BARIS;
+            }
+            let lanjut = t.isi.split_off(t.isi.len().min(sisa - tinggi));
+            sisa -= tinggi + t.isi.len();
+            if lanjut.is_empty() {
+                o.last_mut().unwrap().push(t);
+                break;
+            }
+            let berikut = Tabel { judul: t.judul, kepala: t.kepala.clone(), isi: lanjut, catatan: std::mem::take(&mut t.catatan) };
+            o.last_mut().unwrap().push(t);
+            t = berikut;
+            sisa = 0;
+        }
+    }
+    o
 }
 fn tertinggi<'a>(atas: &mut std::collections::BTreeMap<&'a str, [f64; 2]>, n: &'a str, q: [f64; 3]) {
     let a = atas.entry(n).or_insert([q[0], q[1]]);
@@ -924,6 +1005,30 @@ mod uji {
         }
         a.sect.jarak = [Some(0.5); 2];
         assert!(a.laporan_pdf().unwrap_err().contains("Perbesar jarak"));
+    }
+    #[test]
+    fn tabel_panjang_pindah_halaman() {
+        let t = |n: usize| Tabel { judul: "", kepala: vec![], isi: vec![vec![]; n], catatan: vec![String::new()] };
+        let n = |l: Vec<Tabel>| bagi_tabel(l).iter().map(|h| h.iter().map(|t| t.isi.len()).collect::<Vec<_>>()).collect::<Vec<_>>();
+        assert_eq!(n(vec![t(3), t(4)]), [vec![3, 4]]);
+        assert_eq!(n(vec![t(8), t(9)]), [vec![8], vec![9]]);
+        assert_eq!(n(vec![t(40), t(2)]), [vec![16], vec![16], vec![8, 2]]);
+    }
+    /// Density bawaan disebut di laporan sampai diisi; lapisan tipis dibesarkan tegak, vein tidak.
+    #[test]
+    fn density_bawaan_dan_ve_otomatis() {
+        let mut a = App::baru(false);
+        a.buka_contoh();
+        assert_eq!(a.ve(), 1.0);
+        a.par.domain.get_mut("VN_01").unwrap().density = 2.61;
+        a.par.domain.get_mut("VN_02").unwrap().density = 2.5;
+        assert_eq!(a.density_bawaan(), ["VN_02"]);
+        a.b.isi.iter_mut().for_each(|b| b.density = Some(2.7));
+        assert!(a.density_bawaan().is_empty());
+        a.mesh.clear();
+        a.b.isi.iter_mut().for_each(|b| b.p[2] = 100.0 + (b.p[2] - 100.0) * 0.02);
+        // sekitar 170 x 8 m
+        assert_eq!(a.ve(), 5.0);
     }
     /// Volume dari peta tebal = volume block model, juga untuk satu domain.
     #[test]
