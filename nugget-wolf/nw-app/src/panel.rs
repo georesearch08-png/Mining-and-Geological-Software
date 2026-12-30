@@ -141,6 +141,13 @@ impl App {
                     let s = lapor::blok(&self.b.isi, &self.tanda, self.hasil.as_ref().unwrap(), self.sim.as_ref());
                     self.simpan("nugget_wolf_blok.csv", s);
                 }
+                if ui.add_enabled(ada, egui::Button::new("Block model Surpac (.mdl)...")).on_hover_text("Kisi octree seperti ekspor GC-Ex Drill Hole, paling sedikit 10 tingkat.").clicked() {
+                    let nama = "nugget_wolf_blok.mdl";
+                    match nw_core::mdl::dari_hasil(nama, &self.b.isi, &self.tanda, self.hasil.as_ref().unwrap(), self.sim.as_ref(), &self.par.unsur) {
+                        Ok(o) => self.simpan_biner(nama, &o),
+                        Err(e) => self.gagal(e),
+                    }
+                }
                 if ui.add_enabled(ada && self.sim.is_some(), egui::Button::new("Simulasi P10/P50/P90 (CSV)...")).clicked() {
                     let s = lapor::simulasi(self.sim.as_ref().unwrap(), self.hasil.as_ref().unwrap(), &self.par);
                     self.simpan("nugget_wolf_simulasi.csv", s);

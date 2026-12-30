@@ -8,6 +8,7 @@ pub mod hitung;
 pub mod js;
 pub mod kriging;
 pub mod lapor;
+pub mod mdl;
 pub mod mesh;
 pub mod padat;
 pub mod pohon;

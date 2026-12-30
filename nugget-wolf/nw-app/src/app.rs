@@ -527,7 +527,10 @@ impl App {
         self.kotor = true;
     }
     pub fn simpan(&mut self, nama: &str, isi: String) {
-        match berkas_io::simpan(nama, isi.as_bytes()) {
+        self.simpan_biner(nama, isi.as_bytes());
+    }
+    pub fn simpan_biner(&mut self, nama: &str, isi: &[u8]) {
+        match berkas_io::simpan(nama, isi) {
             Ok(Some(n)) => self.pesan = Some((true, format!("Tersimpan: {n}"))),
             Ok(None) => {}
             Err(e) => self.gagal(e),

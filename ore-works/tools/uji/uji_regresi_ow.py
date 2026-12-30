@@ -334,7 +334,7 @@ async def k11_inggris(br, GC):
 async def k15_kadar_utama(br, GC):
     c = tulis('ni_collar.csv', [['Hole_ID', 'Easting', 'Northing', 'RL', 'Total_depth'], ['LT_01', 1000, 2000, 250, 6]])
     a = tulis('ni_assay.csv', [['Hole_ID', 'From', 'To', 'Ni', 'Fe'], ['LT_01', 0, 2, 0.8, 45], ['LT_01', 2, 4, 1.9, 20], ['LT_01', 4, 6, 1.2, 12]])
-    baca = "()=>({nm:UNM(),ns:UNS(),gtu:UGTU(),sat:USAT(' '),au:DS[0]?[...DS[0].holes[0].au]:[],opsi:document.getElementById('uel').options[0].textContent,peta:DS[0]&&DS[0].raw?DS[0].raw.t.assay.map:[]})"
+    baca = "()=>({nm:UNM(),ns:UNS(),gtu:UGTU(),sat:USAT(' '),au:DS[0]?[...DS[0].holes[0].au]:[],opsi:document.getElementById('uel').options[0].textContent,kotak:['opun','opus','egus'].map(i=>document.getElementById(i).textContent),peta:DS[0]&&DS[0].raw?DS[0].raw.t.assay.map:[]})"
     ctx = await br.new_context(viewport={'width': 1400, 'height': 900}); pg, er = await buka(ctx)
     await impor(pg, {'collar': c, 'assay': a}, 'Laterit')
     n = await pg.evaluate(baca); g = await galat(pg, er); await ctx.close()
@@ -342,9 +342,9 @@ async def k15_kadar_utama(br, GC):
     ctx = await br.new_context(viewport={'width': 1400, 'height': 900}); pg, er = await buka(ctx)
     await impor(pg, GC, 'GC')
     e = await pg.evaluate(baca); g += await galat(pg, er); await ctx.close()
-    ok = n['nm'] == 'Ni (%)' and n['ns'] == 'Ni' and n['gtu'] == '%·m' and n['sat'] == ' %' and n['au'] == [0.8, 1.9, 1.2] and n['opsi'] == 'Ni (kadar bawaan)' and n['peta'][3:] == ['au', 'el'] \
+    ok = n['nm'] == 'Ni (%)' and n['ns'] == 'Ni' and n['gtu'] == '%·m' and n['sat'] == ' %' and n['au'] == [0.8, 1.9, 1.2] and n['opsi'] == 'Ni (kadar bawaan)' and n['peta'][3:] == ['au', 'el'] and n['kotak'] == ['Ni', '%', '%·m'] and e['kotak'] == ['Au', 'g/t', 'g/t·m'] \
         and e['nm'] == 'Au (g/t)' and e['ns'] == 'Au' and e['gtu'] == 'g/t·m' and e['opsi'] == 'Au (kadar bawaan)' and not g
-    return ok, {'ni': n, 'emas': {k: e[k] for k in ('nm', 'ns', 'gtu', 'opsi')}, 'galat': g[:3]}
+    return ok, {'ni': n, 'emas': {k: e[k] for k in ('nm', 'ns', 'gtu', 'opsi', 'kotak')}, 'galat': g[:3]}
 
 
 async def k12_kode_negatif(br):
