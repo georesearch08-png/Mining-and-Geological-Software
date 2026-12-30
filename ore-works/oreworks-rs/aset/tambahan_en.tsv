@@ -61,6 +61,7 @@
 # m · # titik	# m · # points
 # maks	# max
 # nilai di bawah batas deteksi ("<x" atau negatif) dibaca sebagai nilai DL#	# values below detection limit ("<x" or negative) read as DL value#
+# nilai di bawah batas deteksi ("<x" atau negatif) dibaca sebagai ½ nilai DL#	# values below detection limit ("<x" or negative) read as ½ DL value#
 # nilai negatif di atas kadar terkecil kolomnya dibaca sebagai kode tanpa assay: #	# negative values above the smallest grade of their column read as no-assay codes: #
 # objek	# objects
 # objek #	# objects #

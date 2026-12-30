@@ -16,6 +16,7 @@ Kasus (data sintetis dibuat di folder sementara; tidak ada data nyata):
   11. Bahasa Inggris: semua teks, petunjuk, dialog project dan kanvas bebas kata Indonesia; kompas N / E / S / W (0.40.6).
   12. Kadar negatif di atas kadar terkecil kolomnya (-1, -2 di kolom Au berisi 0,01) = kode tanpa assay, bukan batas
       deteksi 1 g/t; -0,005 dan -1 di kolom Cu_ppm berisi >= 3 tetap nilai DL                    (bug 0.40.6).
+      Pilihan impor "Separuh batas deteksi": nilai di bawah deteksi dibaca 1/2 DL            (fitur 0.40.7).
 
 Pakai : python tools/uji/uji_regresi_ow.py [--html path/ke/index.html]
 Perlu : playwright + chromium (python -m playwright install chromium).
@@ -335,7 +336,14 @@ async def k12_kode_negatif(br):
     g = await galat(pg, er); await ctx.close()
     harap = [{'Au': 0.01, 'Cu_ppm': 5}, {'Cu_ppm': 1}, {'Cu_ppm': 12}, {'Au': 0.005, 'Cu_ppm': 3}, {'Au': 1.5, 'Cu_ppm': 8}]
     ok = r['v'] == harap and r['au'] == [0.01, 0, 0, 0.005, 1.5] and r['dlx'] == {'Au': 0.005, 'Cu_ppm': 1} and r['log'] and not g
-    return ok, {**r, 'galat': g}
+    # pilihan impor "Separuh batas deteksi": nilai di bawah deteksi = 1/2 DL, dlx tetap DL penuh, ikut saat Bangun ulang
+    ctx = await br.new_context(viewport={'width': 1400, 'height': 900}); pg, er = await buka(ctx)
+    await pg.evaluate("()=>{document.getElementById('dsdl').value='half'}"); await impor(pg, {'collar': c, 'assay': a}, 'Separuh')
+    h = await pg.evaluate("()=>({v:DS[0].ael.GC_90.map(q=>q.v),dlx:DS[0].dlx,raw:DS[0].raw&&DS[0].raw.dl,log:document.body.textContent.includes('dibaca sebagai ½ nilai DL: ')})")
+    g2 = await galat(pg, er); await ctx.close()
+    harap2 = [{'Au': 0.01, 'Cu_ppm': 5}, {'Cu_ppm': 0.5}, {'Cu_ppm': 12}, {'Au': 0.0025, 'Cu_ppm': 3}, {'Au': 1.5, 'Cu_ppm': 8}]
+    ok = ok and h['v'] == harap2 and h['dlx'] == {'Au': 0.005, 'Cu_ppm': 1} and h['raw'] == 'half' and h['log'] and not g2
+    return ok, {**r, 'galat': g, 'separuh': h, 'galat2': g2}
 
 
 async def main():

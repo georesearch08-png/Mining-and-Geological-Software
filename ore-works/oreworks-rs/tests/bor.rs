@@ -395,3 +395,19 @@ fn negatif_di_atas_kadar_terkecil_adalah_kode_tanpa_assay() {
     assert_eq!(d["dlx"], serde_json::json!({"Au": 0.005, "Cu_ppm": 1.0}));
     assert_eq!(d["warn"], serde_json::json!(["1 lubang tanpa survey → dianggap vertikal", "2 nilai negatif di atas kadar terkecil kolomnya dibaca sebagai kode tanpa assay: Au 2"]));
 }
+
+/// Pilihan impor "Separuh batas deteksi": nilai di bawah deteksi dibaca ½ DL; `dlx` tetap DL penuh.
+#[test]
+fn separuh_batas_deteksi() {
+    let collar = "Hole_ID,East,North,RL,Depth\nK1,500000,9100000,100,10\n";
+    let assay = "Hole_ID,From,To,Au,Cu_ppm\nK1,0,2,0.01,5\nK1,2,4,-1,-1\nK1,4,6,<0.02,12\nK1,6,8,-0.005,3\nK1,8,10,>1.5,8\n";
+    let f = [b("collar.csv", collar, "collar"), b("assay.csv", assay, "assay")];
+    let (d, _) = oreworks::bor::ds_build_dl(&f, "uji", "upsert", "auto", None, &HashMap::new(), true);
+    assert_eq!(au(hole(&d, "K1")), vec![Some(0.01_f64), Some(0.0_f64), Some(0.01_f64), Some(0.0025_f64), Some(1.5_f64)]);
+    assert_eq!(d["ael"]["K1"][1]["v"], serde_json::json!({"Cu_ppm": 0.5}));
+    assert_eq!(d["dlx"], serde_json::json!({"Au": 0.02, "Cu_ppm": 1.0}));
+    assert!(d["used"].as_array().unwrap().iter().any(|u| u.as_str().unwrap().contains("dibaca sebagai ½ nilai DL: Cu_ppm 1, Au 0.02")), "{}", d["used"]);
+    // bawaan tidak berubah
+    let (d0, _) = ds_build(&f, "uji", "upsert", "auto", None, &HashMap::new());
+    assert_eq!(au(hole(&d0, "K1")), vec![Some(0.01_f64), Some(0.0_f64), Some(0.02_f64), Some(0.005_f64), Some(1.5_f64)]);
+}

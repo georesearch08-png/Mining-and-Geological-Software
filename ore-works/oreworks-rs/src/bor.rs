@@ -466,7 +466,8 @@ fn num(s: Option<&str>, sep: char) -> f64 {
 
 /// `dlNum`: "<x" / "≤x" / nilai negatif = di bawah batas deteksi → x (dicatat), ">x" → x, ≤ −90 → kosong.
 /// Negatif yang besarnya melebihi kadar positif terkecil kolom (`mp`), mis. −1 di kolom Au berisi 0,01 = kode tanpa assay.
-fn dl_num(v: Option<&str>, sep: char, st: Option<&mut Dls>, col: Option<&str>, mp: f64) -> f64 {
+/// `f` = faktor untuk nilai di bawah batas deteksi (1 = nilai DL, 0,5 = separuh DL); `dlx` tetap mencatat DL penuh.
+fn dl_num(v: Option<&str>, sep: char, st: Option<&mut Dls>, col: Option<&str>, mp: f64, f: f64) -> f64 {
     let s0 = js_trim(v.unwrap_or(""));
     if s0.is_empty() {
         return f64::NAN;
@@ -511,6 +512,7 @@ fn dl_num(v: Option<&str>, sep: char, st: Option<&mut Dls>, col: Option<&str>, m
                 }
             }
         }
+        return x * f;
     }
     x
 }
@@ -549,6 +551,12 @@ struct IntervalV {
 /// (titik acuan dihitung dari rata-rata collar, seperti `OSETF`). Mengembalikan objek dataset
 /// HTML dan titik acuan yang dipakai.
 pub fn ds_build(files: &[Berkas], nm: &str, mode: &str, kind: &str, origin: Option<Titik>, prev: &HashMap<String, Lama>) -> (J, Titik) {
+    ds_build_dl(files, nm, mode, kind, origin, prev, false)
+}
+
+/// `ds_build` dengan pilihan impor "di bawah batas deteksi": `separuh` = dibaca ½ nilai DL (bawaan: nilai DL).
+pub fn ds_build_dl(files: &[Berkas], nm: &str, mode: &str, kind: &str, origin: Option<Titik>, prev: &HashMap<String, Lama>, separuh: bool) -> (J, Titik) {
+    let f_dl = if separuh { 0.5 } else { 1.0 };
     let rx = &*RX;
     let r2 = &*R2;
     let mut c_: JsObj<Collar> = JsObj::new();
@@ -699,7 +707,7 @@ pub fn ds_build(files: &[Berkas], nm: &str, mode: &str, kind: &str, origin: Opti
                             continue;
                         }
                         kk += 1;
-                        if dl_num(Some(v), sep, None, None, f64::INFINITY).is_finite() {
+                        if dl_num(Some(v), sep, None, None, f64::INFINITY, 1.0).is_finite() {
                             nn += 1;
                         }
                         if kk >= 400 {
@@ -732,11 +740,11 @@ pub fn ds_build(files: &[Berkas], nm: &str, mode: &str, kind: &str, origin: Opti
                     continue;
                 }
                 let st = if ec.contains(&iau) { None } else { Some(&mut dls) };
-                let au = dl_num(r.get(iau).map(|s| s.as_str()), sep, st, nama_au.as_deref(), mp.get(iau).copied().unwrap_or(f64::INFINITY));
+                let au = dl_num(r.get(iau).map(|s| s.as_str()), sep, st, nama_au.as_deref(), mp.get(iau).copied().unwrap_or(f64::INFINITY), f_dl);
                 a_.atau_baru(&id, Vec::new).push(Interval { f: a, t: b, au });
                 let mut v = JsObj::new();
                 for &i in &ec {
-                    let x = dl_num(r.get(i).map(|s| s.as_str()), sep, Some(&mut dls), Some(&hd0[i]), mp[i]);
+                    let x = dl_num(r.get(i).map(|s| s.as_str()), sep, Some(&mut dls), Some(&hd0[i]), mp[i], f_dl);
                     if x.is_finite() {
                         v.set(&hd0[i], x);
                     }
@@ -933,7 +941,11 @@ pub fn ds_build(files: &[Berkas], nm: &str, mode: &str, kind: &str, origin: Opti
     }
     if dls.n > 0 {
         let rinci = if dls.dl.is_empty() { String::new() } else { format!(": {}", dls.dl.iter().map(|(k, v)| format!("{k} {}", js_angka(*v))).collect::<Vec<_>>().join(", ")) };
-        used.push(format!("{} nilai di bawah batas deteksi (\"<x\" atau negatif) dibaca sebagai nilai DL{rinci}", crate::fmt_ribu(dls.n)));
+        used.push(if separuh {
+            format!("{} nilai di bawah batas deteksi (\"<x\" atau negatif) dibaca sebagai ½ nilai DL{rinci}", crate::fmt_ribu(dls.n))
+        } else {
+            format!("{} nilai di bawah batas deteksi (\"<x\" atau negatif) dibaca sebagai nilai DL{rinci}", crate::fmt_ribu(dls.n))
+        });
     }
     if dls.nk > 0 {
         warn.push(format!(
