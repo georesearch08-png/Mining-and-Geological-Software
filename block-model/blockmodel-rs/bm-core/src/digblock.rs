@@ -98,6 +98,9 @@ pub fn garis_ganda(h: &Hitung, l: &mut Vec<Garis>, off: P2, zona: &str, id: &mut
 
 /// `dbWhy`: mengapa tidak ada blok
 fn sebab(h: &Hitung) -> String {
+    if h.m.miring() {
+        return format!(" {}", crate::flitch::MIRING);
+    }
     let d = periksa(h.m, h.u, h.s, h.b);
     let z = fmt(tengah(h.b));
     if d.kena > 0 {

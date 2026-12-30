@@ -167,6 +167,12 @@ proporsi 0. Urutannya wajib sama karena jumlah blok terbuang per alasan ditampil
 - SG kosong: memakai nilai bawaan atribut di `.mdl` (seperti Surpac); pilihan lain 0 atau pengganti. SG tetap bawaan 2,6.
 - Logam: g/t atau ppm → gram (`t × kadar`); % → ton (`t × kadar / 100`).
 
+**Model berotasi**
+- `.mdl` berotasi: pusat blok diputar ke lapangan, sisi blok mengikuti sumbu model, juga bila sumbu tegaknya miring (04 bagian 1).
+- Laporan dan ringkasan per RL: blok dibagi ke sub-blok minimum di sumbunya sendiri, pusat tiap sub-blok diputar ke lapangan, lalu dinilai satu per
+  satu (RL, poligon, permukaan, domain, bench). Proporsi volume terhadap permukaan **ditolak** untuk model berotasi.
+- Estimasi ke dalam blok, uji skenario, waste, pecah blok, kerangka AOI di atas model berotasi, dan ekspor `.mdl` **ditolak** dengan pesan.
+
 ## 12. Permukaan
 - Berkas `.dtm` / 3DFACE dipakai apa adanya. **Untuk hasil setara Surpac pakai `.dtm` yang sama dengan Surpac**, bukan string.
 - Dari string: dirapatkan tiap 2 m, titik < 1 mm disatukan, Delaunay, segitiga dengan sisi > 8 × median dibuang (untuk string hanya dari tepi luar).

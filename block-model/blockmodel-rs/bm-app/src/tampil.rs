@@ -284,7 +284,11 @@ impl Tampil {
             let mut r = [f64::MAX, f64::MIN, f64::MAX, f64::MIN];
             for q in &h.kubus {
                 let c = g.ke_2d(self.area.off, q.p);
-                let s = if g.datar { q.u } else { [q.u[0].max(q.u[1]), q.u[2], 0.0] };
+                let s = if let Some(r) = self.model().and_then(|m| m.rot.as_ref()).filter(|r| r.miring()) {
+                    // kotak pembatas blok miring
+                    let [e, n, z] = std::array::from_fn(|k| q.u[0] * r.ex[k].abs() + q.u[1] * r.ey[k].abs() + q.u[2] * r.ez[k].abs());
+                    if g.datar { [e, n, z] } else { [e.max(n), z, 0.0] }
+                } else if g.datar { q.u } else { [q.u[0].max(q.u[1]), q.u[2], 0.0] };
                 r = [r[0].min(c[0] - s[0] / 2.0), r[1].max(c[0] + s[0] / 2.0), r[2].min(c[1] - s[1] / 2.0), r[3].max(c[1] + s[1] / 2.0)];
             }
             return r;
@@ -312,14 +316,12 @@ fn hitung(k: Kunci, m: &Model, u: &Atur, zix: Option<&IndeksZ>, off: [f64; 2]) -
     let mut kb = kb;
     // posisi kotak di koordinat lokal, juga untuk model terotasi
     for q in &mut kb {
-        if let Some(r) = &m.rot {
-            let (x, y) = (q.p[0], q.p[1]);
-            q.p[0] = m.ext[0] + x * r.ex[0] + y * r.ey[0];
-            q.p[1] = m.ext[2] + x * r.ex[1] + y * r.ey[1];
+        if m.rot.is_some() {
+            q.p = m.ke_lapangan3(q.p);
         }
         q.p[0] -= off[0];
         q.p[1] -= off[1];
-        if let Some([atas, bawah]) = k.jepit {
+        if let Some([atas, bawah]) = k.jepit.filter(|_| !m.miring()) {
             let (a, b) = ((q.p[2] + q.u[2] / 2.0).min(atas), (q.p[2] - q.u[2] / 2.0).max(bawah));
             if a > b {
                 (q.p[2], q.u[2]) = ((a + b) / 2.0, a - b);

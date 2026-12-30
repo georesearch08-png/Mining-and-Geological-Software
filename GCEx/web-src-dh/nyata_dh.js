@@ -69,6 +69,7 @@
   };
   NY.mdlExport = function () {
     var m = window.BX && BX.m; if (!m) { alert('Belum ada block model GC.'); return; }
+    if (bxTolakRot()) return;
     var S = NY.mdlSynth(m); if (S.err) { alert(S.err); return; }
     var nm = (S.name.replace(/\.mdl$/i, '') + '_gcex_' + gxDate()).replace(/[^A-Za-z0-9_.-]+/g, '_') + '.mdl', R = bxMdlBytes(S.mm, nm);
     gxDl(new Blob(R.parts, { type: 'application/octet-stream' }), nm);

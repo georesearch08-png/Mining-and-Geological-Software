@@ -14,7 +14,7 @@ Tanda: **[bukti]** menunggu hasil Surpac Anda, **[kode]** bisa dikerjakan sekara
 | A6 | Tonase flitch dan dig block "cara Surpac" tidak memecah blok induk octree: 74.750 m³, Reporting 73.250 m³. **Jangan diubah** sebelum laporan L3 untuk `uji_a_octree.mdl` ada | bukti | P09 |
 | A7 | Tiga perbaikan sudah ada di native tetapi belum di installer: tonase as-mined volume nol = 0 t; pulau vein tidak tertutup tidak dijumlahkan; tonase dan dig block pada model berotasi | putusan | P11 |
 | A8 | Cocokkan Reporting satu bulan nyata dengan Surpac sesudah blok induk dipecah. **Dikerjakan di komputer Anda**, data tidak masuk repo | bukti | manual |
-| A9 | Rotasi di `.mdl` belum dibaca; ditolak dengan pesan jelas (butuh `uji_b.mdl` dari Surpac); Bearing bawaan 0 atau 90 belum dicatat | bukti | P10 |
+| A9 | `.mdl` berotasi terbaca sejak installer 0.24.131, native 0.14.0, terbukti hanya pada ekspor Leapfrog Geo; berkas yang disimpan Surpac (`uji_b.mdl`) belum diperiksa dan menulis `.mdl` berotasi belum ada; Bearing bawaan 0 atau 90 belum dicatat | bukti | P10 |
 | A10 | Ukuran minimum dari header `.mdl` asli Surpac belum diperiksa (akar ÷ 2ᴸ terbukti pada berkas GC-Ex dan ekspor Leapfrog Geo; sejak installer 0.24.130, native 0.13.1 L = int32 ketiga sesudah deskripsi model). Buka satu `.mdl` Surpac di aplikasi, lalu kirim ukuran dan peringatan di kotak *Sub-blok minimum* panel Block Model | bukti | P08 |
 | A11 | Model berotasi: as-mined ditolak; komposit warna flitch dan statistik per kelas belum ada, jadi blok tidak tergambar di PDF | kode | P10 |
 | A12 | Kirim register ke Excel baru dicoba pada workbook buatan. Perlu dicoba di Excel sungguhan dengan salinan register Anda | bukti | manual |

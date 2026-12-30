@@ -1,7 +1,7 @@
 //! Ringkasan seluruh model per RL (`mdlsum.js`): ton × kadar per bench, dari model di memori atau langsung dari seluruh file .mdl.
 use crate::js;
 use crate::mdl::{KepalaMdl, pindai};
-use crate::model::Model;
+use crate::model::{Model, Rotasi};
 use crate::pilih::Atur as AturBlok;
 use crate::reporting::{Fz, nama_berkas};
 use crate::subblok::{self, BEBAS, SubMin};
@@ -57,6 +57,7 @@ pub struct Batas {
     pub off: [f64; 2],
 }
 struct Hitung<'a> {
+    rot: Option<&'a Rotasi>,
     b: &'a Batas,
     sub: SubMin,
     tinggi: f64,
@@ -69,6 +70,9 @@ impl Hitung<'_> {
     fn blok(&mut self, c: [f64; 3], s: [f64; 3], vol: f64, ton: f64, nilai: &dyn Fn(usize) -> f32) -> Result<(), String> {
         let mut n = self.sub.bagi(s);
         let ada_batas = self.b.pit.is_some() || self.b.topo.is_some();
+        if let Some(r) = self.rot {
+            return self.blok_putar(r, c, s, n, vol, ton, nilai);
+        }
         if !ada_batas {
             // tanpa batas hanya letak tegaknya yang menentukan
             (n[0], n[1]) = (1, 1);
@@ -108,6 +112,38 @@ impl Hitung<'_> {
         }
         Ok(())
     }
+    /// Blok berotasi: sub-blok dibagi di sumbu blok, pusatnya diputar ke lapangan, lalu dinilai satu per satu
+    #[allow(clippy::too_many_arguments)]
+    fn blok_putar(&mut self, r: &Rotasi, c: [f64; 3], s: [f64; 3], n: [usize; 3], vol: f64, ton: f64, nilai: &dyn Fn(usize) -> f32) -> Result<(), String> {
+        let nc = n[0] * n[1] * n[2];
+        self.kolom += nc;
+        self.sub.jaga(self.kolom)?;
+        let (v, t) = (vol / nc as f64, ton / nc as f64);
+        let mut pertama = true;
+        for j in 0..nc {
+            let u = [j / (n[1] * n[2]), j / n[2] % n[1], j % n[2]];
+            let g = r.ke_lapangan(std::array::from_fn(|k| (u[k] as f64 + 0.5) * s[k] / n[k] as f64 - s[k] / 2.0));
+            let (x, y, z) = (c[0] + g[0] - self.b.off[0], c[1] + g[1] - self.b.off[1], c[2] + g[2]);
+            let batas = |f: &Option<Fz>| f.as_ref().map(|f| f(x, y).unwrap_or(f64::NAN));
+            // NaN = di luar permukaan, dan perbandingannya selalu gagal
+            if batas(&self.b.pit).is_some_and(|p| !(z >= p)) || batas(&self.b.topo).is_some_and(|p| !(z <= p)) {
+                continue;
+            }
+            let k = ((z - self.acuan) / self.tinggi - 1e-9).ceil() as i64 - 1;
+            let na = self.na;
+            let e = self.g.entry(k).or_insert_with(|| Baris { s: vec![[0.0; 2]; na], ..Default::default() });
+            e.n += std::mem::take(&mut pertama) as usize;
+            e.vol += v;
+            e.ton += t;
+            for (j, s) in e.s.iter_mut().enumerate() {
+                let g = nilai(j) as f64;
+                if g.is_finite() && g > -1e20 {
+                    *s = [s[0] + g * t, s[1] + t];
+                }
+            }
+        }
+        Ok(())
+    }
     fn selesai(self, m: &Model, u: &AturBlok, o: &Atur, atribut: &[String], cut: Option<f64>, n: usize, berkas: bool) -> Ringkas {
         let mut total = Baris { s: vec![[0.0; 2]; self.na], ..Default::default() };
         let baris: Vec<_> = self.g.into_iter().rev().map(|(k, b)| (o.acuan + (k + 1) as f64 * o.tinggi, o.acuan + k as f64 * o.tinggi, b)).collect();
@@ -136,7 +172,7 @@ pub fn dari_model(m: &Model, u: &AturBlok, o: &Atur, atribut: &[String], b: &Bat
     if !hilang.is_empty() {
         return Err(format!("Atribut bukan angka / tidak ada di model: {}", hilang.join(", ")));
     }
-    let mut h = Hitung { b, sub: SubMin::dari(m, u), tinggi: o.tinggi, acuan: o.acuan, g: BTreeMap::new(), na: atribut.len(), kolom: 0 };
+    let mut h = Hitung { rot: m.rot.as_ref(), b, sub: SubMin::dari(m, u), tinggi: o.tinggi, acuan: o.acuan, g: BTreeMap::new(), na: atribut.len(), kolom: 0 };
     let kol: Vec<&Vec<f32>> = atribut.iter().map(|a| &m.num[a]).collect();
     let (cut, sg) = (cut(o), u.sg_blok(m));
     let ca = cut.map(|c| (c, &m.num[&o.cut_attr]));
@@ -170,8 +206,8 @@ pub fn dari_berkas(f: &mut (impl Read + Seek), k: &KepalaMdl, m: &Model, u: &Atu
     let mut dalam = 0;
     let mut kamus = Default::default();
     pindai(f, k, &mut kamus, &mut |p, n| maju(p / 2, n), &mut |l, _, _| dalam = dalam.max(l))?;
-    let sub = SubMin::dari_akar(k.root, k.tingkat(), Some(dalam), dalam).unwrap().dengan_isian(u);
-    let mut h = Hitung { b, sub, tinggi: o.tinggi, acuan: o.acuan, g: BTreeMap::new(), na: atribut.len(), kolom: 0 };
+    let sub = SubMin::dari_akar(k.root, k.ax, k.tingkat(), Some(dalam), dalam).unwrap().dengan_isian(u);
+    let mut h = Hitung { rot: k.putar.as_ref(), b, sub, tinggi: o.tinggi, acuan: o.acuan, g: BTreeMap::new(), na: atribut.len(), kolom: 0 };
     let mut galat = None;
     let n = pindai(f, k, &mut kamus, &mut |p, n| maju(50 + p / 2, n), &mut |l, c, v| {
         if ca.is_some_and(|(c, k)| !(v[k].0.is_finite() && v[k].0 as f64 >= c)) {

@@ -31,14 +31,14 @@ fn tulis(p: &egui::Painter, di: Pos2, a: Align2, t: impl ToString, w: Color32) {
     p.text(di, a, t, FontId::proportional(11.0), w);
 }
 
-/// Blok `i` di kerangka bloknya: pusat lokal, sumbu datar x dan y, setengah ukuran.
-fn kotak_blok(m: &Model, off: [f64; 2], i: usize) -> (P3, [[f64; 2]; 2], P3) {
-    let s = m.rot.as_ref().map_or([[1.0, 0.0], [0.0, 1.0]], |r| [r.ex, r.ey]);
+/// Blok `i` di kerangka bloknya: pusat lokal, arah sumbu x, y, z, setengah ukuran.
+fn kotak_blok(m: &Model, off: [f64; 2], i: usize) -> (P3, [P3; 3], P3) {
+    let s = m.sumbu();
     ([m.x[i] - off[0], m.y[i] - off[1], m.z[i]], s, [m.sx[i] as f64 / 2.0, m.sy[i] as f64 / 2.0, m.sz[i] as f64 / 2.0])
 }
-fn ke_blok(c: P3, s: [[f64; 2]; 2], p: P3) -> P3 {
-    let d = [p[0] - c[0], p[1] - c[1]];
-    [d[0] * s[0][0] + d[1] * s[0][1], d[0] * s[1][0] + d[1] * s[1][1], p[2] - c[2]]
+fn ke_blok(c: P3, s: [P3; 3], p: P3) -> P3 {
+    let d = [p[0] - c[0], p[1] - c[1], p[2] - c[2]];
+    s.map(|e| d[0] * e[0] + d[1] * e[1] + d[2] * e[2])
 }
 /// Jarak (0–1) sepanjang sinar sampai masuk ke blok.
 fn tembus(m: &Model, off: [f64; 2], i: usize, r: &[P3; 2]) -> Option<f64> {
@@ -68,10 +68,12 @@ fn cari_3d(m: &Model, off: [f64; 2], idx: &[u32], r: &[P3; 2]) -> Option<(usize,
     Some((i, di_sinar(r, t)))
 }
 /// Blok terdepan di titik penampang `q`.
-fn cari_2d(m: &Model, off: [f64; 2], idx: &[u32], g: &Geom, q: [f64; 2]) -> Option<usize> {
+fn cari_2d(m: &Model, off: [f64; 2], idx: &[u32], g: &Geom, q: [f64; 2], iris: Option<(P3, f64)>) -> Option<usize> {
     let [_, _, n] = g.sumbu_layar();
     let p = if g.datar { [q[0] - off[0], q[1] - off[1], 0.0] } else { [g.c[0] + g.u[0] * q[0], g.c[1] + g.u[1] * q[0], q[1]] };
-    let r = [1e5, -1e5].map(|t| std::array::from_fn(|k| p[k] + n[k] * t));
+    // model miring: mulai dari bidang irisnya, sama dengan yang digambar
+    let awal = iris.map_or(1e5, |(b, d)| (d - (0..3).map(|k| b[k] * p[k]).sum::<f64>()) / (0..3).map(|k| b[k] * n[k]).sum::<f64>());
+    let r = [awal, -1e5].map(|t| std::array::from_fn(|k| p[k] + n[k] * t));
     cari_3d(m, off, idx, &r).map(|x| x.0)
 }
 
@@ -578,6 +580,16 @@ impl App {
     }
 
     // ---------- gambar ----------
+    /// Block model miring di penampang 2D dipotong tepat di bidang tengah sayatan: (normal ke arah pemirsa, jarak dari titik nol).
+    /// Tanpa ini yang terlihat adalah siluet kotak miring, bukan irisannya.
+    fn bidang_iris(&self) -> Option<(P3, f64)> {
+        self.v.model().filter(|m| self.v.dua_d && m.miring())?;
+        let s = *self.v.slab().first()?;
+        let n = self.v.say.geom(&self.v.area).sumbu_layar()[2];
+        let arah = if (0..3).map(|k| n[k] * s.n[k]).sum::<f64>() < 0.0 { -1.0 } else { 1.0 };
+        let d = (0..3).map(|k| s.n[k] * s.c[k]).sum::<f64>() + (s.lo + s.hi) / 2.0;
+        Some((s.n.map(|v| v * arah), d * arah))
+    }
     fn kirim(&self, p: &egui::Painter, l: Rect, mvp: DMat4, garis: Vec<([P3; 2], Color32)>, isi: Vec<([P3; 3], Color32)>) {
         let kosong = std::sync::Arc::default();
         let komposit = self.komposit_2d().filter(|_| self.v.tampak);
@@ -586,7 +598,7 @@ impl App {
             None => self.v.hasil.as_ref().filter(|_| self.v.tampak).map_or((kosong, 0, [0.0; 3]), |h| (h.kotak.clone(), h.versi, h.asal)),
         };
         let t = |q: P3, w: Color32| Titik { pos: std::array::from_fn(|k| (q[k] - asal[k]) as f32), warna: w.to_srgba_unmultiplied() };
-        let s = self.v.model().and_then(|m| m.rot.as_ref()).map_or([1.0, 0.0, 0.0, 1.0], |r| [r.ex[0], r.ex[1], r.ey[0], r.ey[1]].map(|v| v as f32));
+        let s = self.v.model().and_then(|m| m.rot.as_ref()).map_or([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]], |r| r.sumbu());
         let geser = |a: P3| (mvp * DMat4::from_translation(DVec3::from(a))).as_mat4();
         let titik = |q: P3| -> [f32; 3] { std::array::from_fn(|k| (q[k] - asal[k]) as f32) };
         let ruas = garis.into_iter().map(|(g, w)| Ruas { a: titik(g[0]), b: titik(g[1]), warna: w.to_srgba_unmultiplied(), tebal: 1.2 });
@@ -594,7 +606,8 @@ impl App {
             l,
             Gambar {
                 mvp: geser(asal),
-                sumbu: s,
+                sumbu: s.map(|e| e.map(|v| v as f32)),
+                potong: self.bidang_iris().map(|(n, d)| [n[0], n[1], n[2], d - (0..3).map(|k| n[k] * asal[k]).sum::<f64>()].map(|v| v as f32)),
                 cahaya: !self.v.dua_d,
                 dua_d: self.v.dua_d,
                 layar: [l.width(), l.height()],
@@ -827,7 +840,7 @@ impl App {
             ui.ctx().request_repaint_after(std::time::Duration::from_millis(60));
             return;
         }
-        let kena = if self.v.dua_d { cari_2d(m, off, &h.pilihan.idx, &self.v.say.geom(&self.v.area), self.v.p2.dari_layar(k, l, self.v.zx)) } else { kena_3d.map(|x| x.0) };
+        let kena = if self.v.dua_d { cari_2d(m, off, &h.pilihan.idx, &self.v.say.geom(&self.v.area), self.v.p2.dari_layar(k, l, self.v.zx), self.bidang_iris()) } else { kena_3d.map(|x| x.0) };
         if let Some(i) = kena {
             kotak(k, keterangan(m, &self.v.atur.attr, i));
         }
@@ -1050,10 +1063,10 @@ mod uji {
         let m = model(None);
         let a = Area::baru([1000.0, 2000.0], [0.0, 20.0, 0.0, 10.0, 0.0, 100.0]);
         let mut s = Sayatan::default();
-        assert_eq!(cari_2d(&m, a.off, &[0, 1], &s.geom(&a), [1016.0, 2005.0]), Some(1));
+        assert_eq!(cari_2d(&m, a.off, &[0, 1], &s.geom(&a), [1016.0, 2005.0], None), Some(1));
         s.setel_garis(&a, [1000.0, 2005.0, 1020.0, 2005.0], 90.0);
-        assert_eq!(cari_2d(&m, a.off, &[0, 1], &s.geom(&a), [6.0, 52.0]), Some(0));
-        assert_eq!(cari_2d(&m, a.off, &[0, 1], &s.geom(&a), [6.0, 60.0]), None);
+        assert_eq!(cari_2d(&m, a.off, &[0, 1], &s.geom(&a), [6.0, 52.0], None), Some(0));
+        assert_eq!(cari_2d(&m, a.off, &[0, 1], &s.geom(&a), [6.0, 60.0], None), None);
     }
 
     #[test]

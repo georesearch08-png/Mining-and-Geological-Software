@@ -15,6 +15,9 @@
 (function () {
   'use strict';
   var RAD = Math.PI / 180;
+  /* 0.24.131: rotasi penuh dari berkas .mdl (bearing + kemiringan). ex, ey, ez = arah sumbu X, Y, Z model di lapangan;
+     miring = sumbu Z model tidak tegak. Rotasi dari CSV hanya bearing, jadi ez-nya tegak. */
+  var EZ = [0, 0, 1], sum3 = function (R) { return [R.ex, R.ey, R.ez || EZ]; }, k3 = function (v) { return v[2] || 0; };
   var normB = function (b) { b = ((+b % 360) + 360) % 360; return b; };
   var sumbu = function (b) { var r = b * RAD; return { ex: [Math.sin(r), Math.cos(r)], ey: [-Math.cos(r), Math.sin(r)] }; };
   var lokCache = new WeakMap();
@@ -45,25 +48,67 @@
       return m;
     },
 
+    /* setengah panjang bayangan blok i pada arah n */
+    jari: function (m, i, n) { var S = sum3(m.rot), a = function (e) { return Math.abs(n[0] * e[0] + n[1] * e[1] + n[2] * k3(e)); }; return (m.sx[i] * a(S[0]) + m.sy[i] * a(S[1]) + m.sz[i] * a(S[2])) / 2; },
+    /* pusat tiap sub-blok (koordinat lapangan); blok dibagi N = [nx, ny, nz] di sumbunya sendiri */
+    pecah: function (m, i, N, f) {
+      var S = sum3(m.rot), s = [m.sx[i], m.sy[i], m.sz[i]], d = s.map(function (v, k) { return v / N[k]; });
+      for (var a = 0; a < N[0]; a++) for (var b = 0; b < N[1]; b++) for (var c = 0; c < N[2]; c++) {
+        var u = (a + 0.5) * d[0] - s[0] / 2, v = (b + 0.5) * d[1] - s[1] / 2, w = (c + 0.5) * d[2] - s[2] / 2;
+        f(m.x[i] + u * S[0][0] + v * S[1][0] + w * S[2][0], m.y[i] + u * S[0][1] + v * S[1][1] + w * S[2][1], m.z[i] + u * k3(S[0]) + v * k3(S[1]) + w * S[2][2]);
+      }
+    },
+    /* irisan blok i dengan bidang tengah slab q = {n, c, lo, hi}; bidang digeser ke dalam blok bila slab hanya menyentuhnya.
+       Hasil: titik poligon berurutan (koordinat tampilan, sudah dikurangi offX / offY) */
+    iris: function (m, i, q) {
+      var S = sum3(m.rot), n = q.n, P = [m.x[i] - offX, m.y[i] - offY, m.z[i]], h = [m.sx[i] / 2, m.sy[i] / 2, m.sz[i] / 2];
+      var dot = function (a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * (b[2] || 0); }, r = BMR.jari(m, i, n) * (1 - 1e-6);
+      var d0 = dot(n, P) - dot(n, q.c), t = Math.max(-r, Math.min(r, (q.lo + q.hi) / 2 - d0)), g = S.map(function (e, k) { return dot(n, e) * h[k]; }), O = [];
+      for (var k = 0; k < 3; k++) for (var c = 0; c < 4; c++) { /* 12 rusuk */
+        var a = (k + 1) % 3, b = (k + 2) % 3, sa = c & 1 ? 1 : -1, sb = c & 2 ? 1 : -1; if (Math.abs(g[k]) < 1e-12) continue;
+        var w = (t - sa * g[a] - sb * g[b]) / g[k]; if (w < -1 || w > 1) continue;
+        var L = []; L[k] = w * h[k]; L[a] = sa * h[a]; L[b] = sb * h[b];
+        O.push([0, 1, 2].map(function (j) { return P[j] + L[0] * (S[0][j] || 0) + L[1] * (S[1][j] || 0) + L[2] * S[2][j]; }));
+      }
+      if (O.length < 3) return [];
+      var C = [0, 1, 2].map(function (j) { return O.reduce(function (z, p) { return z + p[j]; }, 0) / O.length; }), bz = Math.abs(n[2]) > 0.9 ? [1, 0, 0] : [0, 0, 1];
+      var sil = function (a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }, u = sil(n, bz), v = sil(n, u);
+      var sd = function (p) { var e = [p[0] - C[0], p[1] - C[1], p[2] - C[2]]; return Math.atan2(dot(e, v), dot(e, u)); };
+      return O.sort(function (a, b) { return sd(a) - sd(b); });
+    },
+
     /* tampilan kerangka lokal (untuk menggambar kubus): x / y lokal terhadap P0 = (ext[0], ext[2]); ke(lx,ly) -> lapangan */
     lokal: function (m) {
       var R = m.rot; if (!R) return null;
       var c = lokCache.get(m); if (c) return c;
+      if (R.miring) return BMR.lokal3(m);
       var n = m.n, P0 = [m.ext[0], m.ext[2]], X = new Float64Array(n), Y = new Float64Array(n), e = [1e18, -1e18, 1e18, -1e18, m.ext[4], m.ext[5]];
       for (var i = 0; i < n; i++) {
         var dx = m.x[i] - P0[0], dy = m.y[i] - P0[1], lx = dx * R.ex[0] + dy * R.ex[1], ly = dx * R.ey[0] + dy * R.ey[1];
         X[i] = lx; Y[i] = ly; if (lx < e[0]) e[0] = lx; if (lx > e[1]) e[1] = lx; if (ly < e[2]) e[2] = ly; if (ly > e[3]) e[3] = ly;
       }
       var v = { n: n, x: X, y: Y, z: m.z, sx: m.sx, sy: m.sy, sz: m.sz, ext: e, s0: m.s0, num: m.num, cat: m.cat };
-      c = { m: v, ke: function (lx, ly) { return [P0[0] + lx * R.ex[0] + ly * R.ey[0], P0[1] + lx * R.ex[1] + ly * R.ey[1]]; } };
+      c = { m: v, ke: function (lx, ly, lz) { return [P0[0] + lx * R.ex[0] + ly * R.ey[0], P0[1] + lx * R.ex[1] + ly * R.ey[1], lz]; } };
       lokCache.set(m, c); return c;
     },
 
-    /* setengah lebar blok di sumbu X / Y lapangan (untuk kotak pembatas) */
-    hx: function (m, i) { var R = m.rot; return R ? (m.sx[i] * Math.abs(R.ex[0]) + m.sy[i] * Math.abs(R.ey[0])) / 2 : m.sx[i] / 2; },
-    hy: function (m, i) { var R = m.rot; return R ? (m.sx[i] * Math.abs(R.ex[1]) + m.sy[i] * Math.abs(R.ey[1])) / 2 : m.sy[i] / 2; },
+    lokal3: function (m) {
+      var R = m.rot, n = m.n, P = [m.x[0], m.y[0], m.z[0]], S = [R.ex, R.ey, R.ez], A = [0, 1, 2].map(function () { return new Float64Array(n); }), e = [1e18, -1e18, 1e18, -1e18, 1e18, -1e18];
+      for (var i = 0; i < n; i++) { var d = [m.x[i] - P[0], m.y[i] - P[1], m.z[i] - P[2]];
+        for (var k = 0; k < 3; k++) { var v = d[0] * S[k][0] + d[1] * S[k][1] + d[2] * S[k][2]; A[k][i] = v; if (v < e[2 * k]) e[2 * k] = v; if (v > e[2 * k + 1]) e[2 * k + 1] = v; } }
+      var c = { miring: true, m: { n: n, x: A[0], y: A[1], z: A[2], sx: m.sx, sy: m.sy, sz: m.sz, ext: e, s0: m.s0, num: m.num, cat: m.cat },
+        ke: function (a, b, g) { return [0, 1, 2].map(function (j) { return P[j] + a * S[0][j] + b * S[1][j] + g * S[2][j]; }); } };
+      lokCache.set(m, c); return c;
+    },
 
-    teks: function (m) { var R = m && m.rot; if (!R) return ''; return 'Rotasi: bearing ' + (+R.b.toFixed(3)) + '° (sumbu X model)' + (R.mode === 'lokal' ? ', diputar dari koordinat lokal terhadap titik ' + R.px.toFixed(2) + ' / ' + R.py.toFixed(2) : ', koordinat file sudah koordinat lapangan'); },
+    /* setengah lebar blok di sumbu X / Y / Z lapangan (untuk kotak pembatas) */
+    hx: function (m, i) { var R = m.rot; return R ? BMR.jari(m, i, [1, 0, 0]) : m.sx[i] / 2; },
+    hy: function (m, i) { var R = m.rot; return R ? BMR.jari(m, i, [0, 1, 0]) : m.sy[i] / 2; },
+    hz: function (m, i) { var R = m.rot; return R && R.miring ? BMR.jari(m, i, [0, 0, 1]) : m.sz[i] / 2; },
+
+    teks: function (m) { var R = m && m.rot; if (!R) return '';
+      if (R.miring) return 'Rotasi dari file .mdl: kemiringan ' + (Math.acos(Math.max(-1, Math.min(1, R.ez[2]))) / RAD).toFixed(1) + '° ke azimuth ' + normB(Math.atan2(R.ez[0], R.ez[1]) / RAD).toFixed(1) + '°';
+      return 'Rotasi: bearing ' + (+R.b.toFixed(3)) + '° (sumbu X model)' + (R.mode === 'lokal' ? ', diputar dari koordinat lokal terhadap titik ' + R.px.toFixed(2) + ' / ' + R.py.toFixed(2) : ', koordinat file sudah koordinat lapangan'); },
 
     dlgHTML: function () {
       return '<div class=cmh>Rotasi model (opsional)</div><div class=cm>' +

@@ -149,10 +149,10 @@ impl Kerja {
         let pilih = self.blok_tampil();
         let b = self.bm_lihat().filter(|b| b.tampak)?;
         let (m, o) = (&b.m, self.bor.offset);
-        let q = m.ke_model([p[0] + o[0], p[1] + o[1]]);
+        let q = m.ke_model3([p[0] + o[0], p[1] + o[1], p[2]]);
         pilih.iter().copied().find(|&i| {
-            let c = m.pusat(i);
-            (q[0] - c[0]).abs() <= m.sx[i] as f64 / 2.0 && (q[1] - c[1]).abs() <= m.sy[i] as f64 / 2.0 && (p[2] - m.z[i]).abs() <= m.sz[i] as f64 / 2.0
+            let c = m.ke_model3([m.x[i], m.y[i], m.z[i]]);
+            [m.sx[i], m.sy[i], m.sz[i]].iter().enumerate().all(|(k, s)| (q[k] - c[k]).abs() <= *s as f64 / 2.0)
         })
     }
 
@@ -181,6 +181,9 @@ impl Kerja {
         let m = b.m.clone();
         ui.label(tema::tebal(&m.nama).size(15.0));
         crate::panel::fakta(ui, &[("Jumlah blok", tema::angka(m.n as f64, 0)), ("Ukuran blok", m.ukuran.replace('.', ",")), ("Blok tampil", tema::angka(jml as f64, 0))]);
+        if let Some(r) = &m.rot {
+            ui.label(tema::redup(format!("Model berotasi: {}", r.teks().replace('.', ","))));
+        }
         if let Some(a) = &m.awas {
             ui.colored_label(tema::kuning(), tr(a));
         }

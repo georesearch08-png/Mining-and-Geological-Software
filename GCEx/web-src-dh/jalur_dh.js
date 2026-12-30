@@ -770,7 +770,7 @@
   var bulat = function (v) { if (!(v > 0)) return 0; var p = Math.pow(10, 1 - Math.floor(Math.log10(v))); return Math.round(v * p) / p; };
   SK.uji = function (id, nama) {
     return new Promise(function (ok) {
-      var d = dom(id), s = d && cari(d, nama); if (!s || SK.sibuk) { ok(null); return; }
+      var d = dom(id), s = d && cari(d, nama); if (!s || SK.sibuk || bxTolakRot()) { ok(null); return; }
       var X, R, m = BX.m;
       try { X = siapkan(d, s.est); R = meGrpR(d); } catch (e) { ok(null); return; }
       if (X.T.length < 3 || !R || !R.mesh || !m) { ok(null); return; }

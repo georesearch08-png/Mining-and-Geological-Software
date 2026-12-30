@@ -276,6 +276,7 @@ def run(payload: Dict[str, Any]) -> Dict[str, Any]:
     payload:
       blocks : {x, y, z, sx, sy, sz}           -- koordinat dunia
       off    : [offX, offY]                     -- geseran ke koordinat lokal
+      rot    : {ex, ey, ez}                     -- arah sumbu blok di lapangan (model berotasi); kosong = sejajar sumbu lapangan
       num    : {nama_atribut: [nilai per blok]}
       cat    : {nama: {codes: [...], dict: [...]}}   (opsional, untuk grup kategori / domain)
       opsi   : {cuts:[...], gr, atts:[...], unit:{}, grp:'none'|'bench'|'cat', bh, bref,
@@ -323,10 +324,11 @@ def run(payload: Dict[str, Any]) -> Dict[str, Any]:
               or (o.get("dom") or {}).get("mode") == "wf" or (o.get("grp") or "none") == "bench")
     Nsel = _sub_n(SXb, SYb, SZb, o.get("subMin")) if posisi else np.ones((n, 3), dtype=np.int64)
     nPar = int(np.count_nonzero(Nsel.prod(axis=1) > 1))
-    if not (o.get("poly") or S0.get("atas") or S0.get("bawah") or o.get("sx") or (o.get("dom") or {}).get("mode") == "wf"):
+    rot = payload.get("rot")
+    if not rot and not (o.get("poly") or S0.get("atas") or S0.get("bawah") or o.get("sx") or (o.get("dom") or {}).get("mode") == "wf"):
         Nsel[:, :2] = 1                                  # hanya letak tegaknya yang menentukan
     Nc = Nsel.prod(axis=1)
-    kol = Nsel[:, 0] * Nsel[:, 1]                        # kolom XY per blok
+    kol = Nc if rot else Nsel[:, 0] * Nsel[:, 1]         # kolom XY per blok; blok berotasi: tiap sub-blok berdiri sendiri
     if int(kol.sum()) > 50_000_000:
         raise ValueError("Sub-blok minimum terlalu kecil untuk model ini.")
     par = np.repeat(np.arange(n, dtype=np.int64), kol)
@@ -337,12 +339,19 @@ def run(payload: Dict[str, Any]) -> Dict[str, Any]:
     def sumbu(C, S, nn, ii):
         d = S / nn
         return np.where(nn > 1, C - S / 2 + d / 2 + ii * d, C)
-    X, Y = sumbu(X[par], SXb[par], Nsel[par, 0], t // ny), sumbu(Y[par], SYb[par], ny, t % ny)
+    if rot:                                              # dibagi di sumbu blok, lalu diputar (padanan BMR.pecah di web-src/bmrot.js)
+        nzb = Nsel[par, 2]
+        ii = (t // nzb // ny, t // nzb % ny, t % nzb)
+        L = [(i + 0.5) * (S / Nsel[:, a])[par] - S[par] / 2 for a, (i, S) in enumerate(zip(ii, (SXb, SYb, SZb)))]
+        E = [list(rot["ex"]) + [0.0], list(rot["ey"]) + [0.0], rot.get("ez") or [0.0, 0.0, 1.0]]
+        X, Y, Zr = (C[par] + sum(L[a] * float(E[a][k]) for a in range(3)) for k, C in enumerate((X, Y, Z)))
+    else:
+        X, Y = sumbu(X[par], SXb[par], Nsel[par, 0], t // ny), sumbu(Y[par], SYb[par], ny, t % ny)
     xl = X - float(off[0])
     yl = Y - float(off[1])
-    nz = Nsel[par, 2]
+    nz = np.ones(par.size, dtype=np.int64) if rot else Nsel[par, 2]
     dz = (SZb / Nsel[:, 2])[par]
-    Z0 = sumbu(Z, SZb, Nsel[:, 2], 0)[par]               # pusat sub-sel terbawah; pusat ke-c = Z0 + c * dz
+    Z0 = Zr if rot else sumbu(Z, SZb, Nsel[:, 2], 0)[par]               # pusat sub-sel terbawah; pusat ke-c = Z0 + c * dz
 
     # rentang Z yang lolos per kolom: z >= lo, z > loK, z <= hi, z < hiK
     lo, loK = np.full(par.size, -np.inf), np.full(par.size, -np.inf)

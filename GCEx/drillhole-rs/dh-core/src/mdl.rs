@@ -4,7 +4,7 @@
 //!
 //! Disalin dari `block-model/blockmodel-rs/bm-core/src/mdl.rs` tanpa saringan pit / topografi; perbaiki keduanya bila ada kesalahan di sini.
 use crate::js;
-use crate::model::{Model, buat_kategori, ukuran_teks};
+use crate::model::{Model, Rotasi, buat_kategori, ukuran_teks};
 use crate::waktu;
 use serde_json::{Value, json};
 use std::io::Read;
@@ -33,6 +33,9 @@ pub struct KepalaMdl {
     pub root: [f64; 3],
     pub extent: [f64; 3],
     pub rot: i32,
+    /// berkas `Rotated`: tingkat sub-blok minimum per sumbu
+    pub ax: Option<[usize; 3]>,
+    pub putar: Option<Rotasi>,
     pub atribut: Vec<AtributMdl>,
     /// posisi byte record blok pertama
     pub data: usize,
@@ -121,7 +124,8 @@ fn cetak(b: u8) -> bool {
 }
 
 /// `mdlAttrs`: daftar atribut dengan verifikasi lebar nilai bawaan (runut-balik sampai kunci blok pertama).
-fn mdl_attrs(b: &Buf, p: usize, na: usize) -> Result<(Vec<AtributMdl>, usize), Gagal> {
+/// `topeng` = bit tingkat di kunci blok (berkas berotasi 15, lainnya 31).
+fn mdl_attrs(b: &Buf, p: usize, na: usize, topeng: u32) -> Result<(Vec<AtributMdl>, usize), Gagal> {
     let l = b.0.len();
     let mut langkah = 0usize;
     let dat_ok = |q: usize| -> Result<bool, Gagal> {
@@ -129,7 +133,7 @@ fn mdl_attrs(b: &Buf, p: usize, na: usize) -> Result<(Vec<AtributMdl>, usize), G
         if q + 8 > l {
             return Err(Gagal::Kurang);
         }
-        Ok((b.u32(q) & 31) <= 24)
+        Ok((b.u32(q) & topeng) <= 24)
     };
     let desk = |q: usize| -> Result<Option<(String, usize)>, Gagal> {
         let mut e = q;
@@ -304,8 +308,12 @@ fn parse_kepala(u: &[u8], nama_berkas: &str) -> Result<KepalaMdl, Gagal> {
     if p >= l {
         return Err(Gagal::Kurang);
     }
-    if u[p..].starts_with(b"Rotated\n") {
-        return Err(Gagal::Galat(format!("{nama_berkas}: model .mdl ini berotasi; rotasi belum didukung.")));
+    let berotasi = u[p..].starts_with(b"Rotated\n");
+    if berotasi {
+        p += 8;
+    }
+    if p >= l {
+        return Err(Gagal::Kurang);
     }
     if u[p] == 0 {
         p += 1;
@@ -314,12 +322,28 @@ fn parse_kepala(u: &[u8], nama_berkas: &str) -> Result<KepalaMdl, Gagal> {
     let (nm, np) = b.str0(p)?;
     // deskripsi model
     p = b.str0(np)?.1;
-    if p + 12 + 72 + 8 > l {
+    if p + 20 + 72 + 128 + 8 > l {
         return Err(Gagal::Kurang);
+    }
+    // berkas berotasi (ekspor Leapfrog Geo, dicocokkan dengan CSV-nya 30 Des 2026): int32 2, tingkat blok induk, tingkat minimum
+    // X, Y, Z; sesudah sembilan float64 ada matriks 4 x 4 (float64, per baris)
+    let mut ax = None;
+    if berotasi {
+        let a = [8, 12, 16].map(|k| b.i32(p + k));
+        if b.i32(p) != 2 || a.iter().any(|v| !(0..=15).contains(v)) {
+            return Err(Gagal::Galat(format!("{nama_berkas}: susunan model .mdl berotasi ini belum dikenali.")));
+        }
+        ax = Some(a.map(|v| v as usize));
+        p += 8;
     }
     p += 12;
     let d: Vec<f64> = (0..9).map(|i| b.f64(p + i * 8)).collect();
     p += 72;
+    let mut putar = None;
+    if berotasi {
+        putar = Rotasi::dari_matriks(&(0..16).map(|i| b.f64(p + i * 8)).collect::<Vec<_>>());
+        p += 128;
+    }
     let (rot, na) = (b.i32(p), b.i32(p + 4));
     p += 8;
     if !(na > 0 && na < 500) {
@@ -328,13 +352,13 @@ fn parse_kepala(u: &[u8], nama_berkas: &str) -> Result<KepalaMdl, Gagal> {
     if !(d[3] > 0.0 && d[4] > 0.0 && d[5] > 0.0 && d[6] > 0.0) {
         return Err(Gagal::Galat("Header .mdl tidak dikenali (ukuran model).".into()));
     }
-    let (atribut, pp) = mdl_attrs(&b, p, na as usize)?;
+    let (atribut, pp) = mdl_attrs(&b, p, na as usize, if berotasi { 15 } else { 31 })?;
     p = pp + 4;
     if p > l {
         return Err(Gagal::Kurang);
     }
     let nama = if nm.to_ascii_lowercase().ends_with(".mdl") { nm[..nm.len() - 4].to_string() } else { nm };
-    Ok(KepalaMdl { nama, origin: [d[0], d[1], d[2]], root: [d[3], d[4], d[5]], extent: [d[6], d[7], d[8]], rot, atribut, data: p, mentah: u[..p].to_vec(), nm: (nm0, np - 1), berkas: nama_berkas.into(), ukuran: 0 })
+    Ok(KepalaMdl { nama, origin: [d[0], d[1], d[2]], root: [d[3], d[4], d[5]], extent: [d[6], d[7], d[8]], rot, ax, putar, atribut, data: p, mentah: u[..p].to_vec(), nm: (nm0, np - 1), berkas: nama_berkas.into(), ukuran: 0 })
 }
 
 /// Baca kepala dari awal berkas (1 MB, diperbesar × 8 bila belum cukup), seperti `SA.mdlHead`.
@@ -722,9 +746,18 @@ fn hitung(e: &Eks, r: &dyn Fn(&str) -> Nilai) -> Nilai {
 
 // ---------------------------------------------------------------- isi
 impl KepalaMdl {
+    /// `SA.mdlRL`: rentang RL model; model miring dari kedelapan sudut kotaknya
+    pub fn rl(&self) -> [f64; 2] {
+        let z = self.putar.as_ref().map_or([0.0, 0.0, 1.0], |r| r.sumbu().map(|e| e[2]));
+        let mut o = [self.origin[2]; 2];
+        for (c, e) in z.iter().zip(self.extent) {
+            o[(*c >= 0.0) as usize] += c * e;
+        }
+        if self.putar.as_ref().is_some_and(Rotasi::miring) { o.map(|v| js::r_fixed(v, 3)) } else { o }
+    }
     /// ukuran sisi blok per level: x, y, z
     pub fn sisi(&self) -> [[f64; 32]; 3] {
-        self.root.map(|r| std::array::from_fn(|l| r * 2f64.powi(-(l as i32))))
+        std::array::from_fn(|k| std::array::from_fn(|l| self.root[k] * 2f64.powi(-(self.ax.map_or(l, |a| l.min(a[k])) as i32))))
     }
     pub fn tersimpan(&self) -> impl Iterator<Item = &AtributMdl> {
         self.atribut.iter().filter(|a| !a.kalkulasi)
@@ -817,10 +850,24 @@ pub fn pindai(f: &mut (impl Read + std::io::Seek), k: &KepalaMdl, kamus: &mut st
             }
             let mut q = p + 8;
             let fl = hi & 0x3fff;
-            let lvl = (fl & 31) as usize;
+            let lvl = (fl & if k.ax.is_some() { 15 } else { 31 }) as usize;
             let (dg, ix) = (fl >> 5, hi >> 14);
             let (mut xx, mut yy, mut zz) = (0.0, 0.0, 0.0);
-            for l2 in 1..=lvl {
+            if let Some(ax) = k.ax {
+                // per tingkat: bit Z, Y, X mulai bit 4; sumbu yang sudah minimum dilewati
+                let mut kunci = ((lo as u64) << 32 | hi as u64) >> 4;
+                for l2 in 1..=lvl {
+                    for (s, v, u) in [(2, &mut zz, &lz), (1, &mut yy, &ly), (0, &mut xx, &lx)] {
+                        if l2 <= ax[s] {
+                            if kunci & 1 != 0 {
+                                *v += u[l2];
+                            }
+                            kunci >>= 1;
+                        }
+                    }
+                }
+            }
+            for l2 in (1..=lvl).filter(|_| k.ax.is_none()) {
                 let dd = if l2 <= 3 {
                     (dg >> (3 * (l2 - 1))) & 7
                 } else if l2 <= 9 {
@@ -839,7 +886,11 @@ pub fn pindai(f: &mut (impl Read + std::io::Seek), k: &KepalaMdl, kamus: &mut st
                 }
             }
             let hz = lz[lvl] / 2.0;
-            let (cx, cy, cz) = (o[0] + xx + lx[lvl] / 2.0, o[1] + yy + ly[lvl] / 2.0, o[2] + zz + hz);
+            let mut c = [o[0] + xx + lx[lvl] / 2.0, o[1] + yy + ly[lvl] / 2.0, o[2] + zz + hz];
+            if let Some(r) = &k.putar {
+                let g = r.ke_lapangan([xx + lx[lvl] / 2.0, yy + ly[lvl] / 2.0, zz + hz]);
+                c = std::array::from_fn(|j| o[j] + g[j]);
+            }
             nilai.clear();
             for a in &st {
                 let perlu = if a.tipe == 3 || a.tipe == 1 { 4 } else { 8 };
@@ -860,13 +911,15 @@ pub fn pindai(f: &mut (impl Read + std::io::Seek), k: &KepalaMdl, kamus: &mut st
                     nilai.push((b.i32(q) as f32, 0));
                     q += 4;
                 } else {
-                    nilai.push((b.f64(q) as f32, 0));
+                    let v = b.f64(q);
+                    // -1e30 = kosong
+                    nilai.push((if v <= -1e29 { f32::NAN } else { v as f32 }, 0));
                     q += 8;
                 }
             }
             p = q;
             n_baca += 1;
-            blok(lvl, [cx, cy, cz], &nilai);
+            blok(lvl, c, &nilai);
         }
         if !selesai && end >= n_berkas {
             if l - p >= 8 {
@@ -904,18 +957,20 @@ pub fn baca_mdl(f: &mut (impl Read + std::io::Seek), k: &KepalaMdl, opsi: &OpsiM
     // batas memori: di atasnya tidak ada yang disimpan, hanya dihitung per 0,25 m supaya pengguna diberi rentang RL yang muat
     let muat = opsi.maks_blok.unwrap_or(batas_memori() / (37 + 4 * isi.iter().filter(|i| **i).count()));
     let mut hist: Vec<usize> = vec![];
+    let dasar = k.rl()[0];
     let mut n_lolos = 0usize;
     let disimpan = std::cell::Cell::new(0);
     let mut simpan = |lvl: usize, [cx, cy, cz]: [f64; 3], nilai: &[(f32, i32)]| {
         maks_f = maks_f.max(lvl);
-        let hz = lz[lvl] / 2.0;
+        // setengah tinggi kotak pembatasnya di lapangan
+        let hz = k.putar.as_ref().map_or(lz[lvl], |r| lx[lvl] * r.ex[2].abs() + ly[lvl] * r.ey[2].abs() + lz[lvl] * r.ez[2].abs()) / 2.0;
         if cz + hz <= z_lo || cz - hz >= z_hi {
             n_z += 1;
             return;
         }
         n_lolos += 1;
         // blok ikut bila sisi atasnya di atas RL bawah, jadi dihitung menurut sisi atas
-        let h = (((cz + hz - o[2]) / 0.25).ceil() - 1.0).max(0.0) as usize;
+        let h = (((cz + hz - dasar) / 0.25).ceil() - 1.0).max(0.0) as usize;
         if h < 1 << 20 {
             if hist.len() <= h {
                 hist.resize(h + 1, 0);
@@ -950,7 +1005,7 @@ pub fn baca_mdl(f: &mut (impl Read + std::io::Seek), k: &KepalaMdl, opsi: &OpsiM
         }
         return Err(format!(
             "Model terlalu besar untuk dimuat sekaligus: {} blok lolos filter, batasnya {}. Bagian teratas yang muat: isi RL bawah {}.",
-            js::ribuan(n_lolos), js::ribuan(muat), js::angka(o[2] + b as f64 * 0.25)
+            js::ribuan(n_lolos), js::ribuan(muat), js::angka(dasar + b as f64 * 0.25)
         ));
     }
     let n = x.len();
@@ -1013,7 +1068,8 @@ pub fn baca_mdl(f: &mut (impl Read + std::io::Seek), k: &KepalaMdl, opsi: &OpsiM
         m.num.retain(|k, _| p.contains(k));
         m.kat.retain(|k, _| p.contains(k));
     }
-    if k.rot != 0 {
+    m.rot = k.putar.clone();
+    if k.rot != 0 && k.putar.is_none() {
         m.awas = Some("Model .mdl ini memakai rotasi; rotasi dari file .mdl belum dibaca (posisi blok belum diputar). Sementara: ekspor model dari Surpac ke CSV lalu import CSV dengan isian Rotasi model.".into());
     }
     m.hitung_batas();
@@ -1029,7 +1085,7 @@ pub fn baca_mdl(f: &mut (impl Read + std::io::Seek), k: &KepalaMdl, opsi: &OpsiM
         NilaiBawaan::Teks(s) => json!(s),
     };
     m.mdl = json!({
-        "expr": ekspresi, "origin": js::larik(&o), "root": js::larik(&rt), "extent": js::larik(&k.extent), "levels": maks_l, "rot": k.rot,
+        "expr": ekspresi, "origin": js::larik(&o), "root": js::larik(&rt), "extent": js::larik(&k.extent), "levels": maks_l, "rot": k.rot, "ax": k.ax, "rl": k.rl(),
         "attrs": k.atribut.iter().map(|a| format!("{}{}", a.nama, if a.kalkulasi { " (kalkulasi)" } else { "" })).collect::<Vec<_>>(),
         "notes": catatan, "ms": waktu::sekarang() - t0, "nRead": n_baca, "flt": saring.join(" · "),
         "hraw": crate::model::ta("Uint8Array", &k.mentah), "nmA": k.nm.0, "nmB": k.nm.1,

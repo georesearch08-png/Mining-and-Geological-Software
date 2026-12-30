@@ -605,6 +605,11 @@ Minor	Minor
 Misalnya di bawah batas oksidasi, atau di atas survei akhir bulan	For example below the oxidation limit, or above the month-end survey
 Mode gelap	Dark mode
 Model .mdl ini memakai rotasi; rotasi dari file .mdl belum dibaca (posisi blok belum diputar). Sementara: ekspor model dari Surpac ke CSV lalu import CSV dengan isian Rotasi model	This .mdl model is rotated; rotation is not read from .mdl files yet (block positions are not rotated). For now, export the model from Surpac to CSV and import the CSV with the Model rotation entry
+Proporsi volume terhadap permukaan belum mendukung block model berotasi. Matikan pilihan proporsi: laporan memakai pusat sub-blok (cara Surpac)	Volume proportion against surfaces does not support rotated block models yet. Turn off the proportion option: the report uses sub-block centroids (Surpac method)
+{}: susunan model .mdl berotasi ini belum dikenali	{}: the layout of this rotated .mdl model is not recognised yet
+Model berotasi: miring {}° ke azimuth {}°	Rotated model: dipping {}° towards azimuth {}°
+Model berotasi: bearing {}°	Rotated model: bearing {}°
+Block model ini berotasi. Estimasi ke dalam blok, kerangka blok (AOI), dan ekspor .mdl belum mendukung model berotasi, jadi dihentikan. Tampilan 3D, sayatan, saringan, dan laporan grade × tonase tetap bisa dipakai	This block model is rotated. Estimation into blocks, block frameworks (AOI) and .mdl export do not support rotated models yet, so this was stopped. 3D view, sections, filters and grade × tonnage reports still work
 Model Estimation	Model Estimation
 Model referensi	Reference model
 Model terlalu besar untuk dimuat sekaligus: {} blok lolos filter, batasnya {}. Bagian teratas yang muat: isi RL bawah {}	The model is too large to load at once: {} blocks pass the filter, the limit is {}. Topmost part that fits: set lower RL to {}

@@ -273,6 +273,7 @@
   AOI.go = function () {
     if (AOI.busy) return;
     var btn = document.getElementById('aoiGo'), msg = document.getElementById('aoiMsg');
+    if (aoiO().mode === 'isi' && bxTolakRot()) return;
     AOI.busy = true; if (btn) btn.disabled = true; if (msg) msg.innerHTML = 'Membangun kerangka&hellip;';
     setTimeout(function () {
       try {

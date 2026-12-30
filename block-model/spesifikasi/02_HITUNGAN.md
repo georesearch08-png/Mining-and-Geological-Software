@@ -120,8 +120,11 @@ proporsi 0. Urutannya wajib sama karena jumlah blok terbuang per alasan ditampil
 
 ## 8. Model berotasi
 - Bearing = azimut sumbu X blok, searah jarum jam dari utara; **90 = tidak diputar**. Anggapan ini belum dibuktikan (uji B).
-- Hanya dari impor CSV. Rotasi di `.mdl` belum dibaca.
-- Installer: tonase flitch, dig block otomatis, dan as-mined **ditolak**. Native: tonase dan dig block dihitung di kerangka model; as-mined ditolak.
+- `.mdl` berotasi: pusat blok diputar ke lapangan, sisi blok mengikuti sumbu model, juga bila sumbu tegaknya miring (04 bagian 1).
+- Laporan dan ringkasan per RL: blok dibagi ke sub-blok minimum di sumbunya sendiri, pusat tiap sub-blok diputar ke lapangan, lalu dinilai satu per
+  satu (RL, poligon, permukaan, domain, bench). Proporsi volume terhadap permukaan **ditolak** untuk model berotasi.
+- Model **miring** (sumbu Z tidak tegak): flitch, dig block, dan as-mined ditolak di installer dan native, karena bloknya tidak bertumpuk tegak.
+- Hanya diputar mendatar (Bearing): di installer tonase flitch, dig block otomatis, dan as-mined **ditolak**. Native: tonase dan dig block dihitung di kerangka model; as-mined ditolak.
 
 ## 9. Kunci jawaban
 | Berkas | Menguji |

@@ -60,6 +60,7 @@
     if (!D || !D.api) { pesan('<span class=warn>Pembandingan ini hanya tersedia di aplikasi desktop GC-Ex (butuh backend Python).</span>'); return; }
     var m = BX.m;
     if (!m) { pesan('<span class=warn>Belum ada block model aktif.</span>'); return; }
+    if (bxTolakRot()) return;
     var W;
     try { W = solidKirim(); } catch (e) { pesan('<span class=warn>' + sE(e.message || e) + '</span>'); return; }
     if (!W.length) { pesan('<span class=warn>Belum ada solid domain terbangun (Geological Modelling ). Proporsi volume memakai batas solid sebagai acuan.</span>'); return;  }

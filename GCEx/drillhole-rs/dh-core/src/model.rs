@@ -57,20 +57,57 @@ pub fn buat_kategori<'a>(n: usize, teks: impl Fn(usize) -> Option<Cow<'a, str>>)
     Kategori { kode, kamus: o.iter().map(|&a| std::mem::take(&mut d[a])).collect(), jumlah: o.iter().map(|&a| c[a]).collect() }
 }
 
-/// Rotasi bearing (`bmrot.js`): 90 = tidak diputar.
+/// Rotasi model (`bmrot.js`). `b` = bearing sumbu X; 90 = tidak diputar. Dari berkas `.mdl` sumbunya bisa juga miring.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Rotasi {
     pub b: f64,
-    pub ex: [f64; 2],
-    pub ey: [f64; 2],
+    /// arah sumbu X, Y, dan Z model di lapangan
+    pub ex: [f64; 3],
+    pub ey: [f64; 3],
+    pub ez: [f64; 3],
     /// titik putar bila koordinat file lokal
     pub putar: Option<[f64; 2]>,
+    /// dibaca dari matriks di berkas .mdl
+    pub mdl: bool,
 }
 impl Rotasi {
     pub fn baru(b: f64) -> Rotasi {
         let r = b * (std::f64::consts::PI / 180.0);
         let (s, c) = r.sin_cos();
-        Rotasi { b, ex: [s, c], ey: [-c, s], putar: None }
+        Rotasi { b, ex: [s, c, 0.0], ey: [-c, s, 0.0], ez: [0.0, 0.0, 1.0], putar: None, mdl: false }
+    }
+    /// `BMR.dariMatriks`: matriks 4 x 4 per baris, lapangan = titik asal + matriks x lokal; `None` = tidak diputar
+    pub fn dari_matriks(m: &[f64]) -> Option<Rotasi> {
+        let k = |j: usize| [m[j], m[4 + j], m[8 + j]];
+        Rotasi::dari_sumbu([k(0), k(1), k(2)])
+    }
+    fn dari_sumbu([ex, ey, ez]: [[f64; 3]; 3]) -> Option<Rotasi> {
+        let dekat = |v: f64| (v - 1.0).abs() < 1e-9;
+        if dekat(ex[0]) && dekat(ey[1]) && dekat(ez[2]) {
+            return None;
+        }
+        Some(Rotasi { b: norm_bearing(ex[0].atan2(ex[1]).to_degrees()), ex, ey, ez, putar: None, mdl: true })
+    }
+    pub fn sumbu(&self) -> [[f64; 3]; 3] {
+        [self.ex, self.ey, self.ez]
+    }
+    /// Sumbu Z model tidak tegak
+    pub fn miring(&self) -> bool {
+        self.ez[2] < 1.0 - 1e-9
+    }
+    /// Titik lokal → geseran di lapangan
+    pub fn ke_lapangan(&self, p: [f64; 3]) -> [f64; 3] {
+        let s = self.sumbu();
+        std::array::from_fn(|k| p[0] * s[0][k] + p[1] * s[1][k] + p[2] * s[2][k])
+    }
+    /// `BMR.teks`
+    pub fn teks(&self) -> String {
+        let d = |v: f64| js::angka(js::r_fixed(v, 2));
+        if self.miring() {
+            let (dip, az) = (self.ez[2].clamp(-1.0, 1.0).acos().to_degrees(), norm_bearing(self.ez[0].atan2(self.ez[1]).to_degrees()));
+            return format!("miring {}° ke azimuth {}°", d(dip), d(az));
+        }
+        format!("bearing {}°", d(self.b))
     }
 }
 pub fn norm_bearing(b: f64) -> f64 {
@@ -168,20 +205,14 @@ impl Model {
         self.s0 = s0;
         self.ext = e;
     }
-    /// Titik lapangan di kerangka model, tempat semua blok sejajar sumbu; tanpa rotasi titiknya tidak berubah
-    pub fn ke_model(&self, p: [f64; 2]) -> [f64; 2] {
-        let Some(r) = &self.rot else { return p };
-        let (x, y) = (p[0] - self.ext[0], p[1] - self.ext[2]);
-        [x * r.ex[0] + y * r.ex[1], x * r.ey[0] + y * r.ey[1]]
+    /// Arah sumbu X, Y, Z blok di lapangan
+    pub fn sumbu(&self) -> [[f64; 3]; 3] {
+        self.rot.as_ref().map_or([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]], Rotasi::sumbu)
     }
-    /// Kebalikan `ke_model`
-    pub fn ke_lapangan(&self, p: [f64; 2]) -> [f64; 2] {
-        let Some(r) = &self.rot else { return p };
-        [self.ext[0] + p[0] * r.ex[0] + p[1] * r.ey[0], self.ext[2] + p[0] * r.ex[1] + p[1] * r.ey[1]]
-    }
-    /// Pusat blok di kerangka model
-    pub fn pusat(&self, i: usize) -> [f64; 2] {
-        self.ke_model([self.x[i], self.y[i]])
+    /// Titik lapangan di kerangka model terhadap (ext[0], ext[2], 0); di sana semua blok sejajar sumbu
+    pub fn ke_model3(&self, p: [f64; 3]) -> [f64; 3] {
+        let d = [p[0] - self.ext[0], p[1] - self.ext[2], p[2]];
+        self.sumbu().map(|e| d[0] * e[0] + d[1] * e[1] + d[2] * e[2])
     }
     pub fn volume(&self, i: usize) -> f64 {
         self.sx[i] as f64 * self.sy[i] as f64 * self.sz[i] as f64
@@ -211,7 +242,11 @@ impl Model {
         });
         if let Some(r) = &self.rot {
             let p = r.putar.map_or([Value::Null, Value::Null], |p| p.map(js::nilai));
-            o["rot"] = json!({"b": js::nilai(r.b), "ex": r.ex, "ey": r.ey, "mode": if r.putar.is_some() { "lokal" } else { "dunia" }, "px": p[0], "py": p[1]});
+            o["rot"] = if r.mdl {
+                json!({"b": js::nilai(r.b), "ex": r.ex, "ey": r.ey, "ez": r.ez, "miring": r.miring(), "mode": "mdl", "px": null, "py": null})
+            } else {
+                json!({"b": js::nilai(r.b), "ex": r.ex[..2], "ey": r.ey[..2], "mode": if r.putar.is_some() { "lokal" } else { "dunia" }, "px": p[0], "py": p[1]})
+            };
         }
         for (k, v) in [("mdl", &self.mdl), ("src", &self.src)] {
             if v.is_object() {
@@ -256,7 +291,9 @@ impl Model {
         m.hitung_batas();
         let r = &v["rot"];
         if let Some(b) = r["b"].as_f64() {
-            let mut q = Rotasi::baru(b);
+            let s = |k: &str| r[k].as_array().filter(|a| a.len() == 3).map(|a| [0, 1, 2].map(|j| a[j].as_f64().unwrap_or(f64::NAN)));
+            let mdl = s("ex").zip(s("ey")).zip(s("ez")).and_then(|((x, y), z)| Rotasi::dari_sumbu([x, y, z]));
+            let mut q = mdl.unwrap_or_else(|| Rotasi::baru(b));
             q.putar = r["px"].as_f64().zip(r["py"].as_f64()).map(|(x, y)| [x, y]);
             m.rot = Some(q);
         }

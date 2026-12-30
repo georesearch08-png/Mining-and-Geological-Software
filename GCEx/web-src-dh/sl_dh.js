@@ -102,7 +102,7 @@ function slComps(R,k,els){var l=SL.L[k],e=l.est,unf=slIsBase(k)?'top':e.unf,cl=M
       if(e.mode==='2d'){C.push({id:h.id,x:r.x,y:r.y,z:0,T:r.T,v:vals,fc:r.c,f:sg[0],t:sg[1],len:sg[1]-sg[0]});return;}
       var th=r.zt-r.zb;z=unf==='top'?r.zt-q2[2]:(th>0.01?(r.zt-q2[2])/th*Tref:Tref/2);C.push({id:h.id,x:q2[0],y:q2[1],z:z,v:vals,fc:r.c,f:sg[0],t:sg[1],len:sg[1]-sg[0]});});});
   C.Tref=Tref;return C;}
-function slRun(){if(SL.job){SL.job.cancel=true;return;}var m=window.BX&&BX.m;if(!m){alert('Import block model GC dulu (menu Block Model).');return;}try{meEnsure();}catch(e){}
+function slRun(){if(SL.job){SL.job.cancel=true;return;}var m=window.BX&&BX.m;if(!m){alert('Import block model GC dulu (menu Block Model).');return;}if(bxTolakRot())return;try{meEnsure();}catch(e){}
   var R=slEnsure();if(!R){alert('Permukaan lapisan belum bisa dibangun: '+(SL.err||''));return;}var els=slEls();if(!els.length){alert('Database assay belum punya unsur.');return;}
   var P=[],X={};SL.L.forEach(function(l,k){if(!l.est||!l.est.on)return;var C=slComps(R,k,els);if(C.length<1){X[k]={err:'tanpa komposit'};return;}var two=l.est.mode==='2d',mo=slMo(l.est,two);
     X[k]={C:C,z0:new Float64Array(C.length),unf:slIsBase(k)?'top':l.est.unf,mo:mo,two:two,I:okIndex(C,Math.max(5,mo.R[0]/2)),Tref:C.Tref,e:l.est,cnt:[0,0,0],nE:0,nF:0,dc:{}};});

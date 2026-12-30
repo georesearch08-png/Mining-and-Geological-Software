@@ -5,7 +5,7 @@
    backend bench_summary): backend untuk model yang hanya dimuat sepotong, dan JS lokal untuk model
    yang dimuat penuh. Tidak ada lagi syarat ukuran. */
 /* 0.24.82: juga model .mdl besar yang dibaca LANGSUNG dengan filter pit/topografi (m.mdl.bigPath) -> ringkasan tetap atas seluruh file */
-function bsBack(){var m=BX.m;return !!(m&&m.mdl&&(m.mdl.via==='backend'||m.mdl.bigPath)&&m.mdl.path&&window.gcexDesktop&&gcexDesktop.api);}
+function bsBack(){var m=BX.m;return !!(m&&m.mdl&&!m.rot&&(m.mdl.via==='backend'||m.mdl.bigPath)&&m.mdl.path&&window.gcexDesktop&&gcexDesktop.api);}
 function bsOn(){return !!(BX.m&&(bsBack()||BX.m.n>0));}
 function bsAttrs(){var m=BX.m,st={};
   if(bsBack()&&m.mdl&&m.mdl.st)(m.mdl.st||[]).forEach(function(a){if(a.type!==3)st[a.name]=1;});
@@ -52,7 +52,7 @@ async function bsStream(S,A,con){var m=BX.m,U=BX.ui,f=bsFile(),bench=+S.bench,re
   var H=await SA.mdlHead(f),nm=H.stored.map(function(a){return a.name;}),ix=function(a){var k=nm.indexOf(a);if(k<0||H.stored[k].type===3)throw new Error('Atribut bukan angka tersimpan di file: '+a+' (atribut kalkulasi / teks tidak bisa dipakai di sini).');return k;};
   var cut=String(S.cut).trim()===''?null:parseFloat(S.cut),cA=cut==null?null:S.cutA,kA=A.map(ix),kC=cA?ix(cA):-1,kS=U.sgCol?ix(U.sgCol):-1,na=A.length;
   var fp=con.pit?bsZf('pit'):null,ft=con.topo?bsZf('topo'):null;if(con.pit&&!fp)throw new Error('Desain pit belum ada.');if(con.topo&&!ft)throw new Error('Topografi belum ada.');
-  var RT=H.root,VL=[],l;for(l=0;l<32;l++)VL.push(RT[0]*RT[1]*RT[2]*Math.pow(2,-3*l));
+  var RT=H.root,l;
   var G={},key=[],ox=(typeof offX!=='undefined'&&isFinite(offX))?offX:0,oy=(typeof offY!=='undefined'&&isFinite(offY))?offY:0,j,nPit=0,nTopo=0;
   /* 0.24.125: blok induk octree dipecah ke sub-blok minimum (rpsub.js):
      tiap sub-blok diuji pit / topografi dari pusatnya dan masuk bench menurut pusatnya, bagian volume = 1 / jumlah sub-blok.
@@ -62,11 +62,15 @@ async function bsStream(S,A,con){var m=BX.m,U=BX.ui,f=bsFile(),bench=+S.bench,re
     if(first)o.n++;o.vol+=vol;o.ton+=t;for(var q=0;q<na;q++){var v=VAL[kA[q]][0];if(isFinite(v)&&v>-1e20){o.s[q]+=v*t;o.w[q]+=t;}}};
   var scan=function(cx,cy,cz,Lv,VAL){
     if(kC>=0){var cv=VAL[kC][0];if(!(isFinite(cv)&&cv>=cut))return;}
-    var f=Math.pow(2,-Lv),bx=RT[0]*f,by=RT[1]*f,bz=RT[2]*f,N=rpSubN(SUB,bx,by,bz),vol=VL[Lv],t=vol*bxSGv(kS>=0?VAL[kS][0]:undefined);
+    var sb=mdlSisi(RT,H.ax,Lv),bx=sb[0],by=sb[1],bz=sb[2],N=rpSubN(SUB,bx,by,bz),vol=bx*by*bz,t=vol*bxSGv(kS>=0?VAL[kS][0]:undefined);
     if(N[0]*N[1]*N[2]===1){
       if(fp){var zp=fp(cx-ox,cy-oy);if(zp==null||!(cz>=zp)){nPit++;return;}}
       if(ft){var zt=ft(cx-ox,cy-oy);if(zt==null||!(cz<=zt)){nTopo++;return;}}
       add(Math.ceil((cz-ref)/bench-1e-9)-1,vol,t,VAL,true);return;}
+    if(H.putar){/* blok berotasi: sub-blok dinilai satu per satu */var B1={rot:H.putar,x:[cx],y:[cy],z:[cz],sx:[bx],sy:[by],sz:[bz]},Nr=N[0]*N[1]*N[2],ada1=false,al=0;rpSubJaga(nKol+=Nr,SUB);
+      BMR.pecah(B1,0,N,function(xq,yq,zq){if(fp){var zp3=fp(xq-ox,yq-oy);if(zp3==null||!(zq>=zp3)){al=al||1;return;}}if(ft){var zt3=ft(xq-ox,yq-oy);if(zt3==null||!(zq<=zt3)){al=al||2;return;}}
+        add(Math.ceil((zq-ref)/bench-1e-9)-1,vol/Nr,t/Nr,VAL,!ada1);ada1=true;});
+      if(!ada1){if(al===1)nPit++;else nTopo++;}return;}
     var nx=N[0],ny=N[1],nz=N[2],Nc=nx*ny*nz,dx=bx/nx,dy=by/ny,dz=bz/nz,X0=cx-bx/2+dx/2,Y0=cy-by/2+dy/2,Z0=cz-bz/2+dz/2,first=0,ada=false;
     rpSubJaga(nKol+=nx*ny,SUB);if(nz===1)Z0=cz;
     var kunci=function(c){return Math.ceil((Z0+c*dz-ref)/bench-1e-9)-1;},isi=function(k,j){add(k,vol*j/Nc,t*j/Nc,VAL,!ada);ada=true;};
@@ -111,9 +115,11 @@ function bsLocal(S,A){var m=BX.m,U=BX.ui,bench=+S.bench,ref=+S.ref;
      pusatnya dengan bagian volume 1/nz. Jumlah blok dihitung sekali, di bench irisan terbawah. Blok minimum = 1 irisan. */
   for(i=0;i<m.n;i++){
     if(CA){var cv=CA[i];if(!(isFinite(cv)&&cv>=cut))continue;}
-    var nz=rpSubN(SUB,m.sx[i],m.sy[i],m.sz[i])[2],dz=m.sz[i]/nz,z0=m.z[i]-m.sz[i]/2+dz/2;
+    var N=rpSubN(SUB,m.sx[i],m.sy[i],m.sz[i]),ZR=null;
+    if(m.rot){ZR=[];BMR.pecah(m,i,N,function(xq,yq,zq){ZR.push(zq);});}/* blok berotasi: RL tiap pusat sub-blok */
+    var nz=ZR?ZR.length:N[2],dz=m.sz[i]/nz,z0=m.z[i]-m.sz[i]/2+dz/2;
     var vol0=m.sx[i]*m.sy[i]*m.sz[i],t0=vol0*bxSGv(SGa?SGa[i]:undefined);
-    for(var c=0;c<nz;c++){var zc=nz>1?z0+c*dz:m.z[i],k=Math.ceil((zc-ref)/bench-1e-9)-1,o=G[k];
+    for(var c=0;c<nz;c++){var zc=ZR?ZR[c]:nz>1?z0+c*dz:m.z[i],k=Math.ceil((zc-ref)/bench-1e-9)-1,o=G[k];
       if(!o){o=G[k]={n:0,vol:0,ton:0,s:new Float64Array(na),w:new Float64Array(na)};key.push(k);}
       var vol=nz>1?vol0/nz:vol0,t=nz>1?t0/nz:t0;
       if(c===0)o.n++;o.vol+=vol;o.ton+=t;

@@ -235,6 +235,7 @@
   /* ---------- jalankan ---------- */
   window.wsRun = function () {
     if (WS.job) { WS.job.cancel = true; return; }
+    if (bxTolakRot()) return;
     try {
       if (typeof meEnsure === 'function') meEnsure();
       if (typeof imSync === 'function') imSync();

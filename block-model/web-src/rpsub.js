@@ -10,8 +10,8 @@
    Padanan: backend/gcex_backend/laporan.py dan mdl_io.bench_summary; blockmodel-rs/bm-core/src/subblok.rs. */
 var RPSUB_KET={isi:'isian pemakai',header:'header .mdl',berkas:'blok terkecil di berkas',muat:'blok terkecil yang dimuat'};
 /* {x,y,z: ukuran dipakai; asal: kunci RPSUB_KET; oto: ukuran tanpa isian pemakai; berkas: blok terkecil di berkas bila header .mdl menyebut lebih kecil} */
-function rpSubMin(m){var D=m.mdl,R=D&&D.root,uk=function(l){var f=Math.pow(2,-l);return[R[0]*f,R[1]*f,R[2]*f];},oto,asal,beda=null,
-    lf=D&&D.maxF!=null?D.maxF:null,lh=D&&window.SA&&SA.mdlLv?SA.mdlLv(D.hraw,D.nmB):0;
+function rpSubMin(m){var D=m.mdl,R=D&&D.root,uk=function(l){return[0,1,2].map(function(k){return R[k]*Math.pow(2,-(D.ax?Math.min(l,D.ax[k]):l));});},oto,asal,beda=null,
+    lf=D&&D.maxF!=null?D.maxF:null,lh=D&&D.ax?Math.max.apply(null,D.ax):D&&window.SA&&SA.mdlLv?SA.mdlLv(D.hraw,D.nmB):0;
   if(R&&lh>0&&lh>=(lf!=null?lf:D.maxL||0)){oto=uk(lh);asal='header';if(lf!=null&&lh>lf)beda=uk(lf);}
   else if(R&&lf!=null){oto=uk(lf);asal='berkas';}
   else{var a=Infinity,b=Infinity,c=Infinity;for(var q=0;q<m.n;q++){var u=m.sx[q],v=m.sy[q],w=m.sz[q];if(u>0&&u<a)a=u;if(v>0&&v<b)b=v;if(w>0&&w<c)c=w;}oto=[a,b,c];asal=D?'muat':'berkas';}

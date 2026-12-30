@@ -272,7 +272,7 @@
     while ((x1 - x0) / cs * (y1 - y0) / cs > 2e7) cs *= 1.5;
     var gx = Math.ceil((x1 - x0) / cs) + 1, gy = Math.ceil((y1 - y0) / cs) + 1, G = new Float32Array(gx * gy).fill(-Infinity);
     for (q = 0; q < I.length; q++) { var j = I[q], cx = m.x[j] - offX, cy = m.y[j] - offY, hxj = window.BMR ? BMR.hx(m, j) : m.sx[j] / 2, hyj = window.BMR ? BMR.hy(m, j) : m.sy[j] / 2, a0 = Math.floor((cx - hxj - buf - x0) / cs), a1 = Math.floor((cx + hxj + buf - x0) / cs), b0 = Math.floor((cy - hyj - buf - y0) / cs), b1 = Math.floor((cy + hyj + buf - y0) / cs);
-      var zt = m.z[j] + m.sz[j] / 2; /* atap blok: permukaan di ATAS ini yang dibuka, lantai pit di bawah blok tetap */
+      var zt = m.z[j] + (window.BMR ? BMR.hz(m, j) : m.sz[j] / 2); /* atap blok: permukaan di ATAS ini yang dibuka, lantai pit di bawah blok tetap */
       for (var u = Math.max(0, a0); u <= Math.min(gx - 1, a1); u++) for (var w = Math.max(0, b0); w <= Math.min(gy - 1, b1); w++) if (zt > G[w * gx + u]) G[w * gx + u] = zt; }
     TP._jj = { k: k, x0: x0, y0: y0, cs: cs, gx: gx, gy: gy, G: G }; return TP._jj;
   };

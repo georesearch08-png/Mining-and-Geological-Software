@@ -42,7 +42,7 @@ pub struct Sudut {
 impl Sudut {
     fn baru(m: &Model, idx: &[u32]) -> Sudut {
         let mut o = Sudut { s: m.s0.max(0.01) * 2.0, p: HashMap::new() };
-        let r = m.rot.as_ref().map_or([[1.0, 0.0], [0.0, 1.0]], |r| [r.ex, r.ey]);
+        let r = m.rot.as_ref().map_or([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]], |r| [r.ex, r.ey]);
         for &i in idx {
             let i = i as usize;
             let (a, b) = (m.sx[i] as f64 / 2.0, m.sy[i] as f64 / 2.0);

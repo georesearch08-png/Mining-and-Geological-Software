@@ -117,6 +117,9 @@ impl<'a> Hitung<'a> {
     /// `lyTon`. Model terotasi dihitung di kerangka model; HTML tidak menghitungnya.
     pub fn poligon(&self, p: &Cincin, lubang: &[&Cincin]) -> Option<Tonase> {
         let (m, s) = (self.m, self.s);
+        if m.miring() {
+            return None;
+        }
         let tinggi = self.b[0] - self.b[1];
         let nilai: Vec<Option<&Vec<f32>>> = self.elemen.iter().map(|a| m.num.get(a)).collect();
         let g = m.num.get(&self.utama);
