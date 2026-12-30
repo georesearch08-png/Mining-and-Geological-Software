@@ -273,3 +273,22 @@ fn sub_blok_p08() {
         }
     }
 }
+
+/// Audit 30 Des 2026: berkas nyata memuat deskripsi model sesudah nama, dan tingkat minimum ada di int32 ketiga (yang kedua = blok induk).
+#[test]
+fn kepala_berdeskripsi() {
+    let b = std::fs::read(jalur("uji_emas/permukaan/p08_tepi.mdl")).unwrap();
+    let asli = baca_kepala(&mut std::io::Cursor::new(&b), "uji.mdl").unwrap();
+    let q = asli.nm.1 + 1;
+    for des in ["", "Model fiktif"] {
+        let mut u = [&b[..q], des.as_bytes(), &[0]].concat();
+        [1i32, 7, 10].iter().for_each(|v| u.extend(v.to_be_bytes()));
+        u.extend(&b[q + 13..]);
+        let k = baca_kepala(&mut std::io::Cursor::new(&u), "uji.mdl").unwrap();
+        assert_eq!((k.root, k.atribut.len(), k.nama), (asli.root, asli.atribut.len(), asli.nama.clone()));
+        assert_eq!(dh_core::subblok::tingkat_kepala(&k.mentah, k.nm.1), 10, "{des}");
+    }
+    let r = String::from_utf8_lossy(&b[..40]).find("Version 4.0\n").unwrap() + 12;
+    let u = [&b[..r], b"Rotated\n", &b[r..]].concat();
+    assert!(baca_kepala(&mut std::io::Cursor::new(&u), "uji.mdl").unwrap_err().contains("berotasi"));
+}

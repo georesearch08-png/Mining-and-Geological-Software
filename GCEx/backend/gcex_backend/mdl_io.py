@@ -71,12 +71,14 @@ def _parse_head(u: bytes, N: int, fname: str) -> dict:
     ver = u[20:p - 1].decode("latin1")
     if "Version" not in ver or "4" not in ver:
         raise ValueError(f"{fname}: versi {ver} belum didukung (yang didukung: Version 4.0).")
+    if u[p:p + 8] == b"Rotated\n":
+        raise ValueError(f"{fname}: model .mdl ini berotasi; rotasi belum didukung.")
     if u[p] == 0:
         p += 1
     nm0 = p
     nm, p = cstr(p)
     nmB = p - 1
-    p += 1
+    _, p = cstr(p)  # deskripsi model
     need(p, 12 + 72 + 8)
     p += 12
     D = struct.unpack(">9d", u[p:p + 72])
@@ -343,13 +345,14 @@ def build_cache(path: str | Path, prog: Optional[Callable[[float, int], None]] =
             buf = buf + chunk if buf else chunk
             pos = 0
             L = len(buf)
+            langkah = 1024  # tiap teks baru memutus potongan; jendela periksa mengecil supaya sisanya tidak diperiksa berulang
             while True:
                 if L - pos >= 8 and buf[pos + 4] == 255 and buf[pos + 5] == 255 and \
                         struct.unpack_from(">I", buf, pos)[0] >= 0xFFFFFF00:
                     done = True
                     tail_at = off + pos + 8
                     break
-                n = (L - pos) // R
+                n = min((L - pos) // R, langkah)
                 if n <= 0:
                     break
                 a = np.frombuffer(buf, dtype=dt, count=n, offset=pos)
@@ -361,7 +364,9 @@ def build_cache(path: str | Path, prog: Optional[Callable[[float, int], None]] =
                 emit(a[:j])
                 pos += j * R
                 if j == n:
-                    break
+                    langkah *= 4
+                    continue
+                langkah = max(64, 2 * j)
                 # record khusus di posisi pos: penanda akhir atau kategori baru (teks mengikuti kodenya)
                 h0, l0 = struct.unpack_from(">II", buf, pos)
                 if buf[pos + 4] == 255 and buf[pos + 5] == 255 and h0 >= 0xFFFFFF00:
@@ -631,7 +636,7 @@ def open_cache(path: str | Path) -> tuple[_Cache, dict]:
 def _lv_min(head: bytes) -> int:
     """L = banyaknya tingkat octree menurut header (padanan SA.mdlLv); 0 bila tidak terbaca = tidak ada yang dianggap induk."""
     p = head.index(b"\n", head.index(b"\n") + 1) + 1
-    q = head.index(b"\0", p + (head[p] == 0)) + 6
+    q = head.index(b"\0", head.index(b"\0", p + (head[p] == 0)) + 1) + 9  # nama, deskripsi, lalu int32 ketiga (kedua = blok induk)
     lv = int.from_bytes(head[q:q + 4], "big")
     return lv if 0 < lv < 32 else 0
 

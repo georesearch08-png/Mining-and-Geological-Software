@@ -173,6 +173,7 @@ angkanya tetap sama. Yang disisihkan di uji paritas:
 | Ketinggian permukaan (4b) | dibulatkan per 0,5 m | koordinat pusat sebenarnya |
 | Filter area saat membaca `.mdl` (4c) | pusat blok | kotak blok untuk blok induk; `blok_paritas.rs` membandingkan pembacanya dengan header bertingkat 1 (tanpa blok induk) |
 | Blok di atas 65.536 sub-blok (4d) | dipecah lebih kasar | dihitung per kolom, tanpa batas |
+| Kepala `.mdl` berdeskripsi model (0.13.1) | ditolak: "Header .mdl tidak dikenali" | deskripsi dibaca, tingkat minimum dari int32 ketiga (`batas_permukaan.rs`, `kepala_berdeskripsi`) |
 
 ## Aturan menyimpan di jendela (`sesi.rs`)
 - Simpanan di komputer ini dan simpanan ke folder berjalan di antrean terpisah; jaringan yang macet tidak menahan simpanan lokal.

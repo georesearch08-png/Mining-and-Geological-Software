@@ -106,7 +106,7 @@ fn mdl_sama_html() {
     // Beda yang disengaja (P08 4c): blok induk ikut dimuat bila kotaknya menyentuh area. Dengan header bertingkat 1 tidak ada blok
     // induk, jadi pembacanya kembali menilai pusat blok seperti HTML acuan; beda dengan header asli diperiksa tersendiri di bawah.
     let mut kep1 = kep.clone();
-    kep1.mentah[kep.nm.1 + 6..kep.nm.1 + 10].copy_from_slice(&1i32.to_be_bytes());
+    kep1.mentah[kep.nm.1 + 10..kep.nm.1 + 14].copy_from_slice(&1i32.to_be_bytes());
     let mut ada = 0;
     for b in k["baca"].as_array().unwrap() {
         let s = Saring::dari_json(&b["st"]);

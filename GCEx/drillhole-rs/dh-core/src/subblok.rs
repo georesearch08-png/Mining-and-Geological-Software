@@ -60,9 +60,14 @@ pub struct SubMin {
     /// blok terkecil di berkas, bila header .mdl menyebut ukuran yang lebih kecil
     pub berkas: Option<[f64; 3]>,
 }
-/// `SA.mdlLv`: banyaknya tingkat octree menurut header (int32 kedua sesudah nama model); 0 = tidak terbaca
+/// Letak tiga int32 pertama di kepala: sesudah nama + 0 dan deskripsi model + 0
+pub fn letak_angka(mentah: &[u8], nm_b: usize) -> usize {
+    nm_b + 2 + mentah.iter().skip(nm_b + 1).take_while(|&&b| b != 0).count()
+}
+/// `SA.mdlLv`: banyaknya tingkat octree menurut header (int32 ketiga sesudah nama dan deskripsi; yang kedua = tingkat blok induk); 0 = tidak terbaca
 pub fn tingkat_kepala(mentah: &[u8], nm_b: usize) -> usize {
-    let l = mentah.get(nm_b + 6..nm_b + 10).map_or(0, |b| i32::from_be_bytes(b.try_into().unwrap()));
+    let d = letak_angka(mentah, nm_b);
+    let l = mentah.get(d + 8..d + 12).map_or(0, |b| i32::from_be_bytes(b.try_into().unwrap()));
     if (1..32).contains(&l) { l as usize } else { 0 }
 }
 impl SubMin {

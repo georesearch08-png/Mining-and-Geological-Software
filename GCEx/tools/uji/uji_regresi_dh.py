@@ -17,7 +17,7 @@ Kasus:
 Pakai : python tools/uji/uji_regresi_dh.py [--html path/ke/index.html]   (keluar 0 bila semua LULUS, 1 bila ada GAGAL)
 Tambahkan kasus setiap perbaikan bug / fitur baru Drillhole.
 """
-import json, math, random, subprocess, sys, tempfile, time, urllib.request
+import json, math, random, struct, subprocess, sys, tempfile, time, urllib.request
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -168,6 +168,36 @@ def kasus_p08(pg):
             '' if ok else r)
 
 
+def kepala_surpac(b, des):
+    """Kepala .mdl seperti berkas nyata: deskripsi model sesudah nama, lalu tiga int32 1, tingkat blok induk (7), tingkat minimum (10)."""
+    q = b.index(b'.mdl\0') + 5
+    return b[:q] + des + b'\0' + struct.pack('>3i', 1, 7, 10) + b[q + 13:]
+
+
+def kasus_kepala_mdl(pg):
+    """Bug kepala .mdl (audit 30 Des 2026): model berdeskripsi ditolak ("Header .mdl tidak dikenali"), dan tingkat minimum diambil dari
+    int32 kedua (tingkat blok induk), bukan ketiga, sehingga blok induk di tepi area hilang. Versi 0.25.4 gagal di semuanya.
+    Jawabannya sama dengan jawaban_p08.json: hanya kepala berkasnya yang diubah."""
+    d = ROOT / 'uji_emas' / 'permukaan'
+    J = json.loads((d / 'jawaban_p08.json').read_text(encoding='utf-8'))
+    dekat = lambda a, b: abs(a - b) <= 1e-9 * max(1.0, abs(b))
+    for k in [k for k in J['kasus'] if k['nama'] in ('4c blok induk 48 m, pusatnya di luar area', '4a header .mdl')]:
+        for des in (b'', b'Model fiktif'):
+            h, b = k['harap'], kepala_surpac((d / (k['model'] + '.mdl')).read_bytes(), des)
+            r = pg.evaluate(P08, {'k': k, 'nama': k['model'], 'bytes': list(b), 'asal': J['asal']})
+            ok = 'galat' not in r and r['dimuat'] == h['dimuat'] and dekat(r['volume'], h['volume']) and r['ukuran'] == h['ukuran'] and r['asal'] == 'header'
+            cek('12 kepala .mdl, deskripsi "%s", tingkat induk 7 minimum 10 (%s): volume %s m3 (harus %.3f)' % (des.decode(), k['model'], r.get('volume'), h['volume']), ok, '' if ok else r)
+    b = (d / 'p08_tepi.mdl').read_bytes()
+    r = pg.evaluate("async (a)=>{try{await SA.mdlHead(new File([new Uint8Array(a)],'uji.mdl'));return 'terbaca';}catch(e){return e.message;}}",
+                    list(b.replace(b'Version 4.0\n', b'Version 4.0\nRotated\n', 1)))
+    cek('12 model .mdl berotasi ditolak dengan pesan jelas: %s' % r, 'berotasi' in r)
+    r = pg.evaluate("""async (a)=>{try{var baca=function(u){return SA.readMDL(new File([new Uint8Array(u)],'uji.mdl'),function(){});},
+      s=function(m){return JSON.stringify([m.n,[].slice.call(m.x),[].slice.call(m.z),[].slice.call(m.num.au)]);},m=await baca(a[0]),R=bxMdlBytes(m,'uji.mdl'),
+      e=new Uint8Array(await new Blob(R.parts).arrayBuffer());return {sama:s(m)===s(await baca(a[1])),ulang:s(m)===s(await baca(e)),des:new TextDecoder().decode(e).indexOf('uji.mdl\\0Model fiktif\\0')>0};}
+      catch(e){return {galat:e.message};}}""", [list(kepala_surpac(b, b'Model fiktif')), list(b)])
+    cek('12 .mdl berdeskripsi dibuka utuh, diekspor, dan dibuka lagi: %s' % r, r == {'sama': True, 'ulang': True, 'des': True})
+
+
 def kasus_pecah_di_aplikasi(pg):
     """P08 4a: sesudah model .mdl dipecah lagi di aplikasi (Sub-blocking batas solid), sub-blok minimum ikut mengecil; L di header tetap
     milik berkas asal. Solid tiruan: setengah ruang E < 2013. Berkas p08_tepi bersub-blok 6 x 6 x 3 m, dipecah satu tingkat."""
@@ -309,6 +339,8 @@ with sync_playwright() as pw:
         kasus_pit_progres(pg)
         # 8. batas permukaan P08
         kasus_p08(pg)
+        # 12. kepala .mdl dengan deskripsi dan tingkat blok induk (audit 30 Des 2026)
+        kasus_kepala_mdl(pg)
         kasus_pecah_di_aplikasi(pg)
     except Exception as ex_:
         cek('galat tak terduga: %s' % str(ex_)[:300], False)

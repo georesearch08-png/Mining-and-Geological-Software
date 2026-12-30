@@ -9,8 +9,8 @@ Biner, **big-endian**, octree. Contoh penulis yang ringkas: `uji_emas/permukaan/
 | Urutan | Isi |
 |---|---|
 | 1 | `### Block Model ###\nVersion 4.0\n`, lalu satu byte 0 |
-| 2 | nama berkas + 0 + 0 |
-| 3 | tiga int32: 1, L, L (L = jumlah tingkat octree) |
+| 2 | nama berkas + 0, lalu deskripsi model + 0 (boleh kosong) |
+| 3 | tiga int32: 1, tingkat blok induk, L (L = tingkat sub-blok minimum); penulis GC-Ex mengisi keduanya L |
 | 4 | sembilan float64: sudut minimum X, Y, Z; ukuran akar X, Y, Z; panjang model X, Y, Z |
 | 5 | int32 rotasi (0), int32 jumlah atribut |
 | 6 | per atribut: nama + 0, int32 kalkulasi (0/1), int32 desimal, lalu tipe dan nilai bawaan |
@@ -19,13 +19,13 @@ Biner, **big-endian**, octree. Contoh penulis yang ringkas: `uji_emas/permukaan/
 | 9 | penutup `FF FF FF E0 FF FF FF FF` |
 
 - **L wajib ≥ 10** (maksimum 19). Kurang dari itu Surpac hanya membaca satu blok. Bila model kecil, ukuran akar diperbesar.
-- Ukuran sel tingkat `l` = akar ÷ 2ˡ. Ukuran minimum = akar ÷ 2ᴸ pada berkas buatan GC-Ex; pada berkas asli Surpac **belum diperiksa**.
+- Ukuran sel tingkat `l` = akar ÷ 2ˡ. Ukuran minimum = akar ÷ 2ᴸ pada berkas buatan GC-Ex dan pada ekspor Leapfrog Geo (diperiksa terhadap CSV-nya, 30 Des 2026); pada berkas yang disimpan Surpac sendiri **belum diperiksa**.
 - Kunci: digit tingkat = `x·4 + y·2 + z`. Tingkat 1–3 di bit 5 ke atas, 4–9 di bit 14 ke atas, ≥ 10 di kata kedua. Lima bit terendah kata pertama = tingkat blok.
 - Tipe: 1 integer (int32), 2 real (float64), 3 karakter. Karakter disimpan sebagai kode; kode negatif + teks + 0 saat teks itu pertama kali muncul.
 - Atribut kalkulasi menyimpan rumus (mis. `IIF(...)`), tidak punya nilai per blok; dihitung saat dibaca. Teks boleh berpetik tunggal atau ganda.
 - Atribut bisa punya deskripsi (teks + 0). Lebar nilai bawaan bervariasi, jadi pembaca harus mencoba beberapa lebar lalu memeriksa
   bahwa atribut berikutnya terbaca sah (`web-src/mdlattr.js`).
-- **Rotasi belum didukung.** `uji_b.mdl` yang disimpan Surpac dibutuhkan untuk mempelajarinya. Sampai itu ada, tolak dengan pesan jelas.
+- **Rotasi belum didukung.** `uji_b.mdl` yang disimpan Surpac dibutuhkan untuk mempelajarinya. Sampai itu ada, tolak dengan pesan jelas. Berkas berotasi dikenali dari baris `Rotated` sesudah `Version 4.0`.
 - Atribut asli dan yang tidak dikenal harus bertahan saat ekspor kembali.
 
 ## 2. `.str` dan `.dtm` Surpac
