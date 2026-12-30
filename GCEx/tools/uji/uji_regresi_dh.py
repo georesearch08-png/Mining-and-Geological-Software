@@ -10,6 +10,8 @@ Kasus:
   4. Simpan project (.dh3d) -> buka di profil browser BARU (IndexedDB kosong): collar, assay, dan jejak lubang identik.
   5. Export .mdl block model GC (kerangka AOI dari nol) -> header punya >= 10 tingkat octree, baca ulang identik
      (bug 11-12-2026: header < 10 tingkat -> Surpac hanya membaca 1 blok dari 706.954; lihat Handoff_GCEx_MDL_Writer.md).
+  8. Batas permukaan P08 (ukuran sub-blok minimum, sub-blok 0,25 m, blok induk di tepi area, blok lebih dari 65.536 sub-blok).
+  9. Batas permukaan S1-S5 lewat berkas .mdl + .str/.dtm (uji_emas/permukaan/uji_permukaan_app.py --ketat), proses tersendiri.
 Pakai : python tools/uji/uji_regresi_dh.py [--html path/ke/index.html]   (keluar 0 bila semua LULUS, 1 bila ada GAGAL)
 Tambahkan kasus setiap perbaikan bug / fitur baru Drillhole.
 """
@@ -118,7 +120,65 @@ def kasus_blok_induk(pg):
 
 
 tulis_data()
+PERMUKAAN = subprocess.Popen([sys.executable, str(ROOT / 'uji_emas' / 'permukaan' / 'uji_permukaan_app.py'), str(HTML), '--ketat'],
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding='utf-8', errors='replace')
 srv, P = server(HTML)
+P08 = r"""async (a)=>{var k=a.k,m,o,U=BX.ui,L=k.lapor,b=new Uint8Array(a.bytes),q=a.nama.length+5;
+  while(String.fromCharCode.apply(null,b.subarray(q-a.nama.length-4,q))!==a.nama+'.mdl')q++;
+  if(!k.header)b.fill(0,q+2,q+14);
+  var f=new File([b],a.nama+'.mdl'),H=await SA.mdlHead(f);
+  try{m=await SA.mdlRun(f,H,{x1:k.x1,lo:k.lo,hi:null,pit:!!k.pit,topo:false},[],k.pit||[],function(){},function(){return 0;});}
+  catch(e){return {galat:e.message};}
+  if(!k.seluruh){delete m.mdl.maxF;delete m.mdl.levels;}
+  BX.m=m;BX.ui=U=bxDefUI(m);BX.ver++;BX.sc={};o=rpO();delete U.subMin;delete U.subPakai;if(k.isian)U.subMin=k.isian;
+  Object.assign(o,{gr:'au',atts:['au'],cuts:'0',grp:L.bh?'bench':'none',bh:L.bh||5,z0:'',z1:L.z1==null?'':String(L.z1),poly:'',polyOut:false,fA:'',
+    dom:'all',surf:'none',sx:[],frac:'',sfrac:false,show:false,sgMode:'a',sgAttr:'sg'});
+  var dg=null;if(L.poly){window.MAP=window.MAP||{};MAP.F=MAP.F||[];dg={id:'uji_p08',name:'uji',pts:L.poly};MAP.F.push(dg);o.poly=dg.id;}
+  var T=L.topo,A=a.asal;RP.ovr=T?{tz:function(x,y){return T[0]+T[1]*(x+offX-A[0])+T[2]*(y+offY-A[1]);}}:null;RP.res=null;
+  try{rpRun();}finally{RP.ovr=null;if(dg)MAP.F.splice(MAP.F.indexOf(dg),1);}
+  var R=RP.res;if(!R)return {galat:RP.note||'tidak ada hasil'};
+  var r={dimuat:m.n,blok:0,volume:0,ton:0,au:0,bench:{},ukuran:R.sub&&[R.sub.x,R.sub.y,R.sub.z],asal:R.sub&&R.sub.asal,simpan:U.subPakai,
+    awas:R.sub?rpSubAwas(R.sub):'',cetak:R.sub?RP.api.cara(R):'',kolom:(bxPanel(),!!document.querySelector('#bxBody .rpsub'))};
+  Object.keys(R.rows[0].G).forEach(function(b){var g=R.rows[0].G[b];r.blok+=g.n;r.volume+=g.v;r.ton+=g.t;r.au+=g.s.au.tw;r.bench[b]=g.v;});r.au/=r.ton;
+  delete U.subMin;return r;}"""
+
+
+def kasus_p08(pg):
+    """Bug P08 (4a-4d, spesifikasi/03_BATAS_PERMUKAAN.md) lawan uji_emas/permukaan/jawaban_p08.json, yang dihitung tanpa kode GC-Ex:
+    4a ukuran sub-blok minimum diambil dari blok yang dimuat; 4b ketinggian permukaan dibulatkan per 0,5 m; 4c blok induk di tepi area
+    hilang karena pusatnya di luar; 4d blok lebih dari 65.536 sub-blok dipecah lebih kasar. Versi 0.25.1 gagal di semuanya.
+    Tambahan Drillhole: 4c untuk filter E/N/RL saat impor, dan ukuran minimum sesudah model dipecah di aplikasi (Sub-blok GC-Ex)."""
+    d = ROOT / 'uji_emas' / 'permukaan'
+    J = json.loads((d / 'jawaban_p08.json').read_text(encoding='utf-8'))
+    dekat = lambda a, b, t=1e-9: abs(a - b) <= t * max(1.0, abs(b))
+    tepi = next(k for k in J['kasus'] if k['model'] == 'p08_tepi')
+    for k in J['kasus'] + [dict(tepi, nama='4c filter E/N/RL saat impor, pusat blok induk di luar batas', pit=None, x1=2018)]:
+        h = k['harap']
+        r = pg.evaluate(P08, {'k': k, 'nama': k['model'], 'bytes': list((d / (k['model'] + '.mdl')).read_bytes()), 'asal': J['asal']})
+        if 'galat' in r:
+            cek('8 %s' % k['nama'], False, r['galat']); continue
+        # au disimpan 32 bit di aplikasi, jadi kadar sama sampai 1e-7
+        ok = r['dimuat'] == h['dimuat'] and r['blok'] == h['blok'] and dekat(r['volume'], h['volume']) and dekat(r['ton'], h['ton']) and dekat(r['au'], h['au'], 1e-7)
+        if 'bench' in h: ok = ok and set(r['bench']) == set(h['bench']) and all(dekat(r['bench'][b], v) for b, v in h['bench'].items())
+        ok = ok and r['ukuran'] == h['ukuran'] and r['asal'] == h['asal'] and r['simpan'] == h['ukuran'] + [h['asal']] and 'sub-blok minimum' in r['cetak'] and r['kolom']
+        ok = ok and ('tidak diketahui' in r['awas']) == (h['asal'] == 'muat')
+        cek('8 %s: volume %.3f m3 (harus %.3f), %d blok dimuat (harus %d), sub-blok %s dari %s' % (k['nama'], r['volume'], h['volume'], r['dimuat'], h['dimuat'], r['ukuran'], r['asal']), ok,
+            '' if ok else r)
+
+
+def kasus_pecah_di_aplikasi(pg):
+    """P08 4a: sesudah model .mdl dipecah lagi di aplikasi (Sub-blocking batas solid), sub-blok minimum ikut mengecil; L di header tetap
+    milik berkas asal. Solid tiruan: setengah ruang E < 2013. Berkas p08_tepi bersub-blok 6 x 6 x 3 m, dipecah satu tingkat."""
+    f = ROOT / 'uji_emas' / 'permukaan' / 'p08_tepi.mdl'
+    r = pg.evaluate("""async (a)=>{var f=new File([new Uint8Array(a)],'p08_tepi.mdl'),H=await SA.mdlHead(f),m=await SA.mdlRun(f,H,{},[],[],function(){},function(){return 0;});
+      BX.m=m;BX.ui=bxDefUI(m);BX.ver++;BX.sc={};var S0=rpSubMin(m),g=window.gmTops,q=meGrpR,bb=meBBox;
+      window.gmTops=function(){return [{name:'uji'}];};meGrpR=function(){return {mesh:{},W:{f:function(x){return x+offX<2013;}}};};meBBox=function(){return [-1e9,1e9,-1e9,1e9,-1e9,1e9];};
+      try{SB.cfg={lv:1,nama:''};SB.go();for(var t=0;t<200&&SB.busy;t++)await new Promise(function(z){setTimeout(z,50);});}finally{window.gmTops=g;meGrpR=q;meBBox=bb;}
+      var S=rpSubMin(BX.m),k=1e9;for(var i=0;i<BX.m.n;i++)k=Math.min(k,BX.m.sx[i]);return {n0:m.n,n:BX.m.n,k:k,a:[S0.x,S0.y,S0.z],b:[S.x,S.y,S.z],asal:S.asal};}""", list(f.read_bytes()))
+    cek('8 sub-blok minimum sesudah dipecah di aplikasi: %s -> %s (harus [6, 6, 3] -> [3, 3, 1.5]), %d -> %d blok' % (r['a'], r['b'], r['n0'], r['n']),
+        r['a'] == [6, 6, 3] and r['b'] == [3, 3, 1.5] and r['k'] == 3 and r['asal'] == 'berkas' and r['n'] > r['n0'], r)
+
+
 def kasus_ukuran_csv(pg):
     """Bug (24 Des 2026): ukuran blok CSV tanpa kolom ukuran ditebak dari cuplikan tiap n/50.000 baris. Pada kisi 100 x 100 x 20
     cuplikannya seirama dengan urutan baris: blok 10 m terbaca 40 m di X, sehingga volume dan tonase 4 kali."""
@@ -197,6 +257,9 @@ with sync_playwright() as pw:
         kasus_blok_induk(pg)
         # 7. ukuran blok CSV tanpa kolom ukuran (bug 24 Des 2026)
         kasus_ukuran_csv(pg)
+        # 8. batas permukaan P08
+        kasus_p08(pg)
+        kasus_pecah_di_aplikasi(pg)
     except Exception as ex_:
         cek('galat tak terduga: %s' % str(ex_)[:300], False)
     finally:
@@ -204,5 +267,7 @@ with sync_playwright() as pw:
         if ctx2: ctx2.close()
         srv.terminate()
 
+luaran = PERMUKAAN.communicate(timeout=900)[0]
+cek('9 batas permukaan S1-S5 (--ketat)', PERMUKAAN.returncode == 0, '' if PERMUKAAN.returncode == 0 else luaran[-1500:])
 print('\nHASIL: ' + ('SEMUA LULUS' if not gagal else 'GAGAL %d kasus' % len(gagal)))
 sys.exit(1 if gagal else 0)

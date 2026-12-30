@@ -24,6 +24,9 @@ SA.surfGrid=function(lines,mode){var segs=[],cur=[];(lines||[]).forEach(function
   polys.forEach(function(P){SA.rasterPoly(P,M,x0,y0,c,nx,ny);});
   var nin=0;for(q=0;q<NN;q++){if(!M[q])Z[q]=NaN;else nin++;}
   return{x0:x0,y0:y0,c:c,nx:nx,ny:ny,z:Z,mode:mode,area:nin*c*c,nPoly:polys.length,np:np};};
+/* ada sel permukaan ber-Z di antara lo dan hi (tidak termasuk batasnya) di bawah telapak blok berpusat (x,y), setengah sisi hx, hy */
+SA.surfKotak=function(g,x,y,hx,hy,lo,hi){var i0=Math.max(0,Math.floor((x-hx-g.x0)/g.c)),i1=Math.min(g.nx,Math.ceil((x+hx-g.x0)/g.c)),j0=Math.max(0,Math.floor((y-hy-g.y0)/g.c)),j1=Math.min(g.ny,Math.ceil((y+hy-g.y0)/g.c));
+  for(var j=j0;j<j1;j++)for(var i=i0;i<i1;i++){var z=g.z[j*g.nx+i];if(z>lo&&z<hi)return true;}return false;};
 SA.surfAt=function(g,x,y){var i=Math.floor((x-g.x0)/g.c),j=Math.floor((y-g.y0)/g.c);if(i<0||j<0||i>=g.nx||j>=g.ny)return NaN;return g.z[j*g.nx+i];};
 /* isi sel kosong: piramida (rata-rata ke kasar, interpolasi bilinear ke halus, lalu penghalusan Jacobi) */
 SA.gridFill=function(Z,KN,nx,ny){var any=0,all=1;for(var q=0;q<Z.length;q++){if(KN[q])any=1;else all=0;}if(all||!any)return;

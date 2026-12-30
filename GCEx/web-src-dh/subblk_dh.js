@@ -148,7 +148,7 @@
     var ks = Object.keys(sz).sort(function (a, b) { return sz[b] - sz[a]; });
     o.sizes = ks.slice(0, 3).join(', ') + ' m' + (ks.length > 1 ? ' (sub-blok)' : '');
     /* octree .mdl: origin & ukuran blok akar tetap, tingkat bertambah -> model masih bisa ditulis balik */
-    if (m.mdl) o.mdl = Object.assign({}, m.mdl, { levels: (m.mdl.levels || 0) + R.lv, add: [] });
+    if (m.mdl) o.mdl = Object.assign({}, m.mdl, { levels: (m.mdl.levels || 0) + R.lv, maxF: (m.mdl.maxF || m.mdl.levels || 0) + R.lv, add: [] });
     o.sub = { lv: R.lv, nAsal: R.nAsal, nSplit: R.nSplit, nStr: R.nStr, nSudah: R.nSudah };
     return o;
   }
