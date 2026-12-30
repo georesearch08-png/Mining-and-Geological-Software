@@ -217,6 +217,15 @@ fn batas_permukaan_sama_dengan_jawaban() {
         sama(&t, &g[i][m1], 1e-9);
         assert_eq!(t.n as u64, g[i][m1]["blok"].as_u64().unwrap());
     }
+    // S5: S2 per bench 5 m, volume dan ton
+    let b = Atur { sg_atribut: true, sg_attr: "sg".into(), batas: Batas::Pit, cutoff: "0".into(), grup: Kelompok::Bench, tinggi: 5.0, ..Atur::bawaan(&m, &u.unsur, ["", ""], None, true) };
+    let (b, s5) = (lapor::hitung(&m, [None; 3], &b, &src, None).unwrap().baris.remove(0), g[4].as_object().unwrap());
+    assert_eq!(b.len(), s5.len());
+    for (k, v) in s5 {
+        let t = &b[&Grup::Bench(k[3..].split('-').next().unwrap().parse::<i64>().unwrap() / 5)];
+        dekat(t.vol, v[0].as_f64().unwrap(), 1e-9, k);
+        dekat(t.ton, v[1].as_f64().unwrap(), 1e-7, k);
+    }
     sama(&lapor::total(&jalan(&mdl("uji_c_barat", &OpsiMdl::default()), Batas::Pit, "0", 0)), &g[3][m1], 1e-9);
     [4, 8].iter().for_each(|&n| sama(&lapor::total(&jalan(&m, Batas::Pit, "0", n)), &g[1][m4], 0.01));
 }

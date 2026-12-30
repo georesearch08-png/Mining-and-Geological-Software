@@ -73,7 +73,10 @@ Sengaja disalin, bukan dirujuk: tiap software di repo ini berdiri sendiri.
 - Validasi dan status domain dihitung saat Model Estimation atau Studio dibuka, bukan saat proyek dibuka.
 - Validasi silang skenario dengan batas soft tidak mengeluarkan komposit yang letaknya persis sama, jadi hasilnya cenderung terlalu baik. Sama dengan HTML.
 - Reporting: atribut `ppm` dan `%` ditebak dari isinya (HTML menganggap Zn dan Cu selalu %), dan SG tidak ikut sebagai kadar. "[DTM]" hanya ditulis
-  untuk permukaan yang memang DTM. Aturan batas permukaan mengikuti `../spesifikasi/03_BATAS_PERMUKAAN.md` bagian 4.
+  untuk permukaan yang memang DTM. Aturan batas permukaan mengikuti `../spesifikasi/03_BATAS_PERMUKAAN.md` bagian 4. Semua kasus
+  `jawaban_p08.json` dan S1 sampai S5 diuji di `dh-core/tests/lapor_paritas.rs`. Import `.mdl` di native memuat seluruh berkas tanpa saringan E, N,
+  RL, atau pit, jadi blok induk di tepi area (4c) tidak bisa hilang; bila saringan itu dibuat, blok induk harus dinilai dari kotaknya. Rumus ukuran
+  minimum dari header (akar / 2^L) belum terbukti pada `.mdl` asli Surpac.
 - Cut-off `0,5` yang diketik menjadi setengah; HTML membacanya sebagai 0 dan 5. Cut-off dari proyek HTML tetap dibaca seperti di HTML. Pemisahnya titik koma, spasi, atau koma berspasi.
 - Laporan pit dan progres: di HTML 0.25.2 halaman itu selalu gagal; diperbaiki di 0.25.3.
 - Klasifikasi: ambangnya tersimpan bersama block model (`clsO`, sama dengan HTML); kelasnya disusun ulang saat proyek dibuka. Grafiknya dua
