@@ -401,7 +401,7 @@ impl App {
         let uk = self.induk();
         let datar = uk[0].min(uk[1]);
         let p = proyeksi(&b, &isi, &self.par.putar, if j == Jenis::Long { [datar / 2.0, uk[2] / 2.0] } else { [datar / 2.0; 2] });
-        let apa = match self.warna { Warna::Nn => "nearest neighbour", Warna::Sim(i) => ["simulasi P10", "simulasi P50", "simulasi P90"][i - 1], _ => "kriging" };
+        let apa = match self.warna { Warna::Nn => "nearest neighbour", Warna::Luc => "LUC", Warna::Sim(i) => ["simulasi P10", "simulasi P50", "simulasi P90"][i - 1], _ => "kriging" };
         let apa = &match &self.sim { Some(s) if matches!(self.warna, Warna::Sim(_)) => format!("{apa} ({})", s.par.cara.nama()), _ => apa.to_string() };
         let (jk, jt) = if j == Jenis::Long { (format!("Kadar {apa} rata-rata tegak lurus strike"), "Tebal horizontal") } else { (format!("Kadar {apa} rata-rata tegak"), "Tebal tegak") };
         let (mut k, mut t) = (self.panel_kosong(j, jk)?, self.panel_kosong(j, jt.into())?);
@@ -897,6 +897,10 @@ impl App {
             let nilai = |t: &nw_core::hitung::Titik| if i == 0 { t.ton / 1e3 } else { t.kadar() };
             let garis = |nama, warna, t: &[nw_core::hitung::Titik]| Garis { nama, warna, putus: false, titik: h.cutoff.iter().zip(t).filter(|(_, t)| t.ton > 0.0).map(|(c, t)| [*c, nilai(t)]).collect() };
             let mut l = vec![garis("Kriging", tema::tx(), &h.total.kriging), garis("Teori SMU", tema::pri(), &h.total.smu), garis("Nearest neighbour", tema::DOMAIN[2], &h.total.nn)];
+            if let Some(u) = &self.luc {
+                l.push(garis("UC", tema::emas(), &u.uc));
+            }
+            let pita = l.len();
             if let Some(s) = sim {
                 for (n, k) in [("P10", 0), ("P90", 2)] {
                     l.push(Garis { nama: n, warna: tema::redup(), putus: true, titik: s.cutoff.iter().zip(&s.total).filter(|(_, r)| r.ton[1] > 0.0).map(|(c, r)| [*c, if i == 0 { r.ton[k] / 1e3 } else { r.kadar[k] }]).collect() });
@@ -905,7 +909,7 @@ impl App {
             ui.scope_builder(egui::UiBuilder::new().max_rect(bagian(r, [2, 1], i).shrink(6.0)), |ui| {
                 let judul = if i == 0 { "Tonase (kt)".to_string() } else { format!("Kadar {} ({})", self.par.unsur, self.par.satuan()) };
                 ui.label(tebal(&judul));
-                grafik::garis(ui, 330.0, &co, "", &l, None, sim.map(|_| (3, 4)));
+                grafik::garis(ui, 330.0, &co, "", &l, None, sim.map(|_| (pita, pita + 1)));
             });
         }
     }

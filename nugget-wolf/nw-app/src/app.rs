@@ -17,6 +17,7 @@ use nw_core::kerangka::CatatanKerangka;
 use nw_core::kriging::{Duga, Kriging, Mutu, Sembunyi, Silang, Tipe, pas_tipe};
 use nw_core::mesh::{self, Mesh};
 use nw_core::padat::Padat;
+use nw_core::luc::{HasilLuc, Luc};
 use nw_core::simulasi::{HasilSim, Simulasi};
 use nw_core::validasi::Swath;
 use std::collections::HashMap;
@@ -111,9 +112,10 @@ pub enum Warna {
     Density,
     /// 1 = P10, 2 = P50, 3 = P90
     Sim(usize),
+    Luc,
 }
 impl Warna {
-    pub const SEMUA: [(Warna, &str); 9] = [
+    pub const SEMUA: [(Warna, &str); 10] = [
         (Warna::Kriging, "Kadar kriging"),
         (Warna::Nn, "Kadar nearest neighbour"),
         (Warna::Domain, "Domain"),
@@ -123,6 +125,7 @@ impl Warna {
         (Warna::Sim(1), "Simulasi P10"),
         (Warna::Sim(2), "Simulasi P50"),
         (Warna::Sim(3), "Simulasi P90"),
+        (Warna::Luc, "Kadar LUC"),
     ];
 }
 
@@ -131,6 +134,7 @@ pub enum Kerja {
     Kriging(Box<Kriging>),
     Simulasi(Box<Simulasi>),
     Silang(Sembunyi, Box<Silang>),
+    Luc(Box<Luc>),
 }
 impl Kerja {
     pub fn nama(&self) -> &'static str {
@@ -138,6 +142,7 @@ impl Kerja {
             Kerja::Kriging(_) => "Kriging",
             Kerja::Simulasi(_) => "Simulasi",
             Kerja::Silang(..) => "Validasi silang",
+            Kerja::Luc(_) => "UC dan LUC",
         }
     }
     pub fn kemajuan(&self) -> f64 {
@@ -145,6 +150,7 @@ impl Kerja {
             Kerja::Kriging(k) => k.kemajuan(),
             Kerja::Simulasi(s) => s.kemajuan(),
             Kerja::Silang(_, s) => s.kemajuan(),
+            Kerja::Luc(l) => l.kemajuan(),
         }
     }
     fn jalan(&mut self, n: usize) -> bool {
@@ -152,6 +158,7 @@ impl Kerja {
             Kerja::Kriging(k) => k.jalan(n),
             Kerja::Simulasi(s) => s.jalan(n),
             Kerja::Silang(_, s) => s.jalan(n),
+            Kerja::Luc(l) => l.jalan(n),
         }
     }
 }
@@ -332,6 +339,7 @@ pub struct App {
     /// data atau parameter berubah sejak hitungan terakhir
     pub basi: bool,
     pub sim: Option<HasilSim>,
+    pub luc: Option<HasilLuc>,
     pub kerja: Option<Kerja>,
     /// blok per langkah, disesuaikan dengan kecepatan perangkat
     langkah: usize,
@@ -434,6 +442,7 @@ impl App {
             hasil: None,
             basi: false,
             sim: None,
+            luc: None,
             kerja: None,
             langkah: 16,
             b_buatan: false,
@@ -748,7 +757,7 @@ impl App {
             if w {
                 l.tanda.blok = self.tanda.blok.clone();
             }
-            (l.hasil, l.sim, l.silang, l.krig_basi, l.basi) = (None, None, None, true, true);
+            (l.hasil, l.sim, l.luc, l.silang, l.krig_basi, l.basi) = (None, None, None, None, true, true);
         }
         for n in &self.tanda.nama {
             self.par.domain.entry(n.clone()).or_default();
@@ -756,7 +765,7 @@ impl App {
         self.domain = self.domain.min(self.tanda.nama.len().saturating_sub(1));
         self.gt = None;
         self.hasil = None;
-        self.sim = None;
+        (self.sim, self.luc) = (None, None);
         (self.kerja, self.antrean, self.silang, self.tonase, self.swath, self.beda) = (None, None, None, None, None, None);
         (self.denah.siluet, self.denah.lubang) = (None, None);
         self.isi_density();
@@ -821,6 +830,12 @@ impl App {
                 self.silang = Some((cara, s.hasil));
                 (self.tab, self.val) = (Tab::Validasi, 2);
             }
+            Kerja::Luc(l) => {
+                let l = l.selesai();
+                self.pesan = Some((true, format!("UC dan LUC selesai: {} panel{}", nw_core::js::ribuan(l.panel.len()), lewat(&l.lewat))));
+                self.luc = Some(l);
+                self.tab = Tab::Luc;
+            }
             Kerja::Simulasi(s) => {
                 let s = s.hasil();
                 self.pesan = Some((true, format!("Simulasi {} selesai: {} realisasi{}", s.par.cara.nama(), s.par.realisasi, lewat(&s.lewat))));
@@ -831,7 +846,7 @@ impl App {
         self.kotor = true;
     }
     pub fn hitung(&mut self) {
-        (self.sim, self.tonase, self.swath, self.beda) = (None, None, None, None);
+        (self.sim, self.luc, self.tonase, self.swath, self.beda) = (None, None, None, None, None);
         match hitung::hitung(&self.k.isi, &self.b.isi, &self.tanda, &self.par) {
             Ok(h) => {
                 self.pesan = Some((true, format!("Selesai: {} domain dihitung{}", h.domain.len(), if h.lewat.is_empty() { String::new() } else { format!(", {} dilewati", h.lewat.len()) })));
@@ -884,7 +899,7 @@ impl App {
         move |n| {
             let b = &self.b.isi[n];
             match self.warna {
-                Warna::Kriging | Warna::Nn | Warna::Sim(_) => self.nilai_blok(n).map_or(tanpa(), |v| palet[kelas_ke(&self.kelas, v)]),
+                Warna::Kriging | Warna::Nn | Warna::Sim(_) | Warna::Luc => self.nilai_blok(n).map_or(tanpa(), |v| palet[kelas_ke(&self.kelas, v)]),
                 Warna::Domain => self.warna_domain(self.tanda.blok[n]),
                 Warna::Kelas => self.golongan[n].map_or(tanpa(), |k| WARNA_GOLONGAN[k as usize]),
                 Warna::Density => b.density.or_else(|| self.tanda.blok[n].and_then(|d| self.par.domain.get(&self.tanda.nama[d as usize])).map(|p| p.density)).map_or(tanpa(), |v| KELAS[kelas_ke(&BATAS_DENSITY, v)].1),
@@ -896,6 +911,7 @@ impl App {
     pub fn nilai_blok(&self, n: usize) -> Option<f64> {
         match self.warna {
             Warna::Nn => self.hasil.as_ref().map(|h| h.nn[n] as f64),
+            Warna::Luc => self.luc.as_ref().map(|l| l.blok[n] as f64),
             Warna::Sim(i) => self.sim.as_ref().map(|s| s.blok[n][i] as f64),
             _ => self.b.isi[n].kadar,
         }
@@ -1144,6 +1160,19 @@ mod uji {
         tuntas(&mut a);
         assert!(a.pesan.as_ref().unwrap().1.contains("Sequential Gaussian") && a.sim.is_some());
         a.par.simulasi.cara = Default::default();
+        // UC dan LUC: atribut blok, filter, CSV, dan warna; hilang bila data dihitung ulang
+        a.mulai_luc();
+        tuntas(&mut a);
+        assert!(a.tab == Tab::Luc && a.luc.is_some(), "{:?}", a.pesan);
+        a.warna = Warna::Luc;
+        assert!((0..a.b.isi.len()).all(|n| a.nilai_blok(n).is_some() == a.b.isi[n].kadar.is_some()));
+        a.warna = Warna::Kriging;
+        let u = a.par.unsur.clone();
+        assert!([format!("{u}_luc"), format!("{u}_panel")].iter().all(|n| a.daftar_atribut().contains(n)));
+        let kepala = a.csv_blok().lines().next().unwrap().to_string();
+        assert!(kepala.contains(&format!("{u}_LUC,{u}_PANEL").to_uppercase()), "{kepala}");
+        let l = nw_core::lapor::luc(a.luc.as_ref().unwrap(), a.hasil.as_ref().unwrap(), &a.par);
+        assert_eq!(l.lines().skip_while(|l| !l.starts_with("Nomor,")).skip(1).count(), a.luc.as_ref().unwrap().panel.len());
         // laporan simulasi dari aplikasi memakai parameter yang sudah disetel
         assert_ne!(a.par.domain["VN_01"].pas[0].maks, 16);
         a.mulai_simulasi();

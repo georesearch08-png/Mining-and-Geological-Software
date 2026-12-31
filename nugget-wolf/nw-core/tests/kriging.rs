@@ -116,7 +116,7 @@ fn acuan_simulasi() {
     assert_eq!(isi, std::fs::read_to_string(jalur).unwrap().replace("\r\n", "\n"));
     let kelas: Vec<_> = x.mutu.iter().map(|m| m.as_ref().map(|m| x.par().ambang.nilai(m))).collect();
     let density = vec![2.5; b.len()];
-    let u = [nw_core::lapor::Lembar { unsur: "Au", persen: false, kadar: b.iter().map(|b| b.kadar).collect(), pas: b.iter().map(|b| b.pas.as_str()).collect(), nn: &h.nn, mutu: &x.mutu, sim: Some(&s) }];
+    let u = [nw_core::lapor::Lembar { unsur: "Au", persen: false, kadar: b.iter().map(|b| b.kadar).collect(), pas: b.iter().map(|b| b.pas.as_str()).collect(), nn: &h.nn, mutu: &x.mutu, sim: Some(&s), luc: None }];
     let a = nw_core::lapor::atribut(&b, &t, &u, &density, &kelas);
     let l = nw_core::lapor::blok(&b, &a);
     assert!(l.lines().all(|l| l.split(',').count() == 6 + 12 + 5) && l.lines().count() == b.len() + 1);

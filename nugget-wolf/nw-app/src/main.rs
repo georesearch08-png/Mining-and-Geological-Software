@@ -10,6 +10,7 @@ mod kamera;
 mod panel;
 mod panel_blok;
 mod panel_bor;
+mod panel_luc;
 mod panel_stat;
 mod saring;
 mod section;

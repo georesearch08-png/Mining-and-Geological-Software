@@ -24,6 +24,7 @@ pub struct Lembar {
     pub hasil: Option<Hasil>,
     pub basi: bool,
     pub sim: Option<HasilSim>,
+    pub luc: Option<nw_core::luc::HasilLuc>,
     pub krig: Option<Par>,
     pub krig_basi: bool,
     pub krig_setel: bool,
@@ -60,6 +61,7 @@ impl App {
         std::mem::swap(&mut self.hasil, &mut l.hasil);
         std::mem::swap(&mut self.basi, &mut l.basi);
         std::mem::swap(&mut self.sim, &mut l.sim);
+        std::mem::swap(&mut self.luc, &mut l.luc);
         std::mem::swap(&mut self.krig, &mut l.krig);
         std::mem::swap(&mut self.krig_basi, &mut l.krig_basi);
         std::mem::swap(&mut self.krig_setel, &mut l.krig_setel);
@@ -384,6 +386,7 @@ impl App {
             nn: a.hasil.as_ref().map_or(&[], |h| &h.nn),
             mutu: &a.mutu,
             sim: a.sim.as_ref(),
+            luc: a.luc.as_ref(),
         }];
         l.extend(a.lembar.iter().filter(|l| l.nilai.iter().any(|n| n.0.is_some())).map(|l| lapor::Lembar {
             unsur: &l.unsur,
@@ -393,6 +396,7 @@ impl App {
             nn: l.hasil.as_ref().map_or(&[], |h| &h.nn),
             mutu: &l.mutu,
             sim: l.sim.as_ref(),
+            luc: l.luc.as_ref(),
         }));
         f(a, &l, &a.rapat())
     }

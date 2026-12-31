@@ -240,8 +240,8 @@ impl App {
                 }
             }
         });
-        catatan(ui, "Sumbu major, semi-major dan minor mengikuti dip direction, dip dan pitch di panel Variogram model. Ubah nugget, sill dan range di panel itu; kurva model di grafik ikut berubah.");
-        if ui.button("Buka panel Variogram model").clicked() {
+        catatan(ui, "Sumbu major, semi-major dan minor mengikuti dip direction, dip dan pitch di panel Variogram. Ubah nugget, sill dan range di panel itu; kurva model di grafik ikut berubah.");
+        if ui.button("Buka panel Variogram").clicked() {
             self.simpul = Simpul::Variogram;
             self.kanan = true;
         }

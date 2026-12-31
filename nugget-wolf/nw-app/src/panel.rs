@@ -192,6 +192,10 @@ impl App {
                     let s = self.csv_statistik();
                     self.simpan("nugget_wolf_statistik.csv", s);
                 }
+                if ui.add_enabled(ada && self.luc.is_some(), egui::Button::new("UC dan LUC per panel (CSV)...")).clicked() {
+                    let s = lapor::luc(self.luc.as_ref().unwrap(), self.hasil.as_ref().unwrap(), &self.par);
+                    self.simpan("nugget_wolf_uc_luc.csv", s);
+                }
             });
             ui.menu_button("Validasi ▾", |ui| {
                 for (i, n) in crate::panel_blok::VALIDASI.iter().enumerate() {
@@ -379,7 +383,7 @@ impl App {
             ui.add_space(6.0);
             ui.label(seksi("Warna blok"));
             let lama = self.warna;
-            egui::ComboBox::from_id_salt("warna").width(ui.available_width() - 8.0).selected_text(Warna::SEMUA.iter().find(|w| w.0 == self.warna).unwrap().1).show_ui(ui, |ui| {
+            egui::ComboBox::from_id_salt("warna").width(ui.available_width() - 8.0).height(300.0).selected_text(Warna::SEMUA.iter().find(|w| w.0 == self.warna).unwrap().1).show_ui(ui, |ui| {
                 for (w, n) in Warna::SEMUA {
                     ui.selectable_value(&mut self.warna, w, n);
                 }
@@ -444,7 +448,7 @@ impl App {
             _ if perlu.is_some() => tolak(perlu.unwrap()),
             Simpul::Klasifikasi => selesai(self.golongan.iter().any(|k| k.is_some())),
             Simpul::Simulasi => selesai(self.sim.is_some() && !self.basi),
-            Simpul::Luc => selesai(false),
+            Simpul::Luc => selesai(self.luc.is_some() && !self.basi),
             Simpul::Validasi | Simpul::Kalibrasi | Simpul::Dukungan | Simpul::GradeTonase => selesai(self.hasil.is_some() && !self.basi),
         }
     }
@@ -478,7 +482,7 @@ impl App {
             _ => Tab::Tiga,
         };
         if self.sempit == Some(true) {
-            (self.kiri, self.kanan) = (false, self.tab == Tab::Tiga || matches!(s, Simpul::Simulasi | Simpul::Aoi | Simpul::Klasifikasi | Simpul::Validasi | Simpul::Section));
+            (self.kiri, self.kanan) = (false, self.tab == Tab::Tiga || matches!(s, Simpul::Simulasi | Simpul::Luc | Simpul::Aoi | Simpul::Klasifikasi | Simpul::Validasi | Simpul::Section));
         }
     }
 
@@ -542,7 +546,7 @@ impl App {
                 baris(ui, "Volume", format!("{} m³", ribuan(crate::estimasi::volume(&self.b.isi), 0)));
                 let p = self.daftar_pass();
                 baris(ui, "Pass", if p.iter().all(|p| p.is_empty()) { "tidak ada kolom".into() } else { p.join(", ") });
-                baris(ui, "Density", if self.b_density { "dari kolom" } else if self.b.isi.iter().any(|b| b.density.is_some()) { "dari pengukuran" } else { "dari Domain & flag" });
+                baris(ui, "Density", if self.b_density { "dari kolom" } else if self.b.isi.iter().any(|b| b.density.is_some()) { "dari pengukuran" } else { "dari Domain" });
                 let g = |k| self.golongan.iter().filter(|g| **g == Some(k)).count();
                 if self.golongan.iter().all(|g| g.is_none()) {
                     baris(ui, "Klasifikasi", "belum ada");
@@ -623,7 +627,7 @@ impl App {
     }
 
     fn prop_domain(&mut self, ui: &mut Ui) {
-        ui.heading("Domain & flag");
+        ui.heading("Domain");
         let lama = self.par.dari_wireframe;
         ui.radio_value(&mut self.par.dari_wireframe, false, "Dari kolom domain di CSV");
         ui.add_enabled_ui(!self.mesh.is_empty(), |ui| ui.radio_value(&mut self.par.dari_wireframe, true, "Dari wireframe"));
@@ -693,7 +697,7 @@ impl App {
     }
 
     fn prop_vario(&mut self, ui: &mut Ui) {
-        ui.heading("Variogram model");
+        ui.heading("Variogram");
         self.pilih_domain(ui);
         let Some(n) = self.tanda.nama.get(self.domain).cloned() else { return catatan(ui, "Belum ada domain.") };
         let smu = self.par.smu;
@@ -947,7 +951,10 @@ impl App {
             ("Kriging", tema::pri(), "block model di layar"),
             ("Teori SMU", tema::emas(), "yang semestinya pada ukuran SMU, menurut variogram dan komposit"),
             ("Nearest neighbour", NN, "pada ukuran komposit, tanpa dilusi internal"),
-        ] {
+        ]
+        .into_iter()
+        .chain(self.luc.is_some().then_some(("UC", tema::DOMAIN[2], "kadar SMU di dalam tiap panel, dari tab UC & LUC")))
+        {
             ui.horizontal_wrapped(|ui| {
                 ui.colored_label(w, "■");
                 ui.label(tebal(n));
@@ -1112,10 +1119,13 @@ impl App {
                 }
             }
         });
-        let k: &Kurva = self.gt.and_then(|i| h.domain.get(i)).map_or(&h.total, |d| &d.kurva);
+        let d = self.gt.and_then(|i| h.domain.get(i));
+        let k: &Kurva = d.map_or(&h.total, |d| &d.kurva);
+        let uc = self.luc.as_ref().and_then(|l| d.map_or(Some(&l.uc), |d| l.domain.iter().find(|x| x.nama == d.nama).map(|x| &x.uc)));
         let seri = |f: &dyn Fn(&nw_core::hitung::Titik) -> f64| -> Vec<Garis<'static>> {
             [("Kriging", tema::pri(), false, &k.kriging), ("Teori SMU", tema::emas(), false, &k.smu), ("Nearest neighbour", NN, true, &k.nn)]
                 .into_iter()
+                .chain(uc.map(|u| ("UC", tema::DOMAIN[2], false, u)))
                 .map(|(nama, warna, putus, t)| Garis { nama, warna, putus, titik: h.cutoff.iter().zip(t).map(|(c, t)| [*c, f(t)]).collect() })
                 .collect()
         };
@@ -1169,14 +1179,6 @@ impl App {
         if self.kerja.is_none() && ui.add(utama("Jalankan simulasi")).clicked() {
             self.mulai_simulasi();
         }
-    }
-    fn isi_luc(&mut self, ui: &mut Ui) {
-        ui.label(tebal("Uniform conditioning dan LUC").size(17.0));
-        catatan(ui, "Rancangan: kurva dan tabel UC per panel, lalu satu kadar LUC per SMU.");
-    }
-    fn prop_luc(&mut self, ui: &mut Ui) {
-        ui.heading("UC & LUC");
-        baris(ui, "Panel", "(rancangan)");
     }
     fn pilih_cara(&mut self, ui: &mut Ui) {
         ui.label("Metode");
@@ -1310,8 +1312,9 @@ impl App {
             Warna::Kelas => ("Klasifikasi (usulan)".into(), nw_core::kelas::Kelas::SEMUA.map(|k| (crate::app::WARNA_GOLONGAN[k as usize], k.nama().to_string())).into()),
             Warna::Density => ("Density (t/m³)".into(), KELAS.iter().map(|k| k.1).zip(nama_kelas(&crate::app::BATAS_DENSITY)).collect()),
             Warna::Nn if self.hasil.is_none() => ("Tekan Hitung dulu".into(), vec![]),
+            Warna::Luc if self.luc.is_none() => ("Hitung UC & LUC dulu".into(), vec![]),
             Warna::Sim(_) if self.sim.is_none() => ("Jalankan simulasi dulu".into(), vec![]),
-            w => (format!("{}{} {}", match w { Warna::Nn => "NN, ", Warna::Sim(i) => ["P10, ", "P50, ", "P90, "][i - 1], _ => "" }, self.par.unsur, self.par.satuan()), self.palet.warna(self.par.persen).into_iter().zip(self.nama_kelas()).collect()),
+            w => (format!("{}{} {}", match w { Warna::Nn => "NN, ", Warna::Luc => "LUC, ", Warna::Sim(i) => ["P10, ", "P50, ", "P90, "][i - 1], _ => "" }, self.par.unsur, self.par.satuan()), self.palet.warna(self.par.persen).into_iter().zip(self.nama_kelas()).collect()),
         }
     }
     fn legenda(&mut self, ui: &Ui, r: Rect) {
@@ -1470,12 +1473,12 @@ impl App {
             ui.label(tebal(crate::JUDUL).size(16.0));
             for t in [
                 "1. Buka data bor atau komposit, wireframe domain, dan topografi. Semua berkas bisa dipilih sekaligus. Kolom kadar unsur lain ikut dibaca.",
-                "2. Di Domain & flag, pilih sumber domain, lalu isi density dan top-cut.",
-                "3. Di Variogram model, isi variogram tiap domain. Unsur lain dipilih di bilah atas dan punya variogram sendiri.",
+                "2. Di Domain, pilih sumber domain, lalu isi density dan top-cut.",
+                "3. Di Variogram, isi variogram tiap domain. Unsur lain dipilih di bilah atas dan punya variogram sendiri.",
                 "4. Di AOI & blok, periksa ukuran blok, sub-blok, dan area of interest. Semuanya sudah terisi nilai awal.",
                 "5. Di Kriging, tekan Setel otomatis. Sudah punya block model sendiri? Buka CSV-nya, lalu tekan Hitung.",
                 "6. Periksa hasilnya di Validasi, Kalibrasi, dan Klasifikasi, lalu simpan lewat menu Laporan.",
-                "7. Di Simulasi, tekan Jalankan simulasi untuk rentang P10, P50, P90.",
+                "7. Di Simulasi, tekan Jalankan simulasi untuk rentang P10, P50, P90. Di UC & LUC, hitung tonase dan kadar SMU per panel.",
                 "Statistik deskriptif assay dan komposit ada di tab Statistik.",
                 "8. Simpan parameter supaya tidak perlu diketik ulang; berkasnya dibuka lewat Buka data.",
             ] {

@@ -48,8 +48,8 @@ const contoh = ['komposit.csv', 'block_model.csv', 'VN_01.obj', 'VN_02.obj', 'pa
   let p = await buka();
   await klik(p, 488, 496);
   await cocok(p, 'data contoh');
-  // tab Section, lalu laporan PDF-nya
-  await klik(p, 910, 99);
+  // kelompok Laporan membuka tab Section, lalu laporan PDF-nya
+  await klik(p, 60, 428);
   await foto(p, 'section');
   const [pdf] = await Promise.all([p.waitForEvent('download', { timeout: 60000 }), klik(p, 517, 170)]);
   const isiPdf = fs.readFileSync(await pdf.path(), 'latin1');
@@ -57,13 +57,20 @@ const contoh = ['komposit.csv', 'block_model.csv', 'VN_01.obj', 'VN_02.obj', 'pa
   if (!isiPdf.startsWith('%PDF-') || !(halaman >= 7)) throw new Error('laporan PDF tidak sah');
   console.log(`LULUS laporan PDF: ${halaman} halaman`);
   // kriging dengan setel otomatis, lalu simulasi; bilah kemajuan bergerak terus, jadi layar diam = selesai
-  await klik(p, 43, 401);
+  await klik(p, 60, 164);
+  await klik(p, 60, 262);
   // tombolnya di bawah isian tiga pass: panel digulir sampai habis
   await p.mouse.move(1260, 600);
   await p.mouse.wheel(0, 3000);
   await klik(p, 1175, 639, 120);
   await foto(p, 'kriging');
-  await klik(p, 45, 593);
+  await klik(p, 60, 395);
+  await foto(p, 'grade-tonase');
+  // UC dan LUC dari kriging yang sama; laporan utamanya tidak berubah
+  await klik(p, 60, 262);
+  await klik(p, 330, 203, 120);
+  await foto(p, 'luc');
+  await klik(p, 60, 294);
   await klik(p, 1185, 350, 600);
   await foto(p, 'simulasi');
   await cocok(p, 'kriging dan simulasi', 109, acuanSim);

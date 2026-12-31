@@ -20,6 +20,7 @@ pub mod pohon;
 pub mod section;
 mod sgs;
 pub mod simulasi;
+pub mod luc;
 pub mod statistik;
 pub mod topcut;
 pub mod validasi;

@@ -13,13 +13,13 @@ instalasi, tanpa internet, dan data tidak dikirim ke mana pun.
    judul kolomnya. Di simpul **Data bor** isi panjang komposit dan sumber domain (kolom litologi atau wireframe), lalu *Buat komposit*.
    Dengan domain dari kolom litologi, beberapa kode bisa digabung menjadi satu domain (mis. SAP dan RSAP menjadi Saprolit).
    Nama unsur dan satuan (g/t atau %) mengikuti judul kolom kadar dan bisa dibetulkan di simpul Komposit.
-2. **Domain & flag**: domain dari wireframe atau dari kolom CSV. Isi density dan top-cut yang sama dengan saat kriging.
+2. **Domain**: domain dari wireframe atau dari kolom CSV. Isi density dan top-cut yang sama dengan saat kriging.
    Tab **Top-cut**: histogram, log-probability plot, dan akibat sebuah nilai potong (komposit terpotong, CV, logam hilang).
-3. **Variogram model**: nugget, sill, range, dan arah untuk setiap domain. Pakai variogram kadar asli, bukan normal scores.
+3. **Variogram**: nugget, sill, range, dan arah untuk setiap domain. Pakai variogram kadar asli, bukan normal scores.
    Tab **Variogram**: variogram eksperimental segala arah, sepanjang lubang, atau searah sumbu model, dengan kurva model di atasnya.
    *Pas otomatis* di tab itu mengisi nugget, sill dan range dari variogram eksperimental (kuadrat terkecil berbobot).
    Kurvanya dibaca pada normal score lalu diubah kembali ke varians kadar, supaya beberapa komposit bonanza tidak menyetir hasilnya.
-   *Arah dari wireframe* di panel Variogram model mengisi dip direction, dip dan pitch dari bidang terbaik lewat wireframe domain itu.
+   *Arah dari wireframe* di panel Variogram mengisi dip direction, dip dan pitch dari bidang terbaik lewat wireframe domain itu.
    Alur yang dianjurkan: wireframe domain dibuat di Ore Works dari data bor yang sama (solid vein atau solid lapisan, ekspor STR + DTM),
    lalu wireframe dan tabel bor dibuka bersama di sini; komposit dibuat di dalam wireframe.
    Di panel Kriging, tombol *Tipe deposit* mengisi nilai awal pencarian semua domain: **Vein** (pass 2 / 3 / 4 × range, 4 komposit per
@@ -36,7 +36,23 @@ instalasi, tanpa internet, dan data tidak dikirim ke mana pun.
    *Mode estimasi*: seluruh AOI, di dalam boundary, atau blok yang masih kosong; lihat Pembaruan bulanan.
 6. **Validasi**: rata-rata terhadap nearest neighbour dan komposit, volume blok terhadap wireframe, swath plot, validasi silang, dan
    kalibrasi pass. **Klasifikasi**: usulan Measured, Indicated, Inferred dengan ambang yang bisa diubah.
-7. **Simulasi** untuk rentang P10 / P50 / P90, dengan Turning Bands atau Sequential Gaussian. Terpisah dari kriging: tabnya kosong sampai simulasi dijalankan. Semua laporan bisa disimpan sebagai CSV.
+7. **Simulasi** untuk rentang P10 / P50 / P90, dengan Turning Bands atau Sequential Gaussian. Terpisah dari kriging: tabnya kosong sampai simulasi dijalankan.
+8. **UC & LUC** untuk tonase dan kadar SMU di dalam panel; lihat di bawah. Semua laporan bisa disimpan sebagai CSV.
+
+Menu kiri mengikuti urutan kerja: Data, Estimasi, Recoverable resources, Laporan. Hanya satu kelompok yang terbuka, dan tab di atas mengikuti
+kelompok itu. Menu yang belum bisa dipakai berwarna redup dan menyebut syaratnya.
+
+## Uniform conditioning dan LUC
+
+- Panel = beberapa SMU (bawaan: selebar spasi bor, tingginya ditambah sampai separuh panel berisi paling sedikit 8 SMU), dipotong domain. Hanya
+  blok berkadar yang dihitung, jadi panel yang terisi sebagian memakai volume isinya. Sub-blok digabung ke SMU-nya.
+- Kadar panel ditaksir sendiri dengan ordinary kriging dari 60 komposit terdekat (bisa diubah), bukan rata-rata kriging blok.
+- UC: sebaran kadar SMU di dalam panel dari discrete Gaussian model yang sama dengan *Change of support*. Koefisien support panel diambil dari
+  varians taksiran panel per domain, dan rata-rata SMU selalu sama dengan kadar panel. Information effect belum dihitung.
+- LUC: sebaran itu dibagi menurut tonase ke SMU, menurut urutan kadar krigingnya. Hasilnya atribut `<unsur>_luc` dan `<unsur>_panel` di CSV
+  dan `.mdl`, juga di *Warna blok*, section, dan filter. Kadar kriging tidak diubah.
+- Pada enam endapan buatan, tonase di atas 3 g/t meleset rata-rata 11 % dengan UC dan LUC, dan 28 % dengan kriging yang halus. Letak tiap SMU
+  tetap perkiraan: korelasi LUC dengan kadar SMU sebenarnya 0,67, kriging 0,74. Jangan dipakai untuk memilih ore dan waste per blok.
 
 ## Statistik deskriptif
 
@@ -49,7 +65,7 @@ Tabelnya bisa disimpan sebagai CSV.
 
 Tombol *Filter* di bilah pandang membuka jendela yang bisa dikecilkan. Pilih kelas kadar, klasifikasi (Measured, Indicated, Inferred), dan atribut
 apa pun: angka dengan rentang dari – sampai, teks dengan kotak centang. Semua syarat berlaku bersamaan, juga dengan *Slicer*. Kelas kadar mengikuti
-*Warna blok* yang sedang dilihat (kriging, NN, atau simulasi). Filter hanya mengubah tampilan 3D; hitungan, section, laporan, dan ekspor tetap
+*Warna blok* yang sedang dilihat (kriging, NN, simulasi, atau LUC). Filter hanya mengubah tampilan 3D; hitungan, section, laporan, dan ekspor tetap
 memakai semua blok.
 
 Klasifikasi adalah atribut block model: ditulis ke `.mdl` dan CSV sebagai `klasifikasi` (teks) dan `klasifikasi_kode` (1 Measured, 2 Indicated,
