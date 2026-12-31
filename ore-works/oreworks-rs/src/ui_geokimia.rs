@@ -183,11 +183,18 @@ fn sumbu(v: &Vb, w: f64, h: f64, pd: [f64; 4], xr: (f64, f64), yr: (f64, f64), x
             v.teks(l - 4.0, yy + 3.0, &yf.map(|f| f(q)).unwrap_or_else(|| gd_f(q, None)), "end", 9.5, tema::redup());
         }
     }
+    let mut ujung = f64::NEG_INFINITY;
     for q in tik(xr.0, xr.1, xl) {
         let xx = x(q);
         if xtik {
             v.garis(xx, t, xx, h - b, tema::garis_halus(), 1.0);
-            v.teks(xx, h - b + 12.0, &gd_f(q, None), "middle", 9.5, tema::redup());
+            // label yang menabrak label sebelumnya dilewati
+            let nm = gd_f(q, None);
+            let lb = nm.len() as f64 * 2.7;
+            if xx - lb > ujung + 3.0 {
+                v.teks(xx, h - b + 12.0, &nm, "middle", 9.5, tema::redup());
+                ujung = xx + lb;
+            }
         }
     }
     v.kotak(l, t, w - l - r, h - t - b, Color32::TRANSPARENT, Some(tema::garis()), 0.0);

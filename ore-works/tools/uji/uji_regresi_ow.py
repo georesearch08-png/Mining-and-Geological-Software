@@ -22,13 +22,15 @@ Kasus (data sintetis dibuat di folder sementara; tidak ada data nyata):
   14. Komposit: Ekspor XYZ memberi titik tengah tiap komposit di lintasan lubang (E, N, RL)      (fitur 0.40.7).
   15. Kadar utama mengikuti data: assay tanpa kolom emas (Ni, Fe) dipetakan sendiri dengan Ni sebagai kadar utama,
       dan label memakai "Ni (%)" / "%·m", bukan "Au (g/t)"; data emas tetap "Au (g/t)"         (fitur 0.40.7).
+  16. Statistik deskriptif: bawaan assay mentah, komposit menjaga metal dan batas domain (angka sama dengan uji Rust), klik kelompok
+      menyaring, isi lama tetap ada, tulisan terbaca di semua tema, PDF berwarna terang, bahasa Inggris (0.40.8).
 
 Pakai : python tools/uji/uji_regresi_ow.py [--html path/ke/index.html]
 Perlu : playwright + chromium (python -m playwright install chromium).
 Keluar: 0 bila semua LULUS, 1 bila ada yang GAGAL.
 Tambahkan kasus baru di sini setiap ada perbaikan bug Ore Works.
 """
-import asyncio, csv, json, math, os, pathlib, random, sys, tempfile, time, traceback
+import asyncio, csv, json, math, os, pathlib, random, re, sys, tempfile, time, traceback
 from playwright.async_api import async_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kata_indonesia import indonesia
@@ -409,6 +411,51 @@ async def k14_komposit_xyz(br, GC):
     return ok, {'baris': len(brs), 'kepala': brs[0], 'salah': salah[:3], 'galat': g}
 
 
+async def k16_statistik(br, GC):
+    ctx = await br.new_context(viewport={'width': 1600, 'height': 900}); pg, er = await buka(ctx)
+    await impor(pg, GC, 'GC'); await pg.evaluate("()=>ogOpen()"); await pg.wait_for_timeout(1200)
+    # rumus: data dan jawaban sama dengan src/statistik.rs
+    r = await pg.evaluate("""()=>{const S=[[1,1,''],[3,NaN,''],[5,NaN,''],[10,2,'V1'],[20,2,'V1'],[30,2,'V1'],[40,2,'V1'],[50,2,'V1']].map((x,i)=>({id:'L1',src:'GC',f:i,t:i+1,L:1,E:0,N:0,Z:100-i,dt:0,v:isFinite(x[1])?{Au:x[0],Ag:x[1]}:{Au:x[0]},g:{},dom:x[2],bench:null,ox:''}));
+      const C={S,G:{}},k=gdKomposit(C,2,'dom').S,m=a=>a.reduce((s,q)=>s+q.v.Au*q.L,0),y=[2,1,4,3,7,8,6,9].map((b,i)=>({v:{a:i+1,b}}));
+      return {k:k.map(q=>[q.f,q.t,q.v.Au,q.dom]),z:k[0].Z,ag:[k[0].v.Ag,k[1].v.Ag==null],metal:[1,1.5,2,3,4,10].map(p=>m(gdKomposit(C,p,'dom').S)),empat:gdKomposit(C,4,'dom').S.map(q=>q.L),celah:gdKomposit({S:S.filter((q,i)=>i!==5),G:{}},10,'dom').S.length,
+       p:gdPears(y,'a','b',{},false),p7:gdPears(y.slice(0,7),'a','b',{},false),kum:gdKumis([1,2,3,4,5,6,100].map(x=>[x]),{p25:2,p75:4},false)};}""")
+    rumus = (r['k'] == [[0, 2, 2, ''], [2, 3, 5, ''], [3, 5, 15, 'V1'], [5, 7, 35, 'V1'], [7, 8, 50, 'V1']] and r['z'] == 99.5 and r['ag'] == [1, True]
+             and all(abs(m - 159) < 1e-9 for m in r['metal']) and r['empat'] == [3, 5] and r['celah'] == 3
+             and abs(r['p'] - 0.8964214570007952) < 1e-12 and not r['p7'] == r['p7'] and r['kum'] == [1, 6, [100]])
+    teks = lambda: pg.locator('#gdw').inner_text()
+    a = await teks(); mentah = await pg.evaluate("()=>[GD.kmp,document.querySelector('#gd-kmp .on').textContent,document.querySelector('#ogtabs [data-t=gd]').textContent]")
+    isi = [x for x in ('Histogram', 'Q-Q plot', 'Box and whisker', 'Korelasi', 'Scatter', 'Ringkasan', 'Statistik per unsur', 'Profil vertikal', 'Ringkasan per', 'Batas oksidasi', 'CSV', 'PDF') if x not in a]
+    await pg.locator('#gd-kmp [data-v="2"]').click(); b = await teks()
+    n = [int(re.search(r'([\d.]+) interval dari', x)[1].replace('.', '')) for x in (a, b)]
+    await pg.locator('#gd-kmp [data-v="0"]').click()
+    await pg.locator('#gdw .gdtr').first.click(); saring = await pg.evaluate("()=>[!!GD.kel,document.querySelectorAll('#gdw .gdtr.on').length]"); await pg.locator('#gdw .gdtr.on').click()
+    await pg.locator('#gd-tb [data-v="u"]').click(); await pg.locator('#gdw .gdtr[data-k="Ag"]').click()
+    unsur = await pg.evaluate("()=>[GD.xEl,GD.kEl,GD.sx]")
+    # kontras tulisan di atas kartu, semua tema
+    KON = """()=>{const o=[],P=gdPal(),lat=e=>{for(;e;e=e.parentElement){const c=getComputedStyle(e).backgroundColor;if(c&&!/^rgba|transparent/.test(c))/* latar tembus pandang dilewati */return owHex(c);}return P.surf;};
+      for(const e of document.querySelectorAll('#gdw *')){if(!/^(SPAN|B|TD|TH|text|tspan|SMALL|P|BUTTON|SELECT|DIV|LABEL)$/.test(e.tagName)||![...e.childNodes].some(n=>n.nodeType===3&&n.nodeValue.trim()))continue;const s=getComputedStyle(e),w=owHex(e.closest('svg')?s.fill:s.color),k=owTema.kontras(w,lat(e.closest('svg')||e));if(k<4.4)o.push([e.tagName,e.className.baseVal||e.className,e.textContent.slice(0,30),+k.toFixed(2)]);}return o.slice(0,5);}"""
+    redup = {}
+    for tm in ('native', 'terang', 'gelap', 'kontras'):
+        await pg.evaluate("t=>{owTema.pakai(t);gdRender()}", tm); x = await pg.evaluate(KON)
+        if x: redup[tm] = x
+    await pg.evaluate("()=>{owTema.pakai('native');gdRender();window.print=()=>{};}")
+    async with ctx.expect_page() as pp:
+        await pg.locator('#gd-prn').click()
+    pdf = await pp.value; await pdf.wait_for_timeout(300)
+    cetak = await pdf.evaluate("()=>[getComputedStyle(document.querySelector('.gdp')).backgroundColor,getComputedStyle(document.documentElement).getPropertyValue('--ow-surf').trim(),document.querySelectorAll('.gdp').length]")
+    balik = await pg.evaluate("()=>[GD._cetak,gdPal().surf]")
+    g = await galat(pg, er); await ctx.close()
+    ctx = await br.new_context(viewport={'width': 1600, 'height': 900}); await ctx.add_init_script("localStorage.setItem('ow.lang','en')"); pg, er = await buka(ctx)
+    await impor(pg, GC, 'GC'); S = set()
+    AMBIL = "()=>{const w=document.createTreeWalker(document.getElementById('gdw'),NodeFilter.SHOW_TEXT|NodeFilter.SHOW_ELEMENT),o=[];let n;while(n=w.nextNode())o.push(n.nodeType===3?n.nodeValue.trim():n.getAttribute('title')||'');return o;}"
+    for js in ('ogOpen()', "GD.kmp=2;gdRender()", "GD.bn=true;GD.qq='prob';GD.tb='u';GD.w=false;GD.stat='bar';gdRender()", "GD.stat='tab';GD.sumBy='lith';GD.pvAx='dt';gdRender()"):
+        await pg.evaluate('()=>{' + js + '}'); await pg.wait_for_timeout(700); S |= set(await pg.evaluate(AMBIL))
+    sisa = sorted(x[:90] for x in S if indonesia(x)); g += await galat(pg, er); await ctx.close()
+    ok = (rumus and mentah == [0, 'Assay mentah', 'Statistik deskriptif'] and not isi and n[0] == 240 and n[1] == 120 and saring == [True, 1] and unsur == ['Ag'] * 3 and not redup
+          and cetak == ['rgb(255, 255, 255)', '#FFFFFF', 10] and balik == [0, '#2A2A2A'] and not sisa and not g)
+    return ok, {'rumus': rumus or r, 'mentah': mentah, 'hilang': isi, 'interval': n, 'saring': saring, 'unsur': unsur, 'redup': redup, 'cetak': cetak, 'balik': balik, 'sisa': sisa[:15], 'galat': g[:3]}
+
+
 async def main():
     print(f'Uji regresi Ore Works: {HTML}')
     GC, EK = data_kampanye(); DR = data_drape(); BK = data_bukit()
@@ -429,7 +476,8 @@ async def main():
                  ('12 kadar negatif di atas kadar terkecil = kode tanpa assay', lambda: k12_kode_negatif(br)),
                  ('13 desurvey minimum curvature', lambda: k13_desurvey(br)),
                  ('14 komposit Ekspor XYZ', lambda: k14_komposit_xyz(br, GC)),
-                 ('15 kadar utama mengikuti data (Ni %)', lambda: k15_kadar_utama(br, GC))]
+                 ('15 kadar utama mengikuti data (Ni %)', lambda: k15_kadar_utama(br, GC)),
+                 ('16 Statistik deskriptif', lambda: k16_statistik(br, GC))]
         for nm, fn in jalur:
             try:
                 r = await fn()
