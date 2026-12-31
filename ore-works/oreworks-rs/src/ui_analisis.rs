@@ -498,7 +498,9 @@ impl App {
             });
             ui.separator();
             if a.tab == Tab::Gd {
-                egui::ScrollArea::vertical().id_salt("gdsc").max_height((ui.ctx().content_rect().height() - 200.0).max(300.0)).show(ui, |ui| {
+                egui::ScrollArea::vertical().id_salt("gdsc").auto_shrink([false, true]).max_height((ui.ctx().content_rect().height() - 200.0).max(300.0)).show(ui, |ui| {
+                    // tempat bilah gulir, supaya tidak menimpa tepi kanan kartu
+                    ui.set_max_width(ui.available_width() - 12.0);
                     csv_gd = crate::ui_geokimia::tab_gd(ui, a);
                 });
             } else if a.tab == Tab::Pv {

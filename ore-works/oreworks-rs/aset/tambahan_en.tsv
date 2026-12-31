@@ -1693,3 +1693,5 @@ batas = median di dalam domain · tertinggi #, RL # m	threshold = median inside 
 # sampel ≥ # # di luar domain	# samples ≥ # # outside domains
 batas = median di dalam domain · tertinggi # #, RL # m	threshold = median inside domains · highest # #, RL # m
 Korelasi	Correlation
+Assay mentah	Raw assays
+Komposit # m dari atas lubang, dipotong di batas kelompok dan domain; sisa kurang dari setengahnya digabung.	# m composites from the top of the hole, broken at group and domain boundaries; remainders under half length are merged.

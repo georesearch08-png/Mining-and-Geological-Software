@@ -20,6 +20,23 @@ pub struct StateGd {
     ox_a: String,
     ox_b: String,
     t: Tampil,
+    /// komposit terakhir: (sidik data, panjang, kelompok) → data
+    kmp: Option<((u64, u64, String), Arc<DataGd>)>,
+}
+
+impl StateGd {
+    /// data yang ditampilkan: assay mentah atau kompositnya
+    fn data(&mut self) -> Arc<DataGd> {
+        if self.t.komp <= 0.0 {
+            return self.c.clone();
+        }
+        self.g.rapikan(&self.c);
+        let kunci = (self.sig, self.t.komp.to_bits(), self.g.grp.clone());
+        if self.kmp.as_ref().is_none_or(|k| k.0 != kunci) {
+            self.kmp = Some((kunci, Arc::new(sk::komposit(&self.c, self.t.komp, &self.g.grp))));
+        }
+        self.kmp.as_ref().unwrap().1.clone()
+    }
 }
 
 /// pilihan kartu statistik deskriptif
@@ -36,6 +53,8 @@ struct Tampil {
     y_rl: Option<bool>,
     /// tabel ringkasan per unsur, bukan per kelompok
     per_unsur: bool,
+    /// panjang komposit (m); 0 = assay mentah
+    komp: f64,
 }
 
 fn hex(c: u32) -> Color32 {
@@ -286,8 +305,8 @@ impl App {
     }
 
     pub(crate) fn gd_tulis(&mut self, ox: bool) {
-        let gd = &self.an.gd;
-        let c = gd.c.clone();
+        let gd = &mut self.an.gd;
+        let c = gd.data();
         if ox {
             let t = gk::csv_ox(&c.ox);
             self.gis_tulis("Batas_oksidasi_per_lubang.csv", t.as_bytes(), true);
@@ -295,7 +314,8 @@ impl App {
             let r = gk::saring(&c, &gd.g);
             let st: Vec<(String, gk::Stat)> = c.el.iter().filter_map(|&e| gk::stat_v(&gk::nilai(&c, &r, e, &gd.g)).map(|s| (c.nama[e].clone(), s))).collect();
             let t = gk::csv_stat(&st);
-            self.gis_tulis("Statistik_geokimia.csv", t.as_bytes(), true);
+            let nm = if gd.t.komp > 0.0 { format!("Statistik_geokimia_komposit_{}m.csv", gd.t.komp) } else { "Statistik_geokimia.csv".into() };
+            self.gis_tulis(&nm, t.as_bytes(), true);
         }
     }
 }
@@ -304,13 +324,13 @@ impl App {
 pub(crate) fn tab_gd(ui: &mut egui::Ui, a: &mut crate::ui_analisis::StateAnalisis) -> Option<bool> {
     let mut csv = None;
     let az0 = a.az;
-    let c = a.gd.c.clone();
+    let baru = a.gd.g.sc.is_empty();
+    let c = a.gd.data();
     if c.s.is_empty() {
         ui.label(RichText::new("Belum ada sampel assay. Impor dataset bor (Collar, Survey, Assay, Geologi) lewat menu Data bor → Impor tabel, atau kirim channel ke dataset dari Pemetaan → 4 · Ekspor & layout.").color(tema::redup()));
         return None;
     }
     let s = &mut a.gd;
-    let baru = s.g.sc.is_empty();
     let gkk = s.g.rapikan(&c);
     if baru {
         // warna Scatter awal = kelompok utama, sama dengan grafik di sebelahnya
@@ -322,8 +342,20 @@ pub(crate) fn tab_gd(ui: &mut egui::Ui, a: &mut crate::ui_analisis::StateAnalisi
     let g = &mut s.g;
     // bilah filter
     egui::Frame::new().fill(tema::belang()).stroke(Stroke::new(1.0, tema::garis())).corner_radius(6.0).inner_margin(egui::Margin::symmetric(8, 5)).show(ui, |ui| {
+        ui.set_width(ui.available_width());
         ui.horizontal_wrapped(|ui| {
             let srcn: Vec<(String, String)> = [("all", "Semua sumber"), ("GC", "Grade control"), ("EXP", "Eksplorasi"), ("CH", "Channel sampling"), ("GCEXP", "Grade control + eksplorasi")].iter().map(|x| (x.0.to_string(), x.1.to_string())).collect();
+            for (k, nm) in [(false, "Assay mentah"), (true, "Komposit")] {
+                if ui.selectable_label((s.t.komp > 0.0) == k, nm).clicked() {
+                    s.t.komp = if k { 2.0 } else { 0.0 };
+                }
+            }
+            if s.t.komp > 0.0 {
+                let mut p = oreworks::bor::js_angka(s.t.komp);
+                pilih_l(ui, "gd-komp", &mut p, &["1", "1.5", "2", "3", "5", "10"].map(|x| (x.to_string(), format!("{} m", x.replace('.', ",")))), 60.0);
+                s.t.komp = p.parse().unwrap_or(2.0);
+            }
+            ui.separator();
             ui.label("Sumber");
             pilih(ui, "gd-src", &mut g.src, &srcn);
             ui.label("Kelompok");
@@ -778,6 +810,9 @@ fn statistik(ui: &mut egui::Ui, c: &DataGd, r0: &[usize], g: &mut Gd, t: &mut Ta
     let pjg: f64 = r.iter().map(|&i| c.s[i].l).sum();
     let di_dl = v.iter().filter(|q| q.0 <= c.dl[xi]).count() as f64 / v.len() as f64 * 100.0;
     catatan(ui, &format!("{} interval dari {} lubang, {} m; {} % sampel di batas deteksi. Belum top-cut, belum decluster.", bulat(r.len()), bulat(ids.len()), gd_f(pjg, Some(0)), gd_f(di_dl, Some(0))));
+    if t.komp > 0.0 {
+        catatan(ui, &format!("Komposit {} m dari atas lubang, dipotong di batas kelompok dan domain; sisa kurang dari setengahnya digabung.", gd_f(t.komp, None)));
+    }
 }
 
 fn legenda(ui: &mut egui::Ui, kl: &[(Kel, Color32)]) {
@@ -1159,7 +1194,7 @@ fn p_stat(ui: &mut egui::Ui, st: &[(String, gk::Stat)], c: &DataGd, r: &[usize],
         return;
     }
     if g.stat == "tab" {
-        egui::Grid::new("gdtb").striped(true).spacing([12.0, 3.0]).show(ui, |ui| {
+        egui::Grid::new("gdtb").striped(true).spacing([12.0, 3.0]).min_col_width(((ui.available_width() - 11.0 * 12.0) / 12.0).max(30.0)).show(ui, |ui| {
             for h in ["Unsur", "n", "Panjang (m)", "Min", "P25", "Median", "Rata2", "P75", "P97,5", "Maks", "SD", "CV"] {
                 ui.label(RichText::new(h).strong().size(11.0));
             }
@@ -1181,11 +1216,12 @@ fn p_stat(ui: &mut egui::Ui, st: &[(String, gk::Stat)], c: &DataGd, r: &[usize],
         return;
     }
     let n = st.len().min(8);
-    let w = (880 / n).max(110) as f64;
+    // selebar kartu: tidak ada ruang kosong di kanan
+    let w = ((ui.available_width() as f64 - 8.0) / n as f64).max(80.0);
     let cells = &st[..n];
     let tw = n as f64 * w + 8.0;
     if g.stat == "box" {
-        let (v, _) = Vb::baru(ui, tw, 152.0, 900.0);
+        let (v, _) = Vb::baru(ui, tw, 152.0, f32::INFINITY);
         for (i, (e, s)) in cells.iter().enumerate() {
             let x0 = 4.0 + i as f64 * w;
             let ww = w - 8.0;
@@ -1206,7 +1242,7 @@ fn p_stat(ui: &mut egui::Ui, st: &[(String, gk::Stat)], c: &DataGd, r: &[usize],
         return;
     }
     if g.stat == "bar" {
-        let (v, _) = Vb::baru(ui, tw, 152.0, 900.0);
+        let (v, _) = Vb::baru(ui, tw, 152.0, f32::INFINITY);
         for (i, (e, s)) in cells.iter().enumerate() {
             let x0 = 4.0 + i as f64 * w;
             let ww = w - 8.0;
@@ -1229,7 +1265,7 @@ fn p_stat(ui: &mut egui::Ui, st: &[(String, gk::Stat)], c: &DataGd, r: &[usize],
         catatan(ui, "batang: median · rata-rata · P97,5 (pudar → pekat)");
         return;
     }
-    let (v, _) = Vb::baru(ui, tw, 156.0, 900.0);
+    let (v, _) = Vb::baru(ui, tw, 156.0, f32::INFINITY);
     for (i, (e, s)) in cells.iter().enumerate() {
         let x0 = 4.0 + i as f64 * w;
         let ww = w - 8.0;
@@ -1273,8 +1309,8 @@ fn p_pv(ui: &mut egui::Ui, c: &DataGd, r: &[usize], g: &Gd, rt: &[Rasio]) {
     let n = ser.len();
     let cols = n.min(6);
     let nb = n.div_ceil(cols);
-    let (wc, h, th) = (200.0, 230.0, 18.0);
-    let (vb, resp) = Vb::baru(ui, cols as f64 * wc, nb as f64 * (h + th + 6.0), (cols as f32 * 300.0).min(1300.0));
+    let (wc, h, th) = ((ui.available_width() as f64 / cols as f64).max(100.0), 230.0, 18.0);
+    let (vb, resp) = Vb::baru(ui, cols as f64 * wc, nb as f64 * (h + th + 6.0), f32::INFINITY);
     let mut tip = None;
     for (i, sp) in ser.iter().enumerate() {
         let v = vb.geser((i % cols) as f64 * wc, (i / cols) as f64 * (h + th + 6.0));
@@ -1309,8 +1345,8 @@ fn p_ringkas(ui: &mut egui::Ui, c: &DataGd, r: &[usize], g: &Gd, x: &[oreworks::
         catatan(ui, "Belum ada intercept domain. Atur sumber domain di tab Domain (wireframe / kolom geologi), lalu klik Hitung ulang sekarang.");
         return;
     };
-    let (w, h, th) = (210.0, 180.0, 18.0);
-    let (vb, resp) = Vb::baru(ui, w * ser.len() as f64, h + th, 1000.0);
+    let (w, h, th) = ((ui.available_width() as f64 / ser.len() as f64).max(100.0), 180.0, 18.0);
+    let (vb, resp) = Vb::baru(ui, w * ser.len() as f64, h + th, f32::INFINITY);
     let mut tip = None;
     for (si, (t, col, vals)) in ser.iter().enumerate() {
         let v = vb.geser(si as f64 * w, 0.0);
@@ -1394,7 +1430,7 @@ fn p_ox(ui: &mut egui::Ui, c: &DataGd, r: &[usize], px: &ParamOx, ox_ax: &str, a
             ui.label(RichText::new(t).size(11.0).color(if c == 0 { tema::redup() } else { huruf(c) }));
         }
     });
-    let (w, h) = (900.0, 250.0);
+    let (w, h) = ((ui.available_width() as f64).max(120.0), 250.0);
     let xr = gk::rentang(&ox.iter().map(|o| xv(o)).collect::<Vec<_>>(), false);
     let mut ys = Vec::new();
     for o in &ox {
@@ -1404,7 +1440,7 @@ fn p_ox(ui: &mut egui::Ui, c: &DataGd, r: &[usize], px: &ParamOx, ox_ax: &str, a
         }
     }
     let yr = gk::rentang(&ys, false);
-    let (v, resp) = Vb::baru(ui, w, h, 1000.0);
+    let (v, resp) = Vb::baru(ui, w, h, f32::INFINITY);
     let a = sumbu(&v, w, h, [52.0, 10.0, 12.0, 34.0], xr, yr, false, false, xl, "RL (m)", None, true, true);
     let mut so = ox.clone();
     so.sort_by(|a, b| xv(a).partial_cmp(&xv(b)).unwrap());

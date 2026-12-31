@@ -151,6 +151,77 @@ pub fn peringatan(c: &DataGd, r: &[usize], e: usize, v: &[V], kel: &[Kel]) -> Ve
     out
 }
 
+/// Komposit sepanjang `pj` meter sepanjang lubang, untuk semua unsur (berbeda dari komposit ekonomis di menu Data bor).
+/// Dihitung ulang dari atas setiap kali domain atau kelompok `grp` berganti atau ada celah assay; sisa di ujung yang
+/// lebih pendek dari setengah `pj` digabung ke komposit sebelumnya. Unsur yang terisi kurang dari setengah panjang
+/// komposit dianggap kosong. Kolom geologi dan zona oksidasi = yang terpanjang di komposit itu.
+pub fn komposit(c: &DataGd, pj: f64, grp: &str) -> DataGd {
+    let mut per: Vec<(&str, Vec<usize>)> = Vec::new();
+    let mut ix = std::collections::HashMap::new();
+    for (i, q) in c.s.iter().enumerate() {
+        let k = *ix.entry(q.id.as_str()).or_insert_with(|| {
+            per.push((q.id.as_str(), Vec::new()));
+            per.len() - 1
+        });
+        per[k].1.push(i);
+    }
+    let batas: Vec<(&str, String)> = c.s.iter().map(|q| (q.dom.as_str(), gk::grp_val(q, grp, c))).collect();
+    let mut out = Vec::new();
+    for (_, mut l) in per {
+        l.sort_by(|&a, &b| c.s[a].f.total_cmp(&c.s[b].f));
+        let mut i = 0;
+        while i < l.len() {
+            let mut j = i + 1;
+            while j < l.len() && (c.s[l[j]].f - c.s[l[j - 1]].t).abs() < 0.01 && batas[l[j]] == batas[l[i]] {
+                j += 1;
+            }
+            let ruas = &l[i..j];
+            i = j;
+            let (a, b) = (c.s[ruas[0]].f, c.s[ruas[ruas.len() - 1]].t);
+            let n = (((b - a) / pj + 1e-9).floor() as usize + usize::from((b - a) % pj >= pj / 2.0 - 1e-9 && (b - a) % pj < pj - 1e-9)).max(1);
+            for k in 0..n {
+                let (f, t) = (a + k as f64 * pj, if k + 1 == n { b } else { a + (k + 1) as f64 * pj });
+                let isi: Vec<(&gk::Sampel, f64)> = ruas.iter().map(|&x| (&c.s[x], c.s[x].t.min(t) - c.s[x].f.max(f))).filter(|x| x.1 > 1e-9).collect();
+                out.push(gabung(&isi, f, t));
+            }
+        }
+    }
+    DataGd { s: out, ..c.clone() }
+}
+
+fn gabung(isi: &[(&gk::Sampel, f64)], f: f64, t: f64) -> gk::Sampel {
+    let w: f64 = isi.iter().map(|x| x.1).sum();
+    let rata = |g: &dyn Fn(&gk::Sampel) -> f64| isi.iter().map(|x| g(x.0) * x.1).sum::<f64>() / w;
+    let q0 = isi[0].0;
+    let v = (0..q0.v.len())
+        .map(|e| {
+            let (s, p) = isi.iter().filter(|x| x.0.v[e].is_finite()).fold((0.0, 0.0), |a, x| (a.0 + x.0.v[e] * x.1, a.1 + x.1));
+            if p >= w / 2.0 - 1e-9 && p > 0.0 { s / p } else { f64::NAN }
+        })
+        .collect();
+    let g = (0..q0.g.len()).map(|k| terpanjang(isi, |q| q.g.get(k).cloned().unwrap_or_default())).collect();
+    gk::Sampel { f, t, l: t - f, e: rata(&|q| q.e), n: rata(&|q| q.n), z: rata(&|q| q.z), dt: rata(&|q| q.dt), v, g, ox: terpanjang(isi, |q| q.ox), oxz: false, ..q0.clone() }
+}
+
+/// nilai dengan jumlah panjang terbesar
+fn terpanjang<T: PartialEq>(isi: &[(&gk::Sampel, f64)], g: impl Fn(&gk::Sampel) -> T) -> T {
+    let mut a: Vec<(T, f64)> = Vec::new();
+    for (q, l) in isi {
+        let x = g(q);
+        match a.iter_mut().find(|y| y.0 == x) {
+            Some(y) => y.1 += l,
+            None => a.push((x, *l)),
+        }
+    }
+    let mut b = a.swap_remove(0);
+    for y in a {
+        if y.1 > b.1 + 1e-9 {
+            b = y;
+        }
+    }
+    b.0
+}
+
 #[cfg(test)]
 mod uji {
     use super::*;
@@ -227,5 +298,31 @@ mod uji {
         let p = peringatan(&d, &r, 1, &[(1.0, 1.0, 39)], &[]);
         assert!(p.iter().any(|q| q.nama == "Ag" && q.judul == "hanya ada di 2 % interval"), "{p:?}");
         assert!(p.iter().any(|q| q.judul == "Hanya 1 sampel"));
+    }
+
+    /// Metal (kadar × panjang) dan panjang tetap; komposit tidak melewati batas domain; sisa pendek digabung.
+    #[test]
+    fn komposit_menjaga_metal_dan_batas_domain() {
+        let mut d = data(&[(1.0, 1.0, ""), (3.0, f64::NAN, ""), (5.0, f64::NAN, ""), (10.0, 2.0, "V1"), (20.0, 2.0, "V1"), (30.0, 2.0, "V1"), (40.0, 2.0, "V1"), (50.0, 2.0, "V1")]);
+        for (i, q) in d.s.iter_mut().enumerate() {
+            (q.f, q.t, q.z) = (i as f64, i as f64 + 1.0, 100.0 - i as f64);
+        }
+        let k = komposit(&d, 2.0, "dom");
+        let r: Vec<(f64, f64, f64, &str)> = k.s.iter().map(|q| (q.f, q.t, q.v[0], q.dom.as_str())).collect();
+        assert_eq!(r, [(0.0, 2.0, 2.0, ""), (2.0, 3.0, 5.0, ""), (3.0, 5.0, 15.0, "V1"), (5.0, 7.0, 35.0, "V1"), (7.0, 8.0, 50.0, "V1")]);
+        assert_eq!(k.s[0].z, 99.5);
+        assert_eq!(k.s[0].v[1], 1.0, "terisi setengah: dipakai");
+        assert!(k.s[1].v[1].is_nan());
+        let metal = |d: &DataGd| d.s.iter().map(|q| q.v[0] * (q.t - q.f)).sum::<f64>();
+        for pj in [1.0, 1.5, 2.0, 3.0, 4.0, 10.0] {
+            let k = komposit(&d, pj, "dom");
+            assert!((metal(&k) - metal(&d)).abs() < 1e-9, "{pj}");
+            assert!((k.s.iter().map(|q| q.l).sum::<f64>() - 8.0).abs() < 1e-9, "{pj}");
+        }
+        // 5 m V1 dengan komposit 4 m: sisa 1 m < 2 m digabung menjadi satu komposit 5 m
+        assert_eq!(komposit(&d, 4.0, "dom").s.iter().map(|q| q.l).collect::<Vec<_>>(), [3.0, 5.0]);
+        // celah assay memutus komposit
+        d.s.remove(5);
+        assert_eq!(komposit(&d, 10.0, "dom").s.len(), 3);
     }
 }
