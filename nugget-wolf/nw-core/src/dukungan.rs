@@ -64,11 +64,14 @@ impl Anam {
         Anam { z, y }
     }
     pub(crate) fn blok(&self, y: f64, r: f64) -> f64 {
-        let s = (1.0 - r * r).max(1e-12).sqrt();
+        self.rata(r * y, (1.0 - r * r).max(1e-12).sqrt())
+    }
+    /// Harapan kadar bila gaussian-nya N(m, s^2).
+    pub(crate) fn rata(&self, m: f64, s: f64) -> f64 {
         let n = self.z.len();
         let mut o = self.z[n - 1];
         for i in 0..n - 1 {
-            o -= (self.z[i + 1] - self.z[i]) * cdf((self.y[i] - r * y) / s);
+            o -= (self.z[i + 1] - self.z[i]) * cdf((self.y[i] - m) / s);
         }
         o
     }
@@ -79,6 +82,15 @@ impl Anam {
     pub(crate) fn var(&self, r: f64) -> f64 {
         rata_var(self.kisi(r, 160).into_iter().map(|k| (k.1, k.2))).1
     }
+    /// Koefisien support yang memberi varians `sasaran`.
+    pub(crate) fn koefisien(&self, sasaran: f64) -> f64 {
+        let (mut lo, mut hi) = (0.0, 1.0);
+        for _ in 0..26 {
+            let m = 0.5 * (lo + hi);
+            if self.var(m) < sasaran { lo = m } else { hi = m }
+        }
+        0.5 * (lo + hi)
+    }
 }
 
 /// `data` = (kadar komposit, bobot); `f` = varians blok / varians komposit.
@@ -88,13 +100,7 @@ pub fn dgm(data: &[(f64, f64)], f: f64) -> Result<Blok, String> {
         return Err("kadar komposit tidak bervariasi".into());
     }
     let (rata, var) = rata_var(data.iter().copied().filter(|x| x.1 > 0.0));
-    let sasaran = f.clamp(0.0, 1.0) * var;
-    let (mut lo, mut hi) = (0.0, 1.0);
-    for _ in 0..26 {
-        let m = 0.5 * (lo + hi);
-        if a.var(m) < sasaran { lo = m } else { hi = m }
-    }
-    let r = 0.5 * (lo + hi);
+    let r = a.koefisien(f.clamp(0.0, 1.0) * var);
     let k = a.kisi(r, TITIK);
     let h = Y / TITIK as f64;
     let (mut t, mut q) = (0.0, 0.0);

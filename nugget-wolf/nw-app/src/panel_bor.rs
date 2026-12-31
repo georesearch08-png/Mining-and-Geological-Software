@@ -151,7 +151,7 @@ impl App {
         ui.checkbox(&mut self.tc.log, "Histogram skala log");
         let lebar = ui.clip_rect().width().min(ui.available_width()) - 12.0;
         ui.allocate_ui(vec2(lebar, 0.0), |ui| {
-            grafik::histogram(ui, 230.0, &format!("{} ({sat})", self.par.unsur), &topcut::histogram(&v, self.tc.kelas, self.tc.log), self.tc.log, Some(self.tc.batas));
+            grafik::histogram(ui, 230.0, &format!("{} ({sat})", self.par.unsur), "Jumlah komposit", &topcut::histogram(&v, self.tc.kelas, self.tc.log), self.tc.log, Some(self.tc.batas));
             ui.add_space(6.0);
             let lp = topcut::log_prob(&v);
             let persen = [0.1, 1.0, 10.0, 50.0, 90.0, 99.0, 99.9].map(|q: f64| (nw_core::dukungan::kuantil(q / 100.0), ribuan(q, if q < 1.0 || q > 99.0 { 1 } else { 0 }))).to_vec();
@@ -240,8 +240,8 @@ impl App {
                 }
             }
         });
-        catatan(ui, "Sumbu major, semi-major dan minor mengikuti dip direction, dip dan pitch di panel Variogram model. Ubah nugget, sill dan range di panel itu; kurva model di grafik ikut berubah.");
-        if ui.button("Buka panel Variogram model").clicked() {
+        catatan(ui, "Sumbu major, semi-major dan minor mengikuti dip direction, dip dan pitch di panel Variogram. Ubah nugget, sill dan range di panel itu; kurva model di grafik ikut berubah.");
+        if ui.button("Buka panel Variogram").clicked() {
             self.simpul = Simpul::Variogram;
             self.kanan = true;
         }

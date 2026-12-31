@@ -207,7 +207,7 @@ impl App {
                 ubah = true;
                 self.kotor = true;
             }
-            catatan(ui, "Inverse distance di dalam domain yang sama. Blok yang tidak terjangkau memakai density di Domain & flag.");
+            catatan(ui, "Inverse distance di dalam domain yang sama. Blok yang tidak terjangkau memakai density di Domain.");
         }
         ui.separator();
         egui::CollapsingHeader::new("Titik asal model").show(ui, |ui| {

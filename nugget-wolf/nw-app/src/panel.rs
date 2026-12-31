@@ -1,5 +1,5 @@
 //! Tata letak: menu, bilah pandang, Project Tree dan Layers, isi tengah, Properties.
-use crate::app::{App, KELAS, Simpul, Tab, Warna};
+use crate::app::{Kelompok, App, KELAS, Simpul, Tab, Warna};
 use crate::berkas_io;
 use crate::grafik::{self, Garis, angka, ribuan};
 use crate::tema::{self, seksi, tebal};
@@ -10,7 +10,7 @@ use nw_core::bor::JenisBor;
 use nw_core::hitung::{Kurva, Lingkup, MIN_BLOK, MIN_KOMPOSIT, Par, Putusan};
 use nw_core::kriging::{MAKS, Pas, Tipe};
 use nw_core::lapor;
-use nw_core::simulasi::{MAKS_REALISASI, MIN_REALISASI};
+use nw_core::simulasi::{CaraSim, MAKS_REALISASI, MIN_REALISASI};
 use nw_core::vario::{Jenis, Struktur};
 
 /// gram per seribu troy ounce
@@ -71,6 +71,17 @@ impl App {
             self.sempit = Some(sempit);
             (self.kiri, self.kanan) = (!sempit, !sempit);
         }
+        // simpul atau tab yang dipindah dari mana pun membuka kelompoknya
+        if self.simpul_lalu != (self.simpul, self.tab) {
+            if self.simpul_lalu.0 != self.simpul {
+                self.kelompok = Some(self.simpul.kelompok());
+            }
+            let punya = |k: Kelompok| k.tab().iter().any(|t| t.0 == self.tab);
+            if self.tab != Tab::Tiga && !self.kelompok.is_some_and(punya) {
+                self.kelompok = Kelompok::SEMUA.into_iter().find(|k| punya(*k));
+            }
+            self.simpul_lalu = (self.simpul, self.tab);
+        }
         Panel::top("menu").frame(bingkai(tema::bilah())).show(ui, |ui| self.bilah_menu(ui, sempit));
         Panel::bottom("status").frame(bingkai(tema::bilah())).show(ui, |ui| self.bilah_status(ui));
         let ada = !self.kosong();
@@ -80,8 +91,10 @@ impl App {
         if ada && self.kiri {
             Panel::left("pohon").frame(Frame::new().fill(tema::panel()).inner_margin(12)).default_size(250.0).size_range(200.0..=360.0).show(ui, |ui| self.panel_kiri(ui));
         }
-        if ada && self.kanan && !(sempit && self.kiri) {
+        // dashboard Statistik memakai seluruh lebar layar
+        if ada && self.kanan && !(sempit && self.kiri) && self.tab != Tab::Statistik {
             Panel::right("properti").frame(Frame::new().fill(tema::panel()).inner_margin(14)).default_size(330.0).size_range(260.0..=480.0).show(ui, |ui| {
+                ui.spacing_mut().scroll.floating_allocated_width = 8.0;
                 egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| ui.add_enabled_ui(self.kerja.is_none(), |ui| self.panel_kanan(ui)));
             });
         }
@@ -175,6 +188,14 @@ impl App {
                 ui.separator();
                 if ui.add_enabled(!self.b.isi.is_empty() || !self.mesh.is_empty(), egui::Button::new("Laporan PDF: section, tebal, validasi...")).clicked() {
                     self.simpan_laporan();
+                }
+                if ui.add_enabled(self.ada_statistik(), egui::Button::new("Statistik deskriptif (CSV)...")).clicked() {
+                    let s = self.csv_statistik();
+                    self.simpan("nugget_wolf_statistik.csv", s);
+                }
+                if ui.add_enabled(ada && self.luc.is_some(), egui::Button::new("UC dan LUC per panel (CSV)...")).clicked() {
+                    let s = lapor::luc(self.luc.as_ref().unwrap(), self.hasil.as_ref().unwrap(), &self.par);
+                    self.simpan("nugget_wolf_uc_luc.csv", s);
                 }
             });
             ui.menu_button("Validasi ▾", |ui| {
@@ -363,7 +384,7 @@ impl App {
             ui.add_space(6.0);
             ui.label(seksi("Warna blok"));
             let lama = self.warna;
-            egui::ComboBox::from_id_salt("warna").width(ui.available_width() - 8.0).selected_text(Warna::SEMUA.iter().find(|w| w.0 == self.warna).unwrap().1).show_ui(ui, |ui| {
+            egui::ComboBox::from_id_salt("warna").width(ui.available_width() - 8.0).height(300.0).selected_text(Warna::SEMUA.iter().find(|w| w.0 == self.warna).unwrap().1).show_ui(ui, |ui| {
                 for (w, n) in Warna::SEMUA {
                     ui.selectable_value(&mut self.warna, w, n);
                 }
@@ -373,54 +394,96 @@ impl App {
         egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
             ui.label(seksi("Project tree"));
             ui.add_space(6.0);
-            let isi = self.par.domain.iter().filter(|(n, p)| self.tanda.nama.contains(n) && p.vario.periksa().is_ok()).count();
-            let jumlah = |n: usize| if n == 0 { "belum ada".to_string() } else { nw_core::js::ribuan(n) };
-            ui.label(seksi("Data"));
-            self.simpul_ui(ui, Simpul::Bor, "Data bor", jumlah(self.bor.collar.len()));
-            self.simpul_ui(ui, Simpul::Komposit, "Komposit", jumlah(self.k.isi.len()));
-            self.simpul_ui(ui, Simpul::Blok, "Block model", jumlah(self.b.isi.len()));
-            self.simpul_ui(ui, Simpul::Wireframe, "Wireframe", jumlah(self.mesh.len()));
-            self.simpul_ui(ui, Simpul::Aoi, "AOI & blok", if self.par.batas().is_empty() { "kotak" } else { "boundary" }.into());
-            ui.add_space(8.0);
-            ui.label(seksi("Analisis"));
-            self.simpul_ui(ui, Simpul::Domain, "Domain & flag", if self.par.dari_wireframe { "wireframe".into() } else { "kolom".into() });
-            self.simpul_ui(ui, Simpul::Variogram, "Variogram model", format!("{isi}/{}", self.tanda.nama.len()));
-            let h = if self.hasil.is_some() && !self.basi { "selesai" } else { "" };
-            self.simpul_ui(ui, Simpul::Kriging, "Kriging", if self.krig.is_none() { "" } else if self.krig_lama() { "berubah" } else { "selesai" }.into());
-            self.simpul_ui(ui, Simpul::Klasifikasi, "Klasifikasi", if self.golongan.iter().any(|k| k.is_some()) { "selesai" } else { "" }.into());
-            self.simpul_ui(ui, Simpul::Validasi, "Validasi", h.into());
-            self.simpul_ui(ui, Simpul::Kalibrasi, "Kalibrasi pass", h.into());
-            self.simpul_ui(ui, Simpul::Dukungan, "Change of support", h.into());
-            self.simpul_ui(ui, Simpul::GradeTonase, "Grade-tonase", h.into());
-            self.simpul_ui(ui, Simpul::Simulasi, "Simulasi", if self.sim.is_some() && !self.basi { "selesai" } else { "" }.into());
-            self.simpul_ui(ui, Simpul::Section, "Section & PDF", String::new());
+            for k in Kelompok::SEMUA {
+                let buka = self.kelompok == Some(k);
+                let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 28.0), Sense::click());
+                if resp.hovered() {
+                    ui.painter().rect_filled(r, 3.0, tema::bd());
+                }
+                ui.painter().text(r.left_center() + vec2(2.0, 0.0), Align2::LEFT_CENTER, if buka { "▾" } else { "▸" }, FontId::proportional(12.0), tema::redup());
+                ui.painter().text(r.left_center() + vec2(16.0, 0.0), Align2::LEFT_CENTER, k.nama(), FontId::proportional(13.0), if buka { tema::tx() } else { tema::redup() });
+                resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, k.nama()));
+                if resp.clicked() {
+                    self.kelompok = if buka { None } else { Some(k) };
+                    if !buka && self.simpul.kelompok() != k {
+                        self.pilih_simpul(k.simpul()[0].0);
+                    }
+                }
+                if buka {
+                    for (s, n) in k.simpul() {
+                        let (ket, siap) = self.keterangan(*s);
+                        self.simpul_ui(ui, *s, n, ket, siap);
+                    }
+                    ui.add_space(6.0);
+                }
+            }
         });
     }
-    fn simpul_ui(&mut self, ui: &mut Ui, s: Simpul, n: &str, ket: String) {
+    /// Keterangan di kanan nama simpul; `false` = belum bisa dipakai dan keterangannya menyebut syaratnya.
+    fn keterangan(&self, s: Simpul) -> (String, bool) {
+        let jumlah = |n: usize| (if n == 0 { "belum ada".to_string() } else { nw_core::js::ribuan(n) }, true);
+        let selesai = |x: bool| (if x { "selesai" } else { "" }.to_string(), true);
+        let perlu = if self.k.isi.is_empty() {
+            Some("perlu komposit")
+        } else if self.b.isi.is_empty() {
+            Some("perlu kriging")
+        } else {
+            None
+        };
+        let tolak = |t: &str| (t.to_string(), false);
+        match s {
+            Simpul::Bor => jumlah(self.bor.collar.len()),
+            Simpul::Komposit => jumlah(self.k.isi.len()),
+            Simpul::Blok => jumlah(self.b.isi.len()),
+            Simpul::Wireframe => jumlah(self.mesh.len()),
+            Simpul::Statistik => if self.ada_statistik() { selesai(false) } else { tolak("perlu data bor") },
+            Simpul::Aoi => (if self.par.batas().is_empty() { "kotak" } else { "boundary" }.into(), true),
+            Simpul::Section => if self.b.isi.is_empty() && self.mesh.is_empty() { tolak("perlu wireframe") } else { selesai(false) },
+            Simpul::Domain | Simpul::Variogram | Simpul::Kriging if self.k.isi.is_empty() => tolak("perlu komposit"),
+            Simpul::Domain => (if self.par.dari_wireframe { "wireframe" } else { "kolom" }.into(), true),
+            Simpul::Variogram => {
+                let isi = self.par.domain.iter().filter(|(n, p)| self.tanda.nama.contains(n) && p.vario.periksa().is_ok()).count();
+                (format!("{isi}/{}", self.tanda.nama.len()), true)
+            }
+            Simpul::Kriging => (if self.krig.is_none() { "" } else if self.krig_lama() { "berubah" } else { "selesai" }.into(), true),
+            _ if perlu.is_some() => tolak(perlu.unwrap()),
+            Simpul::Klasifikasi => selesai(self.golongan.iter().any(|k| k.is_some())),
+            Simpul::Simulasi => selesai(self.sim.is_some() && !self.basi),
+            Simpul::Luc => selesai(self.luc.is_some() && !self.basi),
+            Simpul::Validasi | Simpul::Kalibrasi | Simpul::Dukungan | Simpul::GradeTonase => selesai(self.hasil.is_some() && !self.basi),
+        }
+    }
+    fn simpul_ui(&mut self, ui: &mut Ui, s: Simpul, n: &str, ket: String, siap: bool) {
         let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 27.0), Sense::click());
         if self.simpul == s {
             ui.painter().rect_filled(r, 3.0, tema::sorot());
         } else if resp.hovered() {
             ui.painter().rect_filled(r, 3.0, tema::bd());
         }
-        ui.painter().text(r.left_center() + vec2(10.0, 0.0), Align2::LEFT_CENTER, n, FontId::proportional(13.5), tema::tx());
-        ui.painter().text(r.right_center() - vec2(8.0, 0.0), Align2::RIGHT_CENTER, ket, FontId::monospace(11.0), tema::redup());
+        ui.painter().text(r.left_center() + vec2(16.0, 0.0), Align2::LEFT_CENTER, n, FontId::proportional(13.5), if siap { tema::tx() } else { tema::redup() });
+        ui.painter().text(r.right_center() - vec2(8.0, 0.0), Align2::RIGHT_CENTER, ket, if siap { FontId::monospace(11.0) } else { FontId::proportional(11.0) }, tema::redup());
         resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, n));
         if resp.clicked() {
-            self.simpul = s;
-            self.tab = match s {
-                Simpul::Aoi => Tab::Aoi,
-                Simpul::Klasifikasi => Tab::Klasifikasi,
-                Simpul::Validasi => Tab::Validasi,
-                Simpul::Kalibrasi => Tab::Kalibrasi,
-                Simpul::GradeTonase | Simpul::Dukungan => Tab::GradeTonase,
-                Simpul::Simulasi => Tab::Simulasi,
-                Simpul::Section => Tab::Section,
-                _ => Tab::Tiga,
-            };
-            if self.sempit == Some(true) {
-                (self.kiri, self.kanan) = (false, self.tab == Tab::Tiga || matches!(s, Simpul::Simulasi | Simpul::Aoi | Simpul::Klasifikasi | Simpul::Validasi | Simpul::Section));
-            }
+            self.pilih_simpul(s);
+        }
+    }
+    fn pilih_simpul(&mut self, s: Simpul) {
+        self.simpul = s;
+        self.tab = match s {
+            Simpul::Aoi => Tab::Aoi,
+            Simpul::Variogram => Tab::Vario,
+            Simpul::Luc => Tab::Luc,
+            Simpul::Klasifikasi => Tab::Klasifikasi,
+            Simpul::Validasi => Tab::Validasi,
+            Simpul::Kalibrasi => Tab::Kalibrasi,
+            Simpul::GradeTonase | Simpul::Dukungan => Tab::GradeTonase,
+            Simpul::Simulasi => Tab::Simulasi,
+            Simpul::Section => Tab::Section,
+            Simpul::Statistik => Tab::Statistik,
+            _ => Tab::Tiga,
+        };
+        if self.sempit == Some(true) {
+            (self.kiri, self.kanan) = (false, self.tab == Tab::Tiga || matches!(s, Simpul::Simulasi | Simpul::Luc | Simpul::Aoi | Simpul::Klasifikasi | Simpul::Validasi | Simpul::Section));
         }
     }
 
@@ -484,7 +547,7 @@ impl App {
                 baris(ui, "Volume", format!("{} m³", ribuan(crate::estimasi::volume(&self.b.isi), 0)));
                 let p = self.daftar_pass();
                 baris(ui, "Pass", if p.iter().all(|p| p.is_empty()) { "tidak ada kolom".into() } else { p.join(", ") });
-                baris(ui, "Density", if self.b_density { "dari kolom" } else if self.b.isi.iter().any(|b| b.density.is_some()) { "dari pengukuran" } else { "dari Domain & flag" });
+                baris(ui, "Density", if self.b_density { "dari kolom" } else if self.b.isi.iter().any(|b| b.density.is_some()) { "dari pengukuran" } else { "dari Domain" });
                 let g = |k| self.golongan.iter().filter(|g| **g == Some(k)).count();
                 if self.golongan.iter().all(|g| g.is_none()) {
                     baris(ui, "Klasifikasi", "belum ada");
@@ -559,11 +622,13 @@ impl App {
             Simpul::GradeTonase => self.prop_cutoff(ui),
             Simpul::Kriging => self.prop_kriging(ui),
             Simpul::Simulasi => self.prop_simulasi(ui),
+            Simpul::Statistik => self.prop_statistik(ui),
+            Simpul::Luc => self.prop_luc(ui),
         }
     }
 
     fn prop_domain(&mut self, ui: &mut Ui) {
-        ui.heading("Domain & flag");
+        ui.heading("Domain");
         let lama = self.par.dari_wireframe;
         ui.radio_value(&mut self.par.dari_wireframe, false, "Dari kolom domain di CSV");
         ui.add_enabled_ui(!self.mesh.is_empty(), |ui| ui.radio_value(&mut self.par.dari_wireframe, true, "Dari wireframe"));
@@ -633,7 +698,7 @@ impl App {
     }
 
     fn prop_vario(&mut self, ui: &mut Ui) {
-        ui.heading("Variogram model");
+        ui.heading("Variogram");
         self.pilih_domain(ui);
         let Some(n) = self.tanda.nama.get(self.domain).cloned() else { return catatan(ui, "Belum ada domain.") };
         let smu = self.par.smu;
@@ -819,6 +884,7 @@ impl App {
 
     fn prop_simulasi(&mut self, ui: &mut Ui) {
         ui.heading("Simulasi");
+        self.pilih_cara(ui);
         let p = &mut self.par.simulasi;
         isian(ui, "Realisasi", &mut p.realisasi, 1.0, MIN_REALISASI..=MAKS_REALISASI, "");
         isian(ui, "Benih acak", &mut p.benih, 0.1, 1..=999_999, "");
@@ -826,7 +892,7 @@ impl App {
         if ui.add_enabled(self.siap(), utama("Jalankan simulasi")).on_disabled_hover_text("Perlu komposit dan block model").clicked() {
             self.mulai_simulasi();
         }
-        catatan(ui, "Kadar tiap blok disimulasikan berkali-kali (turning bands) dan selalu menghormati data bor. Benih yang sama memberi angka yang sama.");
+        catatan(ui, "Kadar tiap blok disimulasikan berkali-kali dan selalu menghormati data bor. Benih yang sama memberi angka yang sama.");
         if cfg!(target_arch = "wasm32") {
             catatan(ui, "Di browser hitungan ini lebih lama. Biarkan tab ini tetap terbuka.");
         }
@@ -839,6 +905,10 @@ impl App {
         }
         if let Some(s) = &self.sim {
             ui.separator();
+            baris(ui, "Hasil di layar", s.par.cara.nama());
+            if s.par != self.par.simulasi {
+                awas(ui, "Pilihan simulasi berubah sejak hasil ini. Jalankan simulasi lagi.");
+            }
             ui.label(tebal("Varians blok simulasi"));
             for d in &s.domain {
                 baris(ui, &d.nama, format!("{} (target {})", angka(d.nisbah), angka(d.f)));
@@ -882,7 +952,10 @@ impl App {
             ("Kriging", tema::pri(), "block model di layar"),
             ("Teori SMU", tema::emas(), "yang semestinya pada ukuran SMU, menurut variogram dan komposit"),
             ("Nearest neighbour", NN, "pada ukuran komposit, tanpa dilusi internal"),
-        ] {
+        ]
+        .into_iter()
+        .chain(self.luc.is_some().then_some(("UC", tema::DOMAIN[2], "kadar SMU di dalam tiap panel, dari tab UC & LUC")))
+        {
             ui.horizontal_wrapped(|ui| {
                 ui.colored_label(w, "■");
                 ui.label(tebal(n));
@@ -898,7 +971,9 @@ impl App {
     fn tengah(&mut self, ui: &mut Ui) {
         Panel::top("tab").frame(bingkai(tema::bilah())).show(ui, |ui| {
             ui.horizontal(|ui| {
-                for (t, n, s) in [(Tab::Tiga, "3D", None), (Tab::Aoi, "AOI", Some(Simpul::Aoi)), (Tab::TopCut, "Top-cut", None), (Tab::Vario, "Variogram", None), (Tab::Kalibrasi, "Kalibrasi", Some(Simpul::Kalibrasi)), (Tab::Validasi, "Validasi", Some(Simpul::Validasi)), (Tab::Klasifikasi, "Kelas", Some(Simpul::Klasifikasi)), (Tab::GradeTonase, "Grade-tonase", Some(Simpul::GradeTonase)), (Tab::Simulasi, "Simulasi", Some(Simpul::Simulasi)), (Tab::Section, "Section", Some(Simpul::Section))] {
+                let k = self.kelompok.unwrap_or(self.simpul.kelompok());
+                for (t, n, s) in std::iter::once(&(Tab::Tiga, "3D", None)).chain(k.tab()) {
+                    let (t, n, s) = (*t, *n, *s);
                     if ui.add(egui::Button::selectable(self.tab == t, n)).clicked() {
                         self.tab = t;
                         if let Some(s) = s {
@@ -918,10 +993,15 @@ impl App {
         if self.tab == Tab::Section {
             return self.isi_section(ui);
         }
+        if self.tab == Tab::Statistik {
+            return self.isi_statistik(ui);
+        }
         egui::ScrollArea::both().auto_shrink(false).show(ui, |ui| {
             Frame::new().inner_margin(16).show(ui, |ui| {
                 match self.tab {
                     Tab::TopCut => return self.isi_topcut(ui),
+                    Tab::Luc => return self.isi_luc(ui),
+                    Tab::Simulasi if self.sim.is_none() => return self.simulasi_kosong(ui),
                     Tab::Vario => return self.isi_vario(ui),
                     Tab::Klasifikasi => return self.isi_klasifikasi(ui),
                     Tab::Validasi => return self.isi_validasi(ui),
@@ -1042,10 +1122,13 @@ impl App {
                 }
             }
         });
-        let k: &Kurva = self.gt.and_then(|i| h.domain.get(i)).map_or(&h.total, |d| &d.kurva);
+        let d = self.gt.and_then(|i| h.domain.get(i));
+        let k: &Kurva = d.map_or(&h.total, |d| &d.kurva);
+        let uc = self.luc.as_ref().and_then(|l| d.map_or(Some(&l.uc), |d| l.domain.iter().find(|x| x.nama == d.nama).map(|x| &x.uc)));
         let seri = |f: &dyn Fn(&nw_core::hitung::Titik) -> f64| -> Vec<Garis<'static>> {
             [("Kriging", tema::pri(), false, &k.kriging), ("Teori SMU", tema::emas(), false, &k.smu), ("Nearest neighbour", NN, true, &k.nn)]
                 .into_iter()
+                .chain(uc.map(|u| ("UC", tema::DOMAIN[2], false, u)))
                 .map(|(nama, warna, putus, t)| Garis { nama, warna, putus, titik: h.cutoff.iter().zip(t).map(|(c, t)| [*c, f(t)]).collect() })
                 .collect()
         };
@@ -1078,17 +1161,42 @@ impl App {
         });
     }
 
+    /// Tab Simulasi sebelum simulasi dijalankan.
+    fn simulasi_kosong(&mut self, ui: &mut Ui) {
+        ui.label(tebal("Simulasi belum dijalankan").size(17.0));
+        ui.label("Simulasi terpisah dari kriging, jadi tab ini tetap kosong sesudah kriging selesai. Hasilnya rentang P10, P50, P90 untuk tonase, kadar, dan metal.");
+        ui.add_space(6.0);
+        if self.k.isi.is_empty() {
+            return awas(ui, "Belum ada komposit. Buka data bor atau komposit dulu.");
+        }
+        if self.b.isi.is_empty() {
+            awas(ui, "Belum ada blok untuk disimulasikan. Jalankan Kriging dulu, atau buka block model.");
+            if ui.button("Ke Kriging").clicked() {
+                self.simpul = Simpul::Kriging;
+                (self.kiri, self.kanan) = (self.kiri && self.sempit != Some(true), true);
+            }
+            return;
+        }
+        self.pilih_cara(ui);
+        ui.add_space(6.0);
+        if self.kerja.is_none() && ui.add(utama("Jalankan simulasi")).clicked() {
+            self.mulai_simulasi();
+        }
+    }
+    fn pilih_cara(&mut self, ui: &mut Ui) {
+        ui.label("Metode");
+        for c in CaraSim::SEMUA {
+            ui.radio_value(&mut self.par.simulasi.cara, c, c.nama());
+        }
+        catatan(ui, match self.par.simulasi.cara {
+            CaraSim::TurningBands => "Medan acak dibuat dari banyak garis, lalu dikondisikan ke komposit dengan kriging. Ringan di memori, cocok untuk model besar.",
+            CaraSim::Sgs => "Titik di dalam blok diisi satu per satu menurut urutan acak, dari komposit dan titik yang sudah terisi. Memakai memori lebih banyak.",
+        });
+    }
     fn isi_simulasi(&mut self, ui: &mut Ui) {
         let (sat, (mb, mt)) = (self.par.satuan(), self.par.metal());
         let co = format!("Cut-off ({sat})");
-        let (Some(h), Some(s)) = (&self.hasil, &self.sim) else {
-            ui.label(tebal("Belum ada simulasi").size(17.0));
-            catatan(ui, "Simulasi memberi rentang P10, P50, P90 untuk tonase, kadar, dan metal.");
-            if self.kerja.is_none() && ui.add(utama("Jalankan simulasi")).clicked() {
-                self.mulai_simulasi();
-            }
-            return;
-        };
+        let (Some(h), Some(s)) = (&self.hasil, &self.sim) else { return };
         ui.horizontal_wrapped(|ui| {
             ui.label(tebal("Rentang P10 – P90").size(17.0));
             ui.add_space(8.0);
@@ -1107,7 +1215,7 @@ impl App {
         let isi: Vec<usize> = (0..s.cutoff.len()).filter(|&i| r[i].ton[1] > 0.0).collect();
         let dalam = |v: f64, r: [f64; 3]| (r[0] * (1.0 - 1e-9)..=r[2] * (1.0 + 1e-9)).contains(&v);
         let n = isi.iter().filter(|&&i| dalam(k[i].metal, r[i].metal)).count();
-        ui.label(format!("Metal kriging berada di dalam P10 – P90 pada {n} dari {} cut-off. {} realisasi.", isi.len(), s.par.realisasi));
+        ui.label(format!("Metal kriging berada di dalam P10 – P90 pada {n} dari {} cut-off. {}, {} realisasi.", isi.len(), s.par.cara.nama(), s.par.realisasi));
         type Ambil<'a> = &'a dyn Fn(usize) -> ([f64; 3], f64);
         let seri = |f: Ambil| -> Vec<Garis<'static>> {
             [("P10", tema::emas(), true), ("P50", tema::emas(), false), ("P90", tema::emas(), true), ("Kriging", tema::pri(), false)]
@@ -1207,8 +1315,9 @@ impl App {
             Warna::Kelas => ("Klasifikasi (usulan)".into(), nw_core::kelas::Kelas::SEMUA.map(|k| (crate::app::WARNA_GOLONGAN[k as usize], k.nama().to_string())).into()),
             Warna::Density => ("Density (t/m³)".into(), KELAS.iter().map(|k| k.1).zip(nama_kelas(&crate::app::BATAS_DENSITY)).collect()),
             Warna::Nn if self.hasil.is_none() => ("Tekan Hitung dulu".into(), vec![]),
+            Warna::Luc if self.luc.is_none() => ("Hitung UC & LUC dulu".into(), vec![]),
             Warna::Sim(_) if self.sim.is_none() => ("Jalankan simulasi dulu".into(), vec![]),
-            w => (format!("{}{} {}", match w { Warna::Nn => "NN, ", Warna::Sim(i) => ["P10, ", "P50, ", "P90, "][i - 1], _ => "" }, self.par.unsur, self.par.satuan()), self.palet.warna(self.par.persen).into_iter().zip(self.nama_kelas()).collect()),
+            w => (format!("{}{} {}", match w { Warna::Nn => "NN, ", Warna::Luc => "LUC, ", Warna::Sim(i) => ["P10, ", "P50, ", "P90, "][i - 1], _ => "" }, self.par.unsur, self.par.satuan()), self.palet.warna(self.par.persen).into_iter().zip(self.nama_kelas()).collect()),
         }
     }
     fn legenda(&mut self, ui: &Ui, r: Rect) {
@@ -1367,12 +1476,13 @@ impl App {
             ui.label(tebal(crate::JUDUL).size(16.0));
             for t in [
                 "1. Buka data bor atau komposit, wireframe domain, dan topografi. Semua berkas bisa dipilih sekaligus. Kolom kadar unsur lain ikut dibaca.",
-                "2. Di Domain & flag, pilih sumber domain, lalu isi density dan top-cut.",
-                "3. Di Variogram model, isi variogram tiap domain. Unsur lain dipilih di bilah atas dan punya variogram sendiri.",
+                "2. Di Domain, pilih sumber domain, lalu isi density dan top-cut.",
+                "3. Di Variogram, isi variogram tiap domain. Unsur lain dipilih di bilah atas dan punya variogram sendiri.",
                 "4. Di AOI & blok, periksa ukuran blok, sub-blok, dan area of interest. Semuanya sudah terisi nilai awal.",
                 "5. Di Kriging, tekan Setel otomatis. Sudah punya block model sendiri? Buka CSV-nya, lalu tekan Hitung.",
                 "6. Periksa hasilnya di Validasi, Kalibrasi, dan Klasifikasi, lalu simpan lewat menu Laporan.",
-                "7. Di Simulasi, tekan Jalankan simulasi untuk rentang P10, P50, P90.",
+                "7. Di Simulasi, tekan Jalankan simulasi untuk rentang P10, P50, P90. Di UC & LUC, hitung tonase dan kadar SMU per panel.",
+                "Statistik deskriptif assay dan komposit ada di tab Statistik.",
                 "8. Simpan parameter supaya tidak perlu diketik ulang; berkasnya dibuka lewat Buka data.",
             ] {
                 ui.label(t);

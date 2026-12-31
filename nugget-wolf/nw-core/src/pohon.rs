@@ -69,6 +69,65 @@ impl Pohon {
     }
 }
 
+/// Pohon atas titik yang nomornya = urutan kunjungan, untuk mencari yang terdekat di antara titik yang lebih dulu.
+pub struct PohonUrut {
+    pohon: Pohon,
+    /// nomor terkecil di cabang yang akarnya di letak yang sama
+    min: Vec<u32>,
+}
+impl PohonUrut {
+    pub fn baru(p: impl Iterator<Item = [f64; 3]>) -> PohonUrut {
+        fn isi(p: &[([f64; 3], u32)], o: &mut [u32]) -> u32 {
+            if p.is_empty() {
+                return u32::MAX;
+            }
+            let m = p.len() / 2;
+            let (a, b) = o.split_at_mut(m);
+            let k = isi(&p[..m], a).min(isi(&p[m + 1..], &mut b[1..])).min(p[m].1);
+            b[0] = k;
+            k
+        }
+        let pohon = Pohon::baru(p);
+        let mut min = vec![0; pohon.p.len()];
+        isi(&pohon.p, &mut min);
+        PohonUrut { pohon, min }
+    }
+    /// Seperti `terdekat_n`, hanya titik bernomor kurang dari `batas`.
+    pub fn sebelum(&self, q: [f64; 3], batas: usize, n: usize) -> Vec<usize> {
+        struct Cari<'a> {
+            q: &'a [f64; 3],
+            batas: u32,
+            n: usize,
+            b: Vec<(f64, u32)>,
+        }
+        fn cari(p: &[([f64; 3], u32)], min: &[u32], d: usize, c: &mut Cari) {
+            let m = p.len() / 2;
+            if p.is_empty() || min[m] >= c.batas {
+                return;
+            }
+            let (x, i) = &p[m];
+            if *i < c.batas {
+                let j = ((0..3).map(|k| (x[k] - c.q[k]) * (x[k] - c.q[k])).sum::<f64>(), *i);
+                let di = c.b.partition_point(|a| *a < j);
+                if di < c.n {
+                    c.b.truncate(c.n - 1);
+                    c.b.insert(di, j);
+                }
+            }
+            let s = c.q[d] - x[d];
+            let (kiri, kanan) = ((&p[..m], &min[..m]), (&p[m + 1..], &min[m + 1..]));
+            let (dekat, jauh) = if s < 0.0 { (kiri, kanan) } else { (kanan, kiri) };
+            cari(dekat.0, dekat.1, (d + 1) % 3, c);
+            if c.b.len() < c.n || s * s <= c.b[c.n - 1].0 {
+                cari(jauh.0, jauh.1, (d + 1) % 3, c);
+            }
+        }
+        let mut c = Cari { q: &q, batas: batas as u32, n, b: Vec::with_capacity(n + 1) };
+        cari(&self.pohon.p, &self.min, 0, &mut c);
+        c.b.into_iter().map(|x| x.1 as usize).collect()
+    }
+}
+
 #[cfg(test)]
 mod uji {
     #[test]
@@ -80,6 +139,7 @@ mod uji {
         };
         let p: Vec<[f64; 3]> = (0..500).map(|_| [acak(), acak(), acak().floor()]).collect();
         let t = super::Pohon::baru(p.iter().copied());
+        let u = super::PohonUrut::baru(p.iter().copied());
         for _ in 0..500 {
             let q = [acak(), acak(), acak()];
             let j = |a: &[f64; 3]| (0..3).map(|k| (a[k] - q[k]).powi(2)).sum::<f64>();
@@ -88,6 +148,10 @@ mod uji {
             let mut urut: Vec<usize> = (0..p.len()).collect();
             urut.sort_by(|&a, &b| j(&p[a]).total_cmp(&j(&p[b])));
             assert_eq!(t.terdekat_n(q, 12), urut[..12]);
+            for batas in [0, 5, 60, 500] {
+                let dulu: Vec<usize> = urut.iter().copied().filter(|i| *i < batas).take(12).collect();
+                assert_eq!(u.sebelum(q, batas, 12), dulu);
+            }
         }
         assert_eq!(super::Pohon::baru(std::iter::empty()).terdekat([0.0; 3]), None);
     }

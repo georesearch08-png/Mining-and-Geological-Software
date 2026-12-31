@@ -3,6 +3,7 @@ use crate::data::Blok;
 use crate::hitung::{Hasil, Kurva, Par, Tanda, Titik};
 use crate::kelas::{Ambang, Kelas};
 use crate::kriging::{Duga, Mutu};
+use crate::luc::HasilLuc;
 use crate::mdl::Atribut;
 use crate::padat::Padat;
 use crate::simulasi::{HasilSim, Rentang};
@@ -48,7 +49,7 @@ pub fn ringkasan(h: &Hasil, par: &Par) -> String {
 
 /// Rentang P10, P50, P90 per cut-off di samping kurva kriging.
 pub fn simulasi(s: &HasilSim, h: &Hasil, par: &Par) -> String {
-    let mut o = format!("Nugget Wolf {}\nRealisasi,{}\nBenih,{}\nP10 = nilai rendah: 10% realisasi di bawahnya\n\nVARIANS\nDomain,Varians blok simulasi / varians komposit,Target f\n", env!("CARGO_PKG_VERSION"), s.par.realisasi, s.par.benih);
+    let mut o = format!("Nugget Wolf {}\nMetode,{}\nRealisasi,{}\nBenih,{}\nP10 = nilai rendah: 10% realisasi di bawahnya\n\nVARIANS\nDomain,Varians blok simulasi / varians komposit,Target f\n", env!("CARGO_PKG_VERSION"), s.par.cara.nama(), s.par.realisasi, s.par.benih);
     s.domain.iter().for_each(|d| { let _ = writeln!(o, "{},{},{}", petik(&d.nama), d.nisbah, d.f); });
     let bagi = if par.persen { 100.0 } else { 1.0 };
     if par.persen || par.unsur != "Au" {
@@ -79,6 +80,42 @@ pub fn simulasi(s: &HasilSim, h: &Hasil, par: &Par) -> String {
     o
 }
 
+/// UC dan LUC: grade-tonase per domain, lalu tonase dan kadar SMU tiap panel di atas setiap cut-off.
+pub fn luc(l: &HasilLuc, h: &Hasil, par: &Par) -> String {
+    let u = [0, 1, 2].map(|k| l.kali[k] as f64 * par.smu[k]);
+    let mut o = format!("Nugget Wolf {}\nUnsur,{},{}\nSMU (m),{},{},{}\nPanel (m),{},{},{}\nKomposit per panel,{}\nInformation effect belum dihitung\n\nDomain,Panel,Median SMU per panel,Koefisien support SMU (r),Koefisien support panel (S),Rata-rata panel,Rata-rata kriging blok\n", env!("CARGO_PKG_VERSION"), petik(&par.unsur), par.satuan(), par.smu[0], par.smu[1], par.smu[2], u[0], u[1], u[2], l.maks);
+    for d in &l.domain {
+        let _ = writeln!(o, "{},{},{},{},{},{},{}", petik(&d.nama), d.panel, d.isi, d.r, d.s, d.rata_panel, d.rata_kriging);
+    }
+    let (bagi, sat) = if par.persen { (100.0, "t") } else { (1.0, "g") };
+    let _ = writeln!(o, "\nGRADE-TONASE\nDomain,Cut-off,Ton UC,Ton LUC,Ton teori SMU,Ton kriging,Kadar UC,Kadar LUC,Kadar teori SMU,Kadar kriging,Metal UC ({sat}),Metal LUC ({sat}),Metal teori SMU ({sat}),Metal kriging ({sat})");
+    let mut kurva = |n: &str, uc: &[Titik], luc: &[Titik], k: &Kurva| {
+        for (i, c) in l.cutoff.iter().enumerate() {
+            let t = [uc[i], luc[i], k.smu[i], k.kriging[i]];
+            let _ = write!(o, "{},{c}", petik(n));
+            for v in t.iter().map(|t| t.ton).chain(t.iter().map(|t| t.kadar())).chain(t.iter().map(|t| t.metal / bagi)) {
+                let _ = if v.is_finite() { write!(o, ",{v}") } else { write!(o, ",") };
+            }
+            o.push('\n');
+        }
+    };
+    for (d, k) in l.domain.iter().zip(&h.domain) {
+        kurva(&d.nama, &d.uc, &d.luc, &k.kurva);
+    }
+    kurva("TOTAL", &l.uc, &l.luc, &h.total);
+    o.push_str("\nPANEL\nNomor,Domain,X,Y,Z,SMU,Ton,Kadar");
+    l.cutoff.iter().for_each(|c| { let _ = write!(o, ",Proporsi >= {c},Kadar >= {c}"); });
+    o.push('\n');
+    for (i, p) in l.panel.iter().enumerate() {
+        let _ = write!(o, "{},{},{},{},{},{},{},{}", i + 1, petik(&l.domain[p.domain].nama), p.p[0], p.p[1], p.p[2], p.smu, p.ton, p.kadar);
+        for t in &p.uc {
+            let _ = if t.ton > 0.0 { write!(o, ",{},{}", t.ton / p.ton, t.kadar()) } else { write!(o, ",0,") };
+        }
+        o.push('\n');
+    }
+    o
+}
+
 /// Komposit dengan koordinat, bisa dibuka lagi sebagai CSV komposit.
 pub fn komposit(k: &[crate::data::Komposit], unsur: &str) -> String {
     let mut o = format!("HOLE_ID,X,Y,Z,{},DOMAIN\n", petik(unsur));
@@ -98,6 +135,7 @@ pub struct Lembar<'a> {
     pub nn: &'a [f32],
     pub mutu: &'a [Option<Mutu>],
     pub sim: Option<&'a HasilSim>,
+    pub luc: Option<&'a HasilLuc>,
 }
 
 /// Atribut block model untuk `.mdl` dan CSV: per unsur kadar, nearest neighbour, pass dan mutu kriging, lalu domain, density dan kelas.
@@ -114,6 +152,10 @@ pub fn atribut<'a>(b: &[Blok], t: &'a Tanda, l: &[Lembar<'a>], density: &[f64], 
             if let Some(s) = l.sim {
                 angka(n, s.blok.iter().map(|v| v[j] as f64).collect());
             }
+        }
+        if let Some(u) = l.luc {
+            angka("luc", u.blok.iter().map(|v| *v as f64).collect());
+            angka("panel", u.nomor());
         }
         if l.mutu.iter().any(|m| m.is_some()) {
             let f: [(&str, fn(&Mutu) -> f64); 6] = [("nsamp", |m| m.komposit as f64), ("nhole", |m| m.lubang as f64), ("spasi", |m| m.spasi as f64), ("kv", |m| m.kv as f64), ("sor", |m| m.sor as f64), ("ke", |m| m.ke as f64)];

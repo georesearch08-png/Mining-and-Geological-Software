@@ -17,6 +17,7 @@ use nw_core::kerangka::CatatanKerangka;
 use nw_core::kriging::{Duga, Kriging, Mutu, Sembunyi, Silang, Tipe, pas_tipe};
 use nw_core::mesh::{self, Mesh};
 use nw_core::padat::Padat;
+use nw_core::luc::{HasilLuc, Luc};
 use nw_core::simulasi::{HasilSim, Simulasi};
 use nw_core::validasi::Swath;
 use std::collections::HashMap;
@@ -25,6 +26,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Simpul {
+    Luc,
     Bor,
     Komposit,
     Blok,
@@ -40,9 +42,54 @@ pub enum Simpul {
     GradeTonase,
     Simulasi,
     Section,
+    Statistik,
+}
+/// Kelompok menu kiri menurut urutan kerja. Hanya satu yang terbuka, dan tab di atas mengikutinya.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Kelompok {
+    Data,
+    Estimasi,
+    Recoverable,
+    Laporan,
+}
+impl Kelompok {
+    pub const SEMUA: [Kelompok; 4] = [Kelompok::Data, Kelompok::Estimasi, Kelompok::Recoverable, Kelompok::Laporan];
+    pub fn nama(self) -> &'static str {
+        ["Data", "Estimasi", "Recoverable resources", "Laporan"][self as usize]
+    }
+    pub fn simpul(self) -> &'static [(Simpul, &'static str)] {
+        use Simpul::*;
+        match self {
+            Kelompok::Data => &[(Bor, "Data bor"), (Komposit, "Komposit"), (Statistik, "Statistik"), (Blok, "Block model"), (Wireframe, "Wireframe"), (Aoi, "AOI & blok")],
+            Kelompok::Estimasi => &[(Domain, "Domain"), (Variogram, "Variogram"), (Kriging, "Kriging"), (Kalibrasi, "Kalibrasi pass"), (Validasi, "Validasi"), (Klasifikasi, "Klasifikasi")],
+            Kelompok::Recoverable => &[(Dukungan, "Change of support"), (Luc, "UC & LUC"), (Simulasi, "Simulasi"), (GradeTonase, "Grade-tonase")],
+            Kelompok::Laporan => &[(Section, "Section & PDF")],
+        }
+    }
+    /// Tab kelompok ini selain 3D, dan simpul yang ikut terpilih.
+    pub fn tab(self) -> &'static [(Tab, &'static str, Option<Simpul>)] {
+        match self {
+            Kelompok::Data => &[(Tab::Statistik, "Statistik", Some(Simpul::Statistik)), (Tab::Aoi, "AOI", Some(Simpul::Aoi))],
+            Kelompok::Estimasi => &[
+                (Tab::TopCut, "Top-cut", Some(Simpul::Domain)),
+                (Tab::Vario, "Variogram", Some(Simpul::Variogram)),
+                (Tab::Kalibrasi, "Kalibrasi", Some(Simpul::Kalibrasi)),
+                (Tab::Validasi, "Validasi", Some(Simpul::Validasi)),
+                (Tab::Klasifikasi, "Kelas", Some(Simpul::Klasifikasi)),
+            ],
+            Kelompok::Recoverable => &[(Tab::Luc, "UC & LUC", Some(Simpul::Luc)), (Tab::Simulasi, "Simulasi", Some(Simpul::Simulasi)), (Tab::GradeTonase, "Grade-tonase", Some(Simpul::GradeTonase))],
+            Kelompok::Laporan => &[(Tab::Section, "Section", Some(Simpul::Section))],
+        }
+    }
+}
+impl Simpul {
+    pub fn kelompok(self) -> Kelompok {
+        Kelompok::SEMUA.into_iter().find(|k| k.simpul().iter().any(|s| s.0 == self)).unwrap()
+    }
 }
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Tab {
+    Luc,
     Tiga,
     Aoi,
     TopCut,
@@ -53,6 +100,7 @@ pub enum Tab {
     GradeTonase,
     Simulasi,
     Section,
+    Statistik,
 }
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Warna {
@@ -64,9 +112,10 @@ pub enum Warna {
     Density,
     /// 1 = P10, 2 = P50, 3 = P90
     Sim(usize),
+    Luc,
 }
 impl Warna {
-    pub const SEMUA: [(Warna, &str); 9] = [
+    pub const SEMUA: [(Warna, &str); 10] = [
         (Warna::Kriging, "Kadar kriging"),
         (Warna::Nn, "Kadar nearest neighbour"),
         (Warna::Domain, "Domain"),
@@ -76,6 +125,7 @@ impl Warna {
         (Warna::Sim(1), "Simulasi P10"),
         (Warna::Sim(2), "Simulasi P50"),
         (Warna::Sim(3), "Simulasi P90"),
+        (Warna::Luc, "Kadar LUC"),
     ];
 }
 
@@ -84,6 +134,7 @@ pub enum Kerja {
     Kriging(Box<Kriging>),
     Simulasi(Box<Simulasi>),
     Silang(Sembunyi, Box<Silang>),
+    Luc(Box<Luc>),
 }
 impl Kerja {
     pub fn nama(&self) -> &'static str {
@@ -91,6 +142,7 @@ impl Kerja {
             Kerja::Kriging(_) => "Kriging",
             Kerja::Simulasi(_) => "Simulasi",
             Kerja::Silang(..) => "Validasi silang",
+            Kerja::Luc(_) => "UC dan LUC",
         }
     }
     pub fn kemajuan(&self) -> f64 {
@@ -98,6 +150,7 @@ impl Kerja {
             Kerja::Kriging(k) => k.kemajuan(),
             Kerja::Simulasi(s) => s.kemajuan(),
             Kerja::Silang(_, s) => s.kemajuan(),
+            Kerja::Luc(l) => l.kemajuan(),
         }
     }
     fn jalan(&mut self, n: usize) -> bool {
@@ -105,6 +158,7 @@ impl Kerja {
             Kerja::Kriging(k) => k.jalan(n),
             Kerja::Simulasi(s) => s.jalan(n),
             Kerja::Silang(_, s) => s.jalan(n),
+            Kerja::Luc(l) => l.jalan(n),
         }
     }
 }
@@ -285,6 +339,7 @@ pub struct App {
     /// data atau parameter berubah sejak hitungan terakhir
     pub basi: bool,
     pub sim: Option<HasilSim>,
+    pub luc: Option<HasilLuc>,
     pub kerja: Option<Kerja>,
     /// blok per langkah, disesuaikan dengan kecepatan perangkat
     langkah: usize,
@@ -342,6 +397,9 @@ pub struct App {
     /// kriging menjalankan semua unsur
     pub semua_unsur: bool,
     pub simpul: Simpul,
+    /// kelompok menu yang terbuka; tab di atas mengikutinya
+    pub kelompok: Option<Kelompok>,
+    pub simpul_lalu: (Simpul, Tab),
     pub tab: Tab,
     pub domain: usize,
     /// domain di grafik grade-tonase; None = total
@@ -354,6 +412,7 @@ pub struct App {
     pub warna: Warna,
     pub iris: Iris,
     pub saring: crate::saring::Saring,
+    pub stat: crate::panel_stat::StatUi,
     pub kamera: Kamera,
     pub muat: bool,
     pub adegan: Arc<Adegan>,
@@ -383,6 +442,7 @@ impl App {
             hasil: None,
             basi: false,
             sim: None,
+            luc: None,
             kerja: None,
             langkah: 16,
             b_buatan: false,
@@ -421,6 +481,8 @@ impl App {
             denah: Denah::default(),
             semua_unsur: true,
             simpul: Simpul::Komposit,
+            kelompok: Some(Kelompok::Data),
+            simpul_lalu: (Simpul::Komposit, Tab::Tiga),
             tab: Tab::Tiga,
             domain: 0,
             gt: None,
@@ -430,6 +492,7 @@ impl App {
             warna: Warna::Kriging,
             iris: Iris { aktif: false, sumbu: 1, posisi: 0.0, tebal: 20.0 },
             saring: Default::default(),
+            stat: Default::default(),
             kamera: Kamera { az: 145.0, miring: 28.0, ..Default::default() },
             muat: true,
             adegan: Default::default(),
@@ -694,7 +757,7 @@ impl App {
             if w {
                 l.tanda.blok = self.tanda.blok.clone();
             }
-            (l.hasil, l.sim, l.silang, l.krig_basi, l.basi) = (None, None, None, true, true);
+            (l.hasil, l.sim, l.luc, l.silang, l.krig_basi, l.basi) = (None, None, None, None, true, true);
         }
         for n in &self.tanda.nama {
             self.par.domain.entry(n.clone()).or_default();
@@ -702,7 +765,7 @@ impl App {
         self.domain = self.domain.min(self.tanda.nama.len().saturating_sub(1));
         self.gt = None;
         self.hasil = None;
-        self.sim = None;
+        (self.sim, self.luc) = (None, None);
         (self.kerja, self.antrean, self.silang, self.tonase, self.swath, self.beda) = (None, None, None, None, None, None);
         (self.denah.siluet, self.denah.lubang) = (None, None);
         self.isi_density();
@@ -767,9 +830,15 @@ impl App {
                 self.silang = Some((cara, s.hasil));
                 (self.tab, self.val) = (Tab::Validasi, 2);
             }
+            Kerja::Luc(l) => {
+                let l = l.selesai();
+                self.pesan = Some((true, format!("UC dan LUC selesai: {} panel{}", nw_core::js::ribuan(l.panel.len()), lewat(&l.lewat))));
+                self.luc = Some(l);
+                self.tab = Tab::Luc;
+            }
             Kerja::Simulasi(s) => {
                 let s = s.hasil();
-                self.pesan = Some((true, format!("Simulasi selesai: {} realisasi{}", s.par.realisasi, lewat(&s.lewat))));
+                self.pesan = Some((true, format!("Simulasi {} selesai: {} realisasi{}", s.par.cara.nama(), s.par.realisasi, lewat(&s.lewat))));
                 self.sim = Some(s);
                 self.tab = Tab::Simulasi;
             }
@@ -777,7 +846,7 @@ impl App {
         self.kotor = true;
     }
     pub fn hitung(&mut self) {
-        (self.sim, self.tonase, self.swath, self.beda) = (None, None, None, None);
+        (self.sim, self.luc, self.tonase, self.swath, self.beda) = (None, None, None, None, None);
         match hitung::hitung(&self.k.isi, &self.b.isi, &self.tanda, &self.par) {
             Ok(h) => {
                 self.pesan = Some((true, format!("Selesai: {} domain dihitung{}", h.domain.len(), if h.lewat.is_empty() { String::new() } else { format!(", {} dilewati", h.lewat.len()) })));
@@ -830,7 +899,7 @@ impl App {
         move |n| {
             let b = &self.b.isi[n];
             match self.warna {
-                Warna::Kriging | Warna::Nn | Warna::Sim(_) => self.nilai_blok(n).map_or(tanpa(), |v| palet[kelas_ke(&self.kelas, v)]),
+                Warna::Kriging | Warna::Nn | Warna::Sim(_) | Warna::Luc => self.nilai_blok(n).map_or(tanpa(), |v| palet[kelas_ke(&self.kelas, v)]),
                 Warna::Domain => self.warna_domain(self.tanda.blok[n]),
                 Warna::Kelas => self.golongan[n].map_or(tanpa(), |k| WARNA_GOLONGAN[k as usize]),
                 Warna::Density => b.density.or_else(|| self.tanda.blok[n].and_then(|d| self.par.domain.get(&self.tanda.nama[d as usize])).map(|p| p.density)).map_or(tanpa(), |v| KELAS[kelas_ke(&BATAS_DENSITY, v)].1),
@@ -842,6 +911,7 @@ impl App {
     pub fn nilai_blok(&self, n: usize) -> Option<f64> {
         match self.warna {
             Warna::Nn => self.hasil.as_ref().map(|h| h.nn[n] as f64),
+            Warna::Luc => self.luc.as_ref().map(|l| l.blok[n] as f64),
             Warna::Sim(i) => self.sim.as_ref().map(|s| s.blok[n][i] as f64),
             _ => self.b.isi[n].kadar,
         }
@@ -1085,6 +1155,24 @@ mod uji {
         a.mulai_kriging(true, true);
         tuntas(&mut a);
         assert!(a.b.isi.len() == luar && a.hasil.is_some() && !a.basi && a.tab == Tab::Kalibrasi && !a.krig_lama() && a.krig_setel);
+        a.par.simulasi.cara = nw_core::simulasi::CaraSim::Sgs;
+        a.mulai_simulasi();
+        tuntas(&mut a);
+        assert!(a.pesan.as_ref().unwrap().1.contains("Sequential Gaussian") && a.sim.is_some());
+        a.par.simulasi.cara = Default::default();
+        // UC dan LUC: atribut blok, filter, CSV, dan warna; hilang bila data dihitung ulang
+        a.mulai_luc();
+        tuntas(&mut a);
+        assert!(a.tab == Tab::Luc && a.luc.is_some(), "{:?}", a.pesan);
+        a.warna = Warna::Luc;
+        assert!((0..a.b.isi.len()).all(|n| a.nilai_blok(n).is_some() == a.b.isi[n].kadar.is_some()));
+        a.warna = Warna::Kriging;
+        let u = a.par.unsur.clone();
+        assert!([format!("{u}_luc"), format!("{u}_panel")].iter().all(|n| a.daftar_atribut().contains(n)));
+        let kepala = a.csv_blok().lines().next().unwrap().to_string();
+        assert!(kepala.contains(&format!("{u}_LUC,{u}_PANEL").to_uppercase()), "{kepala}");
+        let l = nw_core::lapor::luc(a.luc.as_ref().unwrap(), a.hasil.as_ref().unwrap(), &a.par);
+        assert_eq!(l.lines().skip_while(|l| !l.starts_with("Nomor,")).skip(1).count(), a.luc.as_ref().unwrap().panel.len());
         // laporan simulasi dari aplikasi memakai parameter yang sudah disetel
         assert_ne!(a.par.domain["VN_01"].pas[0].maks, 16);
         a.mulai_simulasi();
@@ -1184,6 +1272,11 @@ mod uji {
     #[test]
     fn dua_unsur_sekali_jalan() {
         let mut a = dua_unsur();
+        // statistik: 25 lubang x 30 m assay; komposit 2 m di dalam wireframe
+        assert!(a.ada_statistik());
+        let s = a.csv_statistik();
+        assert!(s.contains("SEMUA,Au,g/t,750,750,") && s.contains("SEMUA,Ag,g/t,750,750,") && s.contains("\nORE,Au,") && s.contains("\nDi luar domain,Au,"), "{s}");
+        assert_eq!(s.lines().count(), 7);
         assert_eq!((a.daftar_unsur(), a.density.len()), (vec!["Au".to_string(), "Ag".into()], 25), "{:?}", a.pesan);
         // semua kolom terisi sendiri: spasi 40 m jadi blok 5 m, sub-blok separuhnya, AOI sebaran bor
         assert_eq!((a.par.blok(), a.par.smu, a.par.sub, a.aoi()), ([5.0; 3], [5.0; 3], 1, Some([-50.0, 210.0, -50.0, 210.0, 53.0, 110.0])));

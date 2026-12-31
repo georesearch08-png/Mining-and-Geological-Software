@@ -54,14 +54,14 @@ impl App {
     pub fn daftar_atribut(&self) -> Vec<String> {
         let mut o: Vec<String> = vec![];
         for u in self.daftar_unsur() {
-            let (mutu, nn, sim) = if u == self.par.unsur {
-                (&self.mutu, self.hasil.is_some(), self.sim.is_some())
+            let (mutu, nn, sim, luc) = if u == self.par.unsur {
+                (&self.mutu, self.hasil.is_some(), self.sim.is_some(), self.luc.is_some())
             } else {
                 let Some(l) = self.lembar.iter().find(|l| l.unsur == u && l.nilai.iter().any(|n| n.0.is_some())) else { continue };
-                (&l.mutu, l.hasil.is_some(), l.sim.is_some())
+                (&l.mutu, l.hasil.is_some(), l.sim.is_some(), l.luc.is_some())
             };
             let mutu = mutu.iter().any(|m| m.is_some());
-            for (n, ada) in [("est", true), ("nn", nn), ("sim_rata", sim), ("sim_p10", sim), ("sim_p50", sim), ("sim_p90", sim), ("nsamp", mutu), ("nhole", mutu), ("spasi", mutu), ("kv", mutu), ("sor", mutu), ("ke", mutu)] {
+            for (n, ada) in [("est", true), ("nn", nn), ("sim_rata", sim), ("sim_p10", sim), ("sim_p50", sim), ("sim_p90", sim), ("luc", luc), ("panel", luc), ("nsamp", mutu), ("nhole", mutu), ("spasi", mutu), ("kv", mutu), ("sor", mutu), ("ke", mutu)] {
                 if ada {
                     o.push(format!("{u}_{n}"));
                 }
@@ -91,7 +91,7 @@ impl App {
         }
         if let Some((u, a)) = self.daftar_unsur().into_iter().find_map(|u| Some((u.clone(), nama.strip_prefix(&u)?.strip_prefix('_')?.to_string()))) {
             let l = self.lembar.iter().find(|l| l.unsur == u);
-            let (mutu, hasil, sim) = if u == self.par.unsur { (&self.mutu, &self.hasil, &self.sim) } else { l.map(|l| (&l.mutu, &l.hasil, &l.sim))? };
+            let (mutu, hasil, sim, luc) = if u == self.par.unsur { (&self.mutu, &self.hasil, &self.sim, &self.luc) } else { l.map(|l| (&l.mutu, &l.hasil, &l.sim, &l.luc))? };
             let sim = |j: usize| sim.as_ref().map(|s| Isi::Angka(s.blok.iter().map(|v| v[j] as f64).collect()));
             let mutu = |f: fn(&nw_core::kriging::Mutu) -> f64| Some(Isi::Angka(mutu.iter().map(|m| m.as_ref().map_or(f64::NAN, f)).collect()));
             let isi = match a.as_str() {
@@ -100,6 +100,8 @@ impl App {
                 "pass" if u == self.par.unsur => Some(Isi::Teks(self.b.isi.iter().map(|b| b.pas.clone()).collect())),
                 "pass" => Some(Isi::Teks(l?.nilai.iter().map(|n| n.1.clone()).collect())),
                 "nn" => hasil.as_ref().map(|h| Isi::Angka(h.nn.iter().map(|v| *v as f64).collect())),
+                "luc" => luc.as_ref().map(|l| Isi::Angka(l.blok.iter().map(|v| *v as f64).collect())),
+                "panel" => luc.as_ref().map(|l| Isi::Angka(l.nomor())),
                 "sim_rata" => sim(0),
                 "sim_p10" => sim(1),
                 "sim_p50" => sim(2),
@@ -194,7 +196,7 @@ impl App {
             awas(ui, "Lapisan Block model sedang off.");
         }
         ui.separator();
-        let jenis = match self.warna { Warna::Nn => "NN ", Warna::Sim(i) => ["P10 ", "P50 ", "P90 "][i - 1], _ => "" };
+        let jenis = match self.warna { Warna::Nn => "NN ", Warna::Luc => "LUC ", Warna::Sim(i) => ["P10 ", "P50 ", "P90 "][i - 1], _ => "" };
         ui.label(tebal(format!("Kadar {jenis}{} ({})", self.par.unsur, self.par.satuan())));
         let baris = self.palet.warna(self.par.persen).into_iter().zip(self.nama_kelas()).chain([(tanpa(), "Tanpa kadar".to_string())]);
         ubah |= pilihan(ui, baris, &mut self.saring.kadar);

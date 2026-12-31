@@ -38,7 +38,7 @@ const UNSUR: &[(&str, &str, bool)] = &[
     ("AU", "Au", false), ("GOLD", "Au", false), ("EMAS", "Au", false), ("AG", "Ag", false), ("SILVER", "Ag", false), ("PERAK", "Ag", false),
     ("PT", "Pt", false), ("PD", "Pd", false), ("NI", "Ni", true), ("NICKEL", "Ni", true), ("NIKEL", "Ni", true), ("CO", "Co", true),
     ("FE", "Fe", true), ("CU", "Cu", true), ("PB", "Pb", true), ("ZN", "Zn", true), ("SN", "Sn", true), ("MN", "Mn", true), ("CR", "Cr", true),
-    ("AL", "Al", true), ("MGO", "MgO", true), ("SIO2", "SiO2", true), ("AL2O3", "Al2O3", true), ("FE2O3", "Fe2O3", true), ("CAO", "CaO", true),
+    ("AL", "Al", true), ("MGO", "MgO", true), ("SIO2", "SiO2", true), ("AL2O3", "Al2O3", true), ("FE2O3", "Fe2O3", true), ("CAO", "CaO", true), ("MNO", "MnO", true), ("CR2O3", "Cr2O3", true),
 ];
 
 /// Nama unsur dan satuan (true = persen) dari judul kolom kadar; `None` bila judulnya tidak menyebut unsur.

@@ -15,7 +15,7 @@ pub fn langkah(rentang: f64, n: f64) -> f64 {
     [1.0, 2.0, 5.0, 10.0].into_iter().map(|m| m * k).find(|s| rentang / s <= n).unwrap_or(10.0 * k)
 }
 /// Desimal secukupnya untuk tanda sumbu berjarak `s`.
-fn desimal(s: f64) -> usize {
+pub fn desimal(s: f64) -> usize {
     (-s.log10().floor()).max(0.0) as usize
 }
 pub fn angka(v: f64) -> String {
@@ -182,13 +182,13 @@ pub fn sebar(ui: &mut egui::Ui, tinggi: f32, judul_x: &str, judul_y: &str, l: &[
 }
 
 /// Histogram dengan batang sama lebar; `kelas` = (batas bawah, batas atas, jumlah). `tegak` = nilai yang ditandai (mis. top-cut).
-pub fn histogram(ui: &mut egui::Ui, tinggi: f32, judul_x: &str, kelas: &[(f64, f64, usize)], log: bool, tegak: Option<f64>) {
+pub fn histogram(ui: &mut egui::Ui, tinggi: f32, judul_x: &str, judul_y: &str, kelas: &[(f64, f64, usize)], log: bool, tegak: Option<f64>) {
     let (r, _) = ui.allocate_exact_size(vec2(ui.available_width().max(160.0), tinggi), Sense::hover());
     let p = ui.painter_at(r);
     p.rect_filled(r, 4.0, tema::panel());
     let kecil = FontId::proportional(11.0);
     let g = Rect::from_min_max(r.min + vec2(58.0, 26.0), r.max - vec2(18.0, 42.0));
-    p.text(r.min + vec2(10.0, 7.0), Align2::LEFT_TOP, "Jumlah komposit", kecil.clone(), tema::redup());
+    p.text(r.min + vec2(10.0, 7.0), Align2::LEFT_TOP, judul_y, kecil.clone(), tema::redup());
     p.text(pos2(g.center().x, r.bottom() - 5.0), Align2::CENTER_BOTTOM, judul_x, kecil.clone(), tema::redup());
     let maks = kelas.iter().map(|k| k.2).max().unwrap_or(0) as f64;
     if maks <= 0.0 {

@@ -79,6 +79,8 @@ pub struct Par {
     pub lingkup: Lingkup,
     #[serde(default)]
     pub cara: Cara,
+    #[serde(default)]
+    pub luc: crate::luc::ParLuc,
     /// arah sumbu block model yang dibuka; milik modelnya, jadi tidak ikut berkas parameter
     #[serde(skip)]
     pub putar: Option<crate::bm::Sumbu>,
@@ -197,7 +199,7 @@ impl Par {
 }
 impl Default for Par {
     fn default() -> Self {
-        Par { dari_wireframe: false, smu: [5.0; 3], toleransi: 0.10, cutoff: (0..=20).map(|i| i as f64 / 4.0).collect(), domain: BTreeMap::new(), simulasi: ParSim::default(), unsur: unsur_bawaan(), persen: false, lain: vec![], blok: None, sub: 1, aoi: None, poligon: vec![], z: BatasZ::default(), asal: [0.0; 3], ambang: Ambang::default(), unsur_kelas: String::new(), tanpa_density_data: false, lingkup: Lingkup::Aoi, cara: Cara::Nol, putar: None }
+        Par { dari_wireframe: false, smu: [5.0; 3], toleransi: 0.10, cutoff: (0..=20).map(|i| i as f64 / 4.0).collect(), domain: BTreeMap::new(), simulasi: ParSim::default(), unsur: unsur_bawaan(), persen: false, lain: vec![], blok: None, sub: 1, aoi: None, poligon: vec![], z: BatasZ::default(), asal: [0.0; 3], ambang: Ambang::default(), unsur_kelas: String::new(), tanpa_density_data: false, lingkup: Lingkup::Aoi, cara: Cara::Nol, luc: Default::default(), putar: None }
     }
 }
 
