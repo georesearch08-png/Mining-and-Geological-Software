@@ -174,11 +174,12 @@ fn temuan(d: &Data, p: &Pilihan, baris: &[usize], x: usize, kelompok: &[(String,
         let bagian = 100.0 * m[..5].iter().map(|m| m.1).sum::<f64>() / m.iter().map(|m| m.1).sum::<f64>();
         tambah(true, format!("CV {} {}, dipengaruhi kadar ekstrem", nama(n, p.litologi), angka(s.cv())), format!("5 {apa} tertinggi = {} % metal; periksa top-cut", ribuan(bagian, 0)));
     }
-    for (u, n) in d.unsur.iter().enumerate().filter(|u| u.0 != x) {
-        let ada = baris.iter().filter(|&&i| d.baris[i].v[u].is_finite()).count();
-        if ada * 2 < baris.len() {
-            tambah(true, format!("{} hanya ada di {} % interval", n.0, ribuan(100.0 * ada as f64 / baris.len() as f64, 0)), format!("{} dari {}", bulat(ada), bulat(baris.len())));
-        }
+    let jarang: Vec<(&str, usize)> = d.unsur.iter().enumerate().filter(|u| u.0 != x).map(|(u, n)| (n.0.as_str(), baris.iter().filter(|&&i| d.baris[i].v[u].is_finite()).count())).filter(|n| n.1 * 2 < baris.len()).collect();
+    let bagian = |n: usize| ribuan(100.0 * n as f64 / baris.len() as f64, 0);
+    match jarang[..] {
+        [] => {}
+        [(n, ada)] => tambah(true, format!("{n} hanya ada di {} % interval", bagian(ada)), format!("{} dari {}", bulat(ada), bulat(baris.len()))),
+        _ => tambah(true, format!("{} unsur terisi kurang dari separuh interval", jarang.len()), jarang.iter().map(|(n, ada)| format!("{n} {} %", bagian(*ada))).collect::<Vec<_>>().join(", ")),
     }
     let sedikit: Vec<&str> = kelompok.iter().filter(|k| k.1.n < 30).map(|k| nama(&k.0, p.litologi)).collect();
     if !sedikit.is_empty() {

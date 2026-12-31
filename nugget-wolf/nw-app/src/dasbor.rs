@@ -154,20 +154,20 @@ pub fn histogram(ui: &mut Ui, r: Rect, judul: &str, batas: &[f64], l: &[(String,
             j += h[i];
         }
     }
-    // nama garis yang bertumpuk turun satu baris
-    let mut ujung = [f32::NEG_INFINITY; 2];
-    let tegak: Vec<(f32, &str)> = tegak.iter().filter(|t| f(t.0) >= b.x.0 && f(t.0) <= b.x.1).map(|t| (b.px(f(t.0)), t.1)).collect();
-    for (i, (x, t)) in tegak.iter().enumerate() {
-        let x = *x;
-        b.p.extend(Shape::dashed_line(&[pos2(x, r.top() + 2.0), pos2(x, b.g.bottom())], Stroke::new(1.0, tema::tx()), 4.0, 3.0));
-        let g = b.p.layout_no_wrap(t.to_string(), huruf_tebal(11.0), tema::tx());
-        // tulisan pindah ke kiri garis bila di kanannya ada garis lain atau tepi kartu
-        let sampai = x + 6.0 + g.size().x;
-        let kiri = if sampai > r.right() || i == 0 && tegak.get(1).is_some_and(|t| t.0 < sampai) { x - 4.0 - g.size().x } else { x + 4.0 };
-        let k = if kiri > ujung[0] + 4.0 { 0 } else { 1 };
+    // nama yang bertumpuk turun satu baris; garisnya mulai dari baris namanya, dan nama digambar di atas semua garis
+    let mut ujung = [f32::NEG_INFINITY; 3];
+    let nama: Vec<_> = tegak.iter().filter(|t| f(t.0) >= b.x.0 && f(t.0) <= b.x.1).map(|(v, t)| {
+        let (x, g) = (b.px(f(*v)), b.p.layout_no_wrap(t.to_string(), huruf_tebal(11.0), tema::tx()));
+        let kiri = if x + 4.0 + g.size().x > r.right() { x - 4.0 - g.size().x } else { x + 4.0 };
+        let k = ujung.iter().position(|u| kiri > u + 4.0).unwrap_or(2);
         ujung[k] = kiri + g.size().x;
-        b.p.rect_filled(Rect::from_min_size(pos2(kiri, r.top() + 1.0 + 15.0 * k as f32), g.size()), 0.0, tema::panel());
-        b.p.galley(pos2(kiri, r.top() + 1.0 + 15.0 * k as f32), g, tema::tx());
+        let y = r.top() + 1.0 + 15.0 * k as f32;
+        b.p.extend(Shape::dashed_line(&[pos2(x, y), pos2(x, b.g.bottom())], Stroke::new(1.0, tema::tx()), 4.0, 3.0));
+        (pos2(kiri, y), g)
+    }).collect();
+    for (q, g) in nama {
+        b.p.rect_filled(Rect::from_min_size(q, g.size()), 0.0, tema::panel());
+        b.p.galley(q, g, tema::tx());
     }
     let a = arah(ui, b.g, "histogram");
     if let Some(i) = a.hover_pos().map(|k| ((k.x - b.g.left()) / b.g.width() * n as f32) as usize).filter(|i| *i < n && total(*i) > 0) {
@@ -351,7 +351,9 @@ pub fn matriks(ui: &mut Ui, r: Rect, nama: &[&str], k: &[Vec<(f64, usize)>], pil
 /// Tabel ringkasan kelompok: (nama, warna, n, [rata-rata, median, P97,5, maks, CV]). Mengembalikan baris yang diklik.
 pub fn tabel(ui: &mut Ui, r: Rect, judul: &str, catatan: &str, l: &[(&str, Color32, usize, [f64; 5])]) -> Option<usize> {
     const KOLOM: [(&str, f32); 6] = [("n", 46.0), ("Rata-rata", 64.0), ("Median", 52.0), ("P97,5", 46.0), ("Maks", 46.0), ("CV", 40.0)];
-    let k = ((r.width() - 108.0) / KOLOM.iter().map(|k| k.1).sum::<f32>()).min(1.15);
+    // kolom angka merapat bila nama kelompok butuh tempat
+    let butuh = l.iter().map(|l| ui.painter().layout_no_wrap(l.0.into(), huruf(12.5), tema::tx()).size().x + 26.0).fold(100.0, f32::max);
+    let k = ((r.width() - butuh) / KOLOM.iter().map(|k| k.1).sum::<f32>()).min(1.15).max(((r.width() - 108.0) / KOLOM.iter().map(|k| k.1).sum::<f32>()).min(0.82));
     let kolom = |i: usize| r.right() - 4.0 - KOLOM[i + 1..].iter().map(|x| x.1 * k).sum::<f32>();
     let nama = kolom(0) - KOLOM[0].1 * k.min(1.0) - r.left();
     let p = ui.painter_at(r);
@@ -379,7 +381,7 @@ pub fn tabel(ui: &mut Ui, r: Rect, judul: &str, catatan: &str, l: &[(&str, Color
                     p.text(pos2(kolom(j + 1), y), Align2::RIGHT_CENTER, if j == 4 { ribuan(*v, 2) } else { angka(*v) }, if j == 0 { huruf_tebal(12.5) } else { huruf(12.5) }, tema::tx());
                 }
                 p.hline(q.x_range(), q.bottom(), Stroke::new(1.0, tema::bd()));
-                if a.on_hover_cursor(CursorIcon::PointingHand).clicked() {
+                if a.on_hover_cursor(CursorIcon::PointingHand).on_hover_text(*n).clicked() {
                     o = Some(i);
                 }
             }
