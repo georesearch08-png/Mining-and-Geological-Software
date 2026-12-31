@@ -25,6 +25,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Simpul {
+    Luc,
     Bor,
     Komposit,
     Blok,
@@ -42,8 +43,52 @@ pub enum Simpul {
     Section,
     Statistik,
 }
+/// Kelompok menu kiri menurut urutan kerja. Hanya satu yang terbuka, dan tab di atas mengikutinya.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Kelompok {
+    Data,
+    Estimasi,
+    Recoverable,
+    Laporan,
+}
+impl Kelompok {
+    pub const SEMUA: [Kelompok; 4] = [Kelompok::Data, Kelompok::Estimasi, Kelompok::Recoverable, Kelompok::Laporan];
+    pub fn nama(self) -> &'static str {
+        ["Data", "Estimasi", "Recoverable resources", "Laporan"][self as usize]
+    }
+    pub fn simpul(self) -> &'static [(Simpul, &'static str)] {
+        use Simpul::*;
+        match self {
+            Kelompok::Data => &[(Bor, "Data bor"), (Komposit, "Komposit"), (Statistik, "Statistik"), (Blok, "Block model"), (Wireframe, "Wireframe"), (Aoi, "AOI & blok")],
+            Kelompok::Estimasi => &[(Domain, "Domain"), (Variogram, "Variogram"), (Kriging, "Kriging"), (Kalibrasi, "Kalibrasi pass"), (Validasi, "Validasi"), (Klasifikasi, "Klasifikasi")],
+            Kelompok::Recoverable => &[(Dukungan, "Change of support"), (Luc, "UC & LUC"), (Simulasi, "Simulasi"), (GradeTonase, "Grade-tonase")],
+            Kelompok::Laporan => &[(Section, "Section & PDF")],
+        }
+    }
+    /// Tab kelompok ini selain 3D, dan simpul yang ikut terpilih.
+    pub fn tab(self) -> &'static [(Tab, &'static str, Option<Simpul>)] {
+        match self {
+            Kelompok::Data => &[(Tab::Statistik, "Statistik", Some(Simpul::Statistik)), (Tab::Aoi, "AOI", Some(Simpul::Aoi))],
+            Kelompok::Estimasi => &[
+                (Tab::TopCut, "Top-cut", Some(Simpul::Domain)),
+                (Tab::Vario, "Variogram", Some(Simpul::Variogram)),
+                (Tab::Kalibrasi, "Kalibrasi", Some(Simpul::Kalibrasi)),
+                (Tab::Validasi, "Validasi", Some(Simpul::Validasi)),
+                (Tab::Klasifikasi, "Kelas", Some(Simpul::Klasifikasi)),
+            ],
+            Kelompok::Recoverable => &[(Tab::Luc, "UC & LUC", Some(Simpul::Luc)), (Tab::Simulasi, "Simulasi", Some(Simpul::Simulasi)), (Tab::GradeTonase, "Grade-tonase", Some(Simpul::GradeTonase))],
+            Kelompok::Laporan => &[(Tab::Section, "Section", Some(Simpul::Section))],
+        }
+    }
+}
+impl Simpul {
+    pub fn kelompok(self) -> Kelompok {
+        Kelompok::SEMUA.into_iter().find(|k| k.simpul().iter().any(|s| s.0 == self)).unwrap()
+    }
+}
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Tab {
+    Luc,
     Tiga,
     Aoi,
     TopCut,
@@ -344,6 +389,9 @@ pub struct App {
     /// kriging menjalankan semua unsur
     pub semua_unsur: bool,
     pub simpul: Simpul,
+    /// kelompok menu yang terbuka; tab di atas mengikutinya
+    pub kelompok: Option<Kelompok>,
+    pub simpul_lalu: (Simpul, Tab),
     pub tab: Tab,
     pub domain: usize,
     /// domain di grafik grade-tonase; None = total
@@ -424,6 +472,8 @@ impl App {
             denah: Denah::default(),
             semua_unsur: true,
             simpul: Simpul::Komposit,
+            kelompok: Some(Kelompok::Data),
+            simpul_lalu: (Simpul::Komposit, Tab::Tiga),
             tab: Tab::Tiga,
             domain: 0,
             gt: None,
