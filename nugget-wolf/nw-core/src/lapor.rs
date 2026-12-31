@@ -48,7 +48,7 @@ pub fn ringkasan(h: &Hasil, par: &Par) -> String {
 
 /// Rentang P10, P50, P90 per cut-off di samping kurva kriging.
 pub fn simulasi(s: &HasilSim, h: &Hasil, par: &Par) -> String {
-    let mut o = format!("Nugget Wolf {}\nRealisasi,{}\nBenih,{}\nP10 = nilai rendah: 10% realisasi di bawahnya\n\nVARIANS\nDomain,Varians blok simulasi / varians komposit,Target f\n", env!("CARGO_PKG_VERSION"), s.par.realisasi, s.par.benih);
+    let mut o = format!("Nugget Wolf {}\nMetode,{}\nRealisasi,{}\nBenih,{}\nP10 = nilai rendah: 10% realisasi di bawahnya\n\nVARIANS\nDomain,Varians blok simulasi / varians komposit,Target f\n", env!("CARGO_PKG_VERSION"), s.par.cara.nama(), s.par.realisasi, s.par.benih);
     s.domain.iter().for_each(|d| { let _ = writeln!(o, "{},{},{}", petik(&d.nama), d.nisbah, d.f); });
     let bagi = if par.persen { 100.0 } else { 1.0 };
     if par.persen || par.unsur != "Au" {

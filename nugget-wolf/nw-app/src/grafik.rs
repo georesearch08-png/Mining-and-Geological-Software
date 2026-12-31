@@ -182,13 +182,13 @@ pub fn sebar(ui: &mut egui::Ui, tinggi: f32, judul_x: &str, judul_y: &str, l: &[
 }
 
 /// Histogram dengan batang sama lebar; `kelas` = (batas bawah, batas atas, jumlah). `tegak` = nilai yang ditandai (mis. top-cut).
-pub fn histogram(ui: &mut egui::Ui, tinggi: f32, judul_x: &str, kelas: &[(f64, f64, usize)], log: bool, tegak: Option<f64>) {
+pub fn histogram(ui: &mut egui::Ui, tinggi: f32, judul_x: &str, judul_y: &str, kelas: &[(f64, f64, usize)], log: bool, tegak: Option<f64>) {
     let (r, _) = ui.allocate_exact_size(vec2(ui.available_width().max(160.0), tinggi), Sense::hover());
     let p = ui.painter_at(r);
     p.rect_filled(r, 4.0, tema::panel());
     let kecil = FontId::proportional(11.0);
     let g = Rect::from_min_max(r.min + vec2(58.0, 26.0), r.max - vec2(18.0, 42.0));
-    p.text(r.min + vec2(10.0, 7.0), Align2::LEFT_TOP, "Jumlah komposit", kecil.clone(), tema::redup());
+    p.text(r.min + vec2(10.0, 7.0), Align2::LEFT_TOP, judul_y, kecil.clone(), tema::redup());
     p.text(pos2(g.center().x, r.bottom() - 5.0), Align2::CENTER_BOTTOM, judul_x, kecil.clone(), tema::redup());
     let maks = kelas.iter().map(|k| k.2).max().unwrap_or(0) as f64;
     if maks <= 0.0 {
@@ -217,6 +217,51 @@ pub fn histogram(ui: &mut egui::Ui, tinggi: f32, judul_x: &str, kelas: &[(f64, f
         let x = g.left() + ((f(c) - f(a)) / (f(b) - f(a))) as f32 * g.width();
         p.extend(egui::Shape::dashed_line(&[pos2(x, g.top()), pos2(x, g.bottom())], Stroke::new(1.5, tema::awas()), 4.0, 4.0));
         p.text(pos2(x + 4.0, g.top()), Align2::LEFT_TOP, "top-cut", kecil, tema::awas());
+    }
+}
+
+/// Box plot mendatar: satu baris per kelompok, kotak P25 – P75, ujung P2,5 – P97,5, garis median, titik rata-rata.
+pub fn kotak(ui: &mut egui::Ui, judul_x: &str, l: &[(&str, Color32, &nw_core::statistik::Stat)], log: bool) {
+    const BARIS: f32 = 26.0;
+    let (r, _) = ui.allocate_exact_size(vec2(ui.available_width().max(160.0), 58.0 + BARIS * l.len() as f32), Sense::hover());
+    let p = ui.painter_at(r);
+    p.rect_filled(r, 4.0, tema::panel());
+    let kecil = FontId::proportional(11.0);
+    let g = Rect::from_min_max(r.min + vec2(132.0, 12.0), r.max - vec2(24.0, 42.0));
+    p.text(pos2(g.center().x, r.bottom() - 5.0), Align2::CENTER_BOTTOM, judul_x, kecil.clone(), tema::redup());
+    // skala log butuh nilai positif; batas bawahnya nilai positif terkecil yang digambar
+    let isi = || l.iter().flat_map(|x| x.2.p.into_iter().chain([x.2.rata])).filter(|v| v.is_finite() && (!log || *v > 0.0));
+    let f = |v: f64| if log { v.log10() } else { v };
+    let (a, b) = isi().fold((f64::INFINITY, f64::NEG_INFINITY), |a, v| (a.0.min(f(v)), a.1.max(f(v))));
+    if !(a <= b) {
+        return;
+    }
+    let (a, b) = if b > a { (a, b) } else { (a - 0.5, b + 0.5) };
+    let x = |v: f64| if log && v <= 0.0 { g.left() } else { g.left() + ((f(v) - a) / (b - a)) as f32 * g.width() };
+    let tanda: Vec<f64> = if log {
+        let semua: Vec<f64> = (-6..=6).flat_map(|k| [1.0, 2.0, 5.0].map(|m| m * 10f64.powi(k))).filter(|v| f(*v) >= a && f(*v) <= b).collect();
+        if semua.len() > 9 { semua.into_iter().step_by(3).collect() } else { semua }
+    } else {
+        let s = langkah(b - a, (g.width() / 60.0).max(2.0) as f64);
+        ((a / s).ceil() as i64..=(b / s).floor() as i64).map(|i| i as f64 * s).collect()
+    };
+    for v in tanda {
+        p.vline(x(v), g.y_range(), Stroke::new(1.0, tema::bd()));
+        p.text(pos2(x(v), g.bottom() + 6.0), Align2::CENTER_TOP, angka(v), kecil.clone(), tema::redup());
+    }
+    for (i, (n, w, s)) in l.iter().enumerate() {
+        let y = g.top() + BARIS * (i as f32 + 0.5);
+        let mut t = egui::text::LayoutJob::simple_singleline(n.to_string(), kecil.clone(), tema::tx());
+        t.wrap = egui::text::TextWrapping::truncate_at_width(114.0);
+        let t = p.layout_job(t);
+        p.galley(pos2(g.left() - 8.0 - t.size().x, y - t.size().y / 2.0), t, tema::tx());
+        p.hline(x(s.p[0])..=x(s.p[4]), y, Stroke::new(1.5, *w));
+        [s.p[0], s.p[4]].iter().for_each(|v| { p.vline(x(*v), y - 4.0..=y + 4.0, Stroke::new(1.5, *w)); });
+        let k = Rect::from_x_y_ranges(x(s.p[1])..=x(s.p[3]).max(x(s.p[1]) + 1.0), y - 8.0..=y + 8.0);
+        p.rect_filled(k, 2.0, tema::panel());
+        p.rect(k, 2.0, w.gamma_multiply(0.35), Stroke::new(1.0, *w), egui::StrokeKind::Inside);
+        p.vline(x(s.p[2]), k.y_range(), Stroke::new(2.0, tema::tx()));
+        p.circle(pos2(x(s.rata), y), 3.5, tema::tx(), Stroke::new(1.0, tema::panel()));
     }
 }
 

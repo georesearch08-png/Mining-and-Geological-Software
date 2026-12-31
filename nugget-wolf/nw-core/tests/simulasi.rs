@@ -1,7 +1,7 @@
 //! Simulasi pada endapan fiktif di `contoh/` dan pada data kecil yang jawabannya diketahui.
 use nw_core::data::{self, Blok, Komposit, Peta, Tabel};
 use nw_core::hitung::{Hasil, Par, Tanda, hitung, tandai};
-use nw_core::simulasi::{HasilSim, Simulasi};
+use nw_core::simulasi::{CaraSim, HasilSim, Simulasi};
 
 fn jalan(k: &[Komposit], b: &[Blok], t: &Tanda, par: &Par, h: &Hasil, n: usize) -> HasilSim {
     let mut s = Simulasi::siapkan(k, b, t, par, h).unwrap();
@@ -22,8 +22,16 @@ fn contoh() -> (Vec<Komposit>, Vec<Blok>, Par) {
 
 #[test]
 fn contoh_simulasi() {
-    let (k, b, par) = contoh();
+    contoh_dengan(CaraSim::TurningBands);
+}
+#[test]
+fn contoh_simulasi_sgs() {
+    contoh_dengan(CaraSim::Sgs);
+}
+fn contoh_dengan(cara: CaraSim) {
+    let (k, b, mut par) = contoh();
     assert_eq!(par.simulasi, Default::default(), "berkas parameter 0.1 tetap terbaca");
+    par.simulasi.cara = cara;
     let t = tandai(&k, &b, &[], false);
     let h = hitung(&k, &b, &t, &par).unwrap();
     let w = std::time::Instant::now();
@@ -52,7 +60,11 @@ fn contoh_simulasi() {
 /// Benih sama = angka sama, berapa pun blok per langkah; benih lain = angka lain.
 #[test]
 fn bisa_diulang() {
+    CaraSim::SEMUA.map(diulang);
+}
+fn diulang(cara: CaraSim) {
     let (k, b, mut par) = contoh();
+    par.simulasi.cara = cara;
     let b: Vec<Blok> = b.into_iter().step_by(25).collect();
     par.simulasi.realisasi = 20;
     let t = tandai(&k, &b, &[], false);
@@ -77,9 +89,12 @@ fn data_bor_terjaga() {
     v.struktur[0].range = [60.0; 3];
     let t = tandai(&k, &b, &[], false);
     let h = hitung(&k, &b, &t, &par).unwrap();
-    let s = jalan(&k, &b, &t, &par, &h, 100);
-    for (k, s) in k.iter().zip(&s.blok) {
-        assert!((s[1] as f64 - k.kadar).abs() < 0.12 && (s[3] as f64 - k.kadar).abs() < 0.12, "{} lawan {s:?}", k.kadar);
+    for cara in CaraSim::SEMUA {
+        par.simulasi.cara = cara;
+        let s = jalan(&k, &b, &t, &par, &h, 100);
+        for (k, s) in k.iter().zip(&s.blok) {
+            assert!((s[1] as f64 - k.kadar).abs() < 0.12 && (s[3] as f64 - k.kadar).abs() < 0.12, "{cara:?}: {} lawan {s:?}", k.kadar);
+        }
     }
 }
 
@@ -87,6 +102,13 @@ fn data_bor_terjaga() {
 /// Satu endapan bisa menyimpang jauh (nisbah varians 0,7 sampai 1,3 kali target), maka yang dinilai rata-ratanya.
 #[test]
 fn jujur_pada_banyak_endapan() {
+    jujur(CaraSim::TurningBands);
+}
+#[test]
+fn sgs_jujur_pada_banyak_endapan() {
+    jujur(CaraSim::Sgs);
+}
+fn jujur(cara: CaraSim) {
     let (k0, b0, par0) = contoh();
     let t = tandai(&k0, &b0, &[], false);
     let b: Vec<Blok> = b0.iter().zip(&t.blok).filter(|(_, d)| **d == Some(0)).map(|(b, _)| b.clone()).step_by(8).collect();
@@ -94,6 +116,7 @@ fn jujur_pada_banyak_endapan() {
     let mut u = move || { s = s.wrapping_add(0x9E3779B97F4A7C15); let mut z = s; z = (z ^ (z >> 30)).wrapping_mul(0xBF58476D1CE4E5B9); z = (z ^ (z >> 27)).wrapping_mul(0x94D049BB133111EB); ((z ^ (z >> 31)) >> 11) as f64 / (1u64 << 53) as f64 };
     let mut par = par0.clone();
     par.simulasi.realisasi = 40;
+    par.simulasi.cara = cara;
     let p = par.domain.get_mut("VN_01").unwrap();
     let (s2, n) = (0.6f64, 0.35f64);
     // kovarians kadar lognormal eksponensial: bentuk dan nugget dicocokkan kasar

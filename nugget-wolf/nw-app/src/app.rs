@@ -40,6 +40,7 @@ pub enum Simpul {
     GradeTonase,
     Simulasi,
     Section,
+    Statistik,
 }
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Tab {
@@ -53,6 +54,7 @@ pub enum Tab {
     GradeTonase,
     Simulasi,
     Section,
+    Statistik,
 }
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Warna {
@@ -354,6 +356,7 @@ pub struct App {
     pub warna: Warna,
     pub iris: Iris,
     pub saring: crate::saring::Saring,
+    pub stat: crate::panel_stat::StatUi,
     pub kamera: Kamera,
     pub muat: bool,
     pub adegan: Arc<Adegan>,
@@ -430,6 +433,7 @@ impl App {
             warna: Warna::Kriging,
             iris: Iris { aktif: false, sumbu: 1, posisi: 0.0, tebal: 20.0 },
             saring: Default::default(),
+            stat: Default::default(),
             kamera: Kamera { az: 145.0, miring: 28.0, ..Default::default() },
             muat: true,
             adegan: Default::default(),
@@ -769,7 +773,7 @@ impl App {
             }
             Kerja::Simulasi(s) => {
                 let s = s.hasil();
-                self.pesan = Some((true, format!("Simulasi selesai: {} realisasi{}", s.par.realisasi, lewat(&s.lewat))));
+                self.pesan = Some((true, format!("Simulasi {} selesai: {} realisasi{}", s.par.cara.nama(), s.par.realisasi, lewat(&s.lewat))));
                 self.sim = Some(s);
                 self.tab = Tab::Simulasi;
             }
@@ -1085,6 +1089,11 @@ mod uji {
         a.mulai_kriging(true, true);
         tuntas(&mut a);
         assert!(a.b.isi.len() == luar && a.hasil.is_some() && !a.basi && a.tab == Tab::Kalibrasi && !a.krig_lama() && a.krig_setel);
+        a.par.simulasi.cara = nw_core::simulasi::CaraSim::Sgs;
+        a.mulai_simulasi();
+        tuntas(&mut a);
+        assert!(a.pesan.as_ref().unwrap().1.contains("Sequential Gaussian") && a.sim.is_some());
+        a.par.simulasi.cara = Default::default();
         // laporan simulasi dari aplikasi memakai parameter yang sudah disetel
         assert_ne!(a.par.domain["VN_01"].pas[0].maks, 16);
         a.mulai_simulasi();
@@ -1184,6 +1193,11 @@ mod uji {
     #[test]
     fn dua_unsur_sekali_jalan() {
         let mut a = dua_unsur();
+        // statistik: 25 lubang x 30 m assay; komposit 2 m di dalam wireframe
+        assert!(a.ada_statistik());
+        let s = a.csv_statistik();
+        assert!(s.contains("SEMUA,Au,g/t,750,750,") && s.contains("SEMUA,Ag,g/t,750,750,") && s.contains("\nORE,Au,") && s.contains("\nDi luar domain,Au,"), "{s}");
+        assert_eq!(s.lines().count(), 7);
         assert_eq!((a.daftar_unsur(), a.density.len()), (vec!["Au".to_string(), "Ag".into()], 25), "{:?}", a.pesan);
         // semua kolom terisi sendiri: spasi 40 m jadi blok 5 m, sub-blok separuhnya, AOI sebaran bor
         assert_eq!((a.par.blok(), a.par.smu, a.par.sub, a.aoi()), ([5.0; 3], [5.0; 3], 1, Some([-50.0, 210.0, -50.0, 210.0, 53.0, 110.0])));

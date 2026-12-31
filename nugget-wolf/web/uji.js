@@ -64,7 +64,7 @@ const contoh = ['komposit.csv', 'block_model.csv', 'VN_01.obj', 'VN_02.obj', 'pa
   await klik(p, 1175, 639, 120);
   await foto(p, 'kriging');
   await klik(p, 45, 593);
-  await klik(p, 1185, 217, 600);
+  await klik(p, 1185, 350, 600);
   await foto(p, 'simulasi');
   await cocok(p, 'kriging dan simulasi', 109, acuanSim);
   p = await buka();

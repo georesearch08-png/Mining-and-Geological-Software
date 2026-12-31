@@ -1,4 +1,4 @@
-//! Simulasi bersyarat kadar blok dengan turning bands, untuk rentang P10 / P50 / P90 grade-tonase.
+//! Simulasi bersyarat kadar blok dengan turning bands atau Sequential Gaussian Simulation (`sgs`), untuk rentang P10 / P50 / P90 grade-tonase.
 //!
 //! Komposit (sesudah top-cut dan decluster) diubah ke normal score, medan gaussian disimulasikan di titik-titik di dalam blok dan
 //! dikondisikan ke komposit dengan simple kriging, lalu dikembalikan ke kadar dan dirata-ratakan. Nugget di dalam blok
@@ -10,17 +10,35 @@ use crate::dukungan::{Anam, kuantil, rata_var};
 use crate::hitung::{Hasil, Par, ParDomain, Tanda, Titik, dekat_blok, satuan};
 use crate::kriging::{cholesky, maju, sejajar, titik_blok};
 use crate::pohon::Pohon;
+use crate::sgs::{self, Sgs};
 use crate::vario::{Jenis, Variogram};
 use serde::{Deserialize, Serialize};
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum CaraSim {
+    #[default]
+    TurningBands,
+    Sgs,
+}
+impl CaraSim {
+    pub const SEMUA: [CaraSim; 2] = [CaraSim::TurningBands, CaraSim::Sgs];
+    pub fn nama(self) -> &'static str {
+        match self {
+            CaraSim::TurningBands => "Turning Bands",
+            CaraSim::Sgs => "Sequential Gaussian",
+        }
+    }
+}
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct ParSim {
     pub realisasi: usize,
     pub benih: u64,
+    #[serde(default)]
+    pub cara: CaraSim,
 }
 impl Default for ParSim {
     fn default() -> Self {
-        ParSim { realisasi: 100, benih: 1 }
+        ParSim { realisasi: 100, benih: 1, cara: CaraSim::TurningBands }
     }
 }
 pub const MIN_REALISASI: usize = 20;
@@ -34,9 +52,10 @@ const TETANGGA: usize = 40;
 const SISI: usize = 3;
 
 /// SplitMix64
-struct Acak(u64);
+#[derive(Clone)]
+pub(crate) struct Acak(pub(crate) u64);
 impl Acak {
-    fn bulat(&mut self) -> u64 {
+    pub(crate) fn bulat(&mut self) -> u64 {
         self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
         let mut z = self.0;
         z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
@@ -47,7 +66,7 @@ impl Acak {
     fn u(&mut self) -> f64 {
         ((self.bulat() >> 12) as f64 + 0.5) / (1u64 << 52) as f64
     }
-    fn n(&mut self) -> f64 {
+    pub(crate) fn n(&mut self) -> f64 {
         libm::sqrt(-2.0 * libm::log(self.u())) * libm::cos(std::f64::consts::TAU * self.u())
     }
 }
@@ -171,7 +190,7 @@ fn skor(a: &mut Acak, z: &[(f64, f64)]) -> Vec<f64> {
 }
 
 /// b <- K^-1 b, `l` = faktor Cholesky K.
-fn selesaikan(l: &[f64], m: usize, b: &mut [f64]) {
+pub(crate) fn selesaikan(l: &[f64], m: usize, b: &mut [f64]) {
     maju(l, m, b);
     for i in (0..m).rev() {
         b[i] = (b[i] - (i + 1..m).map(|k| l[k * m + i] * b[k]).sum::<f64>()) / l[i * m + i];
@@ -192,6 +211,8 @@ struct Domain {
     baku: Vec<(f64, f64)>,
     /// normal score dikurangi simulasi tak bersyarat di komposit: [komposit * realisasi + r]
     sisa: Vec<f64>,
+    /// Sequential Gaussian; `None` = turning bands. `sisa` lalu berisi normal score komposit saja.
+    sgs: Option<Sgs>,
     blok: Vec<(usize, [f64; 3], [f64; 3], f64)>,
     f: f64,
     var: f64,
@@ -212,7 +233,7 @@ impl Domain {
         let geser = |p: [f64; 3]| [0, 1, 2].map(|i| p[i] - asal[i]);
         let data: Vec<_> = data.into_iter().map(geser).collect();
         let y = skor(a, &z);
-        let garis: Vec<Vec<Garis>> = (0..nr).map(|_| garis(a, &v)).collect();
+        let mut garis: Vec<Vec<Garis>> = (0..nr).map(|_| garis(a, &v)).collect();
         let en = v.nugget.max(0.0).sqrt();
         let mut sisa = vec![0.0; data.len() * nr];
         for (i, p) in data.iter().enumerate() {
@@ -223,10 +244,20 @@ impl Domain {
         // Histogram komposit sendiri tidak pasti: lubang bor lain memberi rata-rata lain. Normal score selalu punya rata-rata 0 dan
         // varians 1 di lokasi komposit, jadi tiap realisasi dibakukan di lokasi yang sama; selisihnya terbawa ke seluruh domain.
         let baku: Vec<(f64, f64)> = (0..nr).map(|r| rata_var(z.iter().enumerate().map(|(i, z)| (sisa[i * nr + r], z.1)))).map(|(m, v)| (m, v.sqrt())).collect();
-        for (i, y) in y.iter().enumerate() {
+        let mut sgs = None;
+        if par.simulasi.cara == CaraSim::Sgs {
+            let s = v.sumbu();
+            let titik = blok.iter().flat_map(|b| titik_blok(geser(b.1), b.2, sgs::SISI, &par.putar)).collect();
+            sgs = Some(Sgs::baru(titik, |p| satuan(&v, &s, p), &baku, a.clone())?);
+            garis = vec![];
+        }
+        for (i, y) in y.iter().enumerate().filter(|_| sgs.is_none()) {
             for (r, (m, q)) in baku.iter().enumerate() {
                 sisa[i * nr + r] = y - (sisa[i * nr + r] - m) / q;
             }
+        }
+        if sgs.is_some() {
+            sisa = y;
         }
         // tiap ukuran blok punya f sendiri; dibobot volume, sama seperti nisbah varians yang dibandingkan dengannya
         let mut volume: Vec<([f64; 3], f64)> = vec![];
@@ -258,11 +289,15 @@ impl Domain {
             garis,
             baku,
             sisa,
+            sgs,
             blok,
         })
     }
     /// Kadar satu blok di semua realisasi.
     fn blok(&self, n: usize) -> Vec<f32> {
+        if let Some(s) = &self.sgs {
+            return (0..self.baku.len()).map(|r| ((0..sgs::PER_BLOK).map(|q| self.balik.di(s.di(n, q, r))).sum::<f64>() / sgs::PER_BLOK as f64) as f32).collect();
+        }
         let (_, p, uk, _) = self.blok[n];
         let p = [0, 1, 2].map(|i| p[i] - self.asal[i]);
         let l = self.pohon.terdekat_n(satuan(&self.v, &self.sumbu, p), TETANGGA);
@@ -375,11 +410,22 @@ impl Simulasi {
     /// 0 sampai 1.
     pub fn kemajuan(&self) -> f64 {
         let n: usize = self.domain.iter().map(|d| d.blok.len()).sum();
-        (self.domain[..self.kini.0].iter().map(|d| d.blok.len()).sum::<usize>() + self.kini.1) as f64 / n as f64
+        // pada SGS hampir seluruh waktunya untuk titik, bukan untuk merata-ratakan blok
+        let kini = self.domain.get(self.kini.0).map_or(0.0, |d| match &d.sgs {
+            Some(s) => 0.95 * s.bagian() * d.blok.len() as f64 + 0.05 * self.kini.1 as f64,
+            None => self.kini.1 as f64,
+        });
+        (self.domain[..self.kini.0].iter().map(|d| d.blok.len()).sum::<usize>() as f64 + kini) / n as f64
     }
     /// Mengerjakan paling banyak `n` blok berikutnya; benar bila semuanya selesai. Hasil tidak bergantung pada `n` atau jumlah thread.
     pub fn jalan(&mut self, n: usize) -> bool {
         let Some(d) = self.domain.get_mut(self.kini.0) else { return true };
+        if let Some(s) = &mut d.sgs
+            && s.bagian() < 1.0
+        {
+            s.jalan(n * sgs::PER_BLOK, &d.v, &d.sumbu, &d.data, &d.sisa, &d.pohon, |p| satuan(&d.v, &d.sumbu, p));
+            return false;
+        }
         let ini: Vec<usize> = (self.kini.1..(self.kini.1 + n).min(d.blok.len())).collect();
         for (&i, z) in ini.iter().zip(sejajar(&ini, |i| d.blok(i))) {
             let (no, _, uk, ton) = d.blok[i];
@@ -400,6 +446,7 @@ impl Simulasi {
         }
         self.kini.1 += ini.len();
         if self.kini.1 == d.blok.len() {
+            d.sgs = None;
             self.kini = (self.kini.0 + 1, 0);
         }
         self.kini.0 == self.domain.len()

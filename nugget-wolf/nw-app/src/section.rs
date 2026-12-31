@@ -402,6 +402,7 @@ impl App {
         let datar = uk[0].min(uk[1]);
         let p = proyeksi(&b, &isi, &self.par.putar, if j == Jenis::Long { [datar / 2.0, uk[2] / 2.0] } else { [datar / 2.0; 2] });
         let apa = match self.warna { Warna::Nn => "nearest neighbour", Warna::Sim(i) => ["simulasi P10", "simulasi P50", "simulasi P90"][i - 1], _ => "kriging" };
+        let apa = &match &self.sim { Some(s) if matches!(self.warna, Warna::Sim(_)) => format!("{apa} ({})", s.par.cara.nama()), _ => apa.to_string() };
         let (jk, jt) = if j == Jenis::Long { (format!("Kadar {apa} rata-rata tegak lurus strike"), "Tebal horizontal") } else { (format!("Kadar {apa} rata-rata tegak"), "Tebal tegak") };
         let (mut k, mut t) = (self.panel_kosong(j, jk)?, self.panel_kosong(j, jt.into())?);
         let palet = self.palet.warna(self.par.persen);

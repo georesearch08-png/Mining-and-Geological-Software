@@ -36,7 +36,14 @@ instalasi, tanpa internet, dan data tidak dikirim ke mana pun.
    *Mode estimasi*: seluruh AOI, di dalam boundary, atau blok yang masih kosong; lihat Pembaruan bulanan.
 6. **Validasi**: rata-rata terhadap nearest neighbour dan komposit, volume blok terhadap wireframe, swath plot, validasi silang, dan
    kalibrasi pass. **Klasifikasi**: usulan Measured, Indicated, Inferred dengan ambang yang bisa diubah.
-7. **Simulasi** untuk rentang P10 / P50 / P90. Semua laporan bisa disimpan sebagai CSV.
+7. **Simulasi** untuk rentang P10 / P50 / P90, dengan Turning Bands atau Sequential Gaussian. Terpisah dari kriging: tabnya kosong sampai simulasi dijalankan. Semua laporan bisa disimpan sebagai CSV.
+
+## Statistik deskriptif
+
+Tab *Statistik* merangkum assay mentah atau komposit: tabel per unsur, histogram, probability plot, box plot dan tabel per domain atau
+litologi, rata-rata per bench, korelasi Spearman antar unsur, dan scatter. Assay dibobot panjang intervalnya (bisa dimatikan). Mengikuti
+Dashboard geokimia Ore Works; profil rasio, oksidasi, dan sumber channel / grade control tidak disalin karena datanya tidak dibuka di sini.
+Tabelnya bisa disimpan sebagai CSV.
 
 ## Filter blok di tampilan 3D
 
@@ -84,7 +91,9 @@ Klasifikasi adalah atribut block model: ditulis ke `.mdl` dan CSV sebagai `klasi
   spasi bor setempat. Jarak menggantikan nomor pass, jadi radius pencarian yang lebih besar tidak melonggarkan kelas. Slope of regression
   Indicated paling kecil 0,6 (Drill Hole 0,45); ambang lainnya sama dengan GC-Ex Drill Hole. Berkas parameter lama membawa ambangnya sendiri.
 - Validasi silang: satu komposit atau satu lubang disembunyikan, lalu ditaksir dengan variogram dan pencarian yang sama seperti blok.
-- Simulasi: turning bands pada normal score, dikondisikan ke komposit. P10 = nilai rendah (10 % realisasi di bawahnya).
+- Simulasi: Turning Bands (bawaan) atau Sequential Gaussian Simulation pada normal score, dikondisikan ke komposit. Keduanya memakai
+  variogram, domain, nugget, dan pembakuan histogram yang sama. Sequential Gaussian mengunjungi 8 titik per blok dengan satu urutan acak
+  untuk semua realisasi, memakai 20 komposit dan 20 titik terdekat. P10 = nilai rendah (10 % realisasi di bawahnya).
 - Data bor: desurvey minimum curvature; komposit panjang tetap dipotong dari atas tiap rangkaian sampel berdomain sama, kadar berbobot
   panjang, sisa pendek di ujung digabung ke komposit sebelumnya. Nilai <x dan negatif kecil = ½ batas deteksi; −1 ke bawah = tanpa assay.
 - Variogram eksperimental: semivariogram klasik per kelas lag; top-cut domain dipakai. Metal kadar persen dilaporkan dalam ton.
