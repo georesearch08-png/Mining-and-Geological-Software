@@ -69,6 +69,7 @@ pub fn fmt_ribu(n: usize) -> String {
 pub mod georef;
 pub mod analisis;
 pub mod geokimia;
+pub mod statistik;
 pub mod interpretasi;
 pub mod potensi;
 pub mod unsur;

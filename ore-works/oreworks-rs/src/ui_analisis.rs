@@ -470,14 +470,14 @@ impl App {
             })
             .unwrap_or_default();
         let origin = self.proj.as_ref().map(|p| p.origin).unwrap_or_default();
-        let jw = egui::Window::new("Analisis").open(&mut buka).resizable(true).max_width((ctx.content_rect().width() - 40.0).clamp(600.0, 1300.0)).default_width(860.0).default_height(560.0).show(ctx, |ui| {
+        let jw = egui::Window::new("Analisis").open(&mut buka).resizable(true).max_width((ctx.content_rect().width() - 40.0).clamp(600.0, 1300.0)).default_width((ctx.content_rect().width() - 60.0).clamp(600.0, 1300.0)).default_height((ctx.content_rect().height() - 120.0).clamp(420.0, 860.0)).show(ctx, |ui| {
             ui.horizontal(|ui| {
                 ui.label(RichText::new("Unsur aktif").small().color(crate::tema::redup()));
                 self.ue_combo(ui, "uel2");
             });
             let a = &mut self.an;
             ui.horizontal_wrapped(|ui| {
-                for (t, nm) in [(Tab::Gd, "Dashboard geokimia"), (Tab::Dom, "Domain"), (Tab::Sum, "Ringkasan"), (Tab::Ls, "Long section"), (Tab::Pr, "Profil strike"), (Tab::Jn, "Pertemuan vein"), (Tab::Pv, "Profil vertikal"), (Tab::Env, "Envelope"), (Tab::Ut, "Belum teruji")] {
+                for (t, nm) in [(Tab::Gd, "Statistik deskriptif"), (Tab::Dom, "Domain"), (Tab::Sum, "Ringkasan"), (Tab::Ls, "Long section"), (Tab::Pr, "Profil strike"), (Tab::Jn, "Pertemuan vein"), (Tab::Pv, "Profil vertikal"), (Tab::Env, "Envelope"), (Tab::Ut, "Belum teruji")] {
                     ui.selectable_value(&mut a.tab, t, nm);
                 }
                 ui.selectable_value(&mut a.tab, Tab::Si, "⚙ Interpretasi struktur");

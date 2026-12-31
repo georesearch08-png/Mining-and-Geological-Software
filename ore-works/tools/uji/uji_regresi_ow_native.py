@@ -16,7 +16,7 @@ import gzip, json, pathlib, re, subprocess, sys
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 RS = REPO / 'oreworks-rs'
-UJI_MINIMAL = 179
+UJI_MINIMAL = 186
 gagal = 0
 
 

@@ -214,7 +214,7 @@ pub fn skenario_ana(y: &Sistem) -> Vec<Langkah> {
     st(A2, "Klik folder = folder aktif", "Folder aktif dipakai Analisis (domain wireframe) dan Studio; objek baru juga masuk ke folder ini. Klik nama kelompok untuk melepas.", Aksi::AnaAktif, 3000.0);
     st(A2, "Klik kanan objek", "Menu objek: Ganti nama…, Properti…, Pindahkan ke ▸, Hapus… (ekspor lewat panel Properti).", Aksi::AnaMenu, 3000.0);
     st(A3, "Buka jendela Analisis", "Tombol Analisis di bilah alat (atau menu Analisis → Jendela Analisis…).", Aksi::AnaTab("sum"), 3000.0);
-    st(A3, "Dashboard geokimia", "Statistik otomatis dari assay: jumlah sampel, rata-rata tertimbang panjang, top-cut P97,5, box plot, korelasi, distribusi.", Aksi::AnaTab("gd"), 4500.0);
+    st(A3, "Statistik deskriptif", "Statistik otomatis dari assay: angka kunci, peringatan data, histogram, Q-Q plot, box and whisker, korelasi dan scatter.", Aksi::AnaTab("gd"), 4500.0);
     st(A3, "Saring per domain", "Pilih Domain = satu vein; semua angka dan grafik dihitung ulang untuk vein itu saja.", Aksi::AnaDom, 3000.0);
     st(A3, "Label folder aktif", "Header panel Project menyebut folder aktif: analisis hanya memakai wireframe di folder itu.", Aksi::AnaLabel, 3000.0);
     st(A4, "Pertemuan vein", "Zona tempat dua domain vein berdekatan di sepanjang lubang bor (kandidat kadar tinggi / percabangan).", Aksi::AnaTab("jn"), 3000.0);

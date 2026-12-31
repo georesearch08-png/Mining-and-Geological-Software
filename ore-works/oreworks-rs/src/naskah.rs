@@ -131,8 +131,8 @@ const KARTU_EN: &[(&str, &str)] = &[
     ("Centang Domain dari kolom geologi dan pilih kolom Vein_Type: tiap kode vein menjadi satu domain, interval berurutan digabung menjadi intercept.", "Tick Domain from geology column and pick Vein_Type: each vein code becomes a domain, consecutive intervals merge into intercepts."),
     ("Ringkasan per domain", "Summary per domain"),
     ("Jumlah intercept, tebal sebenarnya, kadar × tebal (GT), rentang RL dan panjang strike tiap domain vein.", "Intercept count, true thickness, grade × thickness (GT), RL range and strike length of every vein domain."),
-    ("Dashboard geokimia", "Geochemistry dashboard"),
-    ("Statistik otomatis dari assay: jumlah sampel, rata-rata tertimbang panjang, top-cut P97,5, box plot, korelasi dan distribusi.", "Automatic assay statistics: sample count, length-weighted mean, P97.5 top-cut, box plot, correlation and distribution."),
+    ("Statistik deskriptif", "Descriptive statistics"),
+    ("Statistik otomatis dari assay: angka kunci, peringatan data, histogram, Q-Q plot, box and whisker, korelasi dan scatter.", "Automatic assay statistics: key figures, data warnings, histogram, Q-Q plot, box and whisker, correlation and scatter."),
     ("Saring per domain", "Filter by domain"),
     ("Domain = VS1: semua angka dan grafik dihitung ulang untuk vein itu saja; Log = sumbu logaritmik.", "Domain = VS1: every number and chart is recomputed for that vein only; Log = logarithmic axis."),
     ("Long section", "Long section"),
@@ -748,7 +748,7 @@ pub fn naskah_analisis(p: &Paket) -> Vec<Op> {
     tab_an(&mut n, &b2, "Ringkasan", "Ringkasan per domain", "Jumlah intercept, tebal sebenarnya, kadar × tebal (GT), rentang RL dan panjang strike tiap domain vein.");
     n.diam(1500.0);
     // ---- dashboard
-    tab_an(&mut n, &b3, "Dashboard geokimia", "Dashboard geokimia", "Statistik otomatis dari assay: jumlah sampel, rata-rata tertimbang panjang, top-cut P97,5, box plot, korelasi dan distribusi.");
+    tab_an(&mut n, &b3, "Statistik deskriptif", "Statistik deskriptif", "Statistik otomatis dari assay: angka kunci, peringatan data, histogram, Q-Q plot, box and whisker, korelasi dan scatter.");
     n.rakit(|a| match a.an.r_win {
         Some(r) => vec![Op::Ke(Sasaran::Layar(r.center() + egui::vec2(0.0, 60.0))), Op::Roda(-1.0, 3), Op::Diam(1200.0), Op::Roda(-1.0, 3), Op::Diam(1200.0), Op::Roda(1.0, 8), Op::Diam(1200.0)],
         None => Vec::new(),
@@ -991,7 +991,7 @@ mod uji {
                 _ => None,
             })
             .collect();
-        for t in ["Domain", "Ringkasan", "Dashboard geokimia", "Long section", "Profil strike", "Pertemuan vein", "Profil vertikal", "Envelope", "Belum teruji", "⚙ Interpretasi struktur", "⚑ Potensi terbuka", "★ Peta level"] {
+        for t in ["Domain", "Ringkasan", "Statistik deskriptif", "Long section", "Profil strike", "Pertemuan vein", "Profil vertikal", "Envelope", "Belum teruji", "⚙ Interpretasi struktur", "⚑ Potensi terbuka", "★ Peta level"] {
             assert!(tab.contains(&t), "tab {t} tidak dikunjungi");
         }
     }

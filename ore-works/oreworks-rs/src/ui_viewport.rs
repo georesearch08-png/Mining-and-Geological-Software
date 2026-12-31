@@ -507,7 +507,7 @@ impl App {
         let layar = ctx.content_rect();
         let off = egui::vec2(self.rect_vp.right() - layar.right() - 12.0, self.rect_vp.bottom() - layar.bottom() - 12.0);
         let mut tutup = false;
-        egui::Area::new(egui::Id::unique("legenda")).anchor(egui::Align2::RIGHT_BOTTOM, off).order(egui::Order::Foreground).show(ctx, |ui| {
+        egui::Area::new(egui::Id::unique("legenda")).anchor(egui::Align2::RIGHT_BOTTOM, off).order(egui::Order::Middle).show(ctx, |ui| {
             egui::Frame::new().fill(tema::kertas()).stroke(Stroke::new(1.0, tema::garis())).corner_radius(4.0).inner_margin(egui::Margin::same(8)).show(ui, |ui| {
                 ui.set_width(228.0);
                 ui.spacing_mut().item_spacing.y = 3.0;

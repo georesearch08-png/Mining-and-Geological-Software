@@ -353,6 +353,11 @@ impl App {
                     ui.close();
                     self.an.buka = true;
                 }
+                if ui.add_enabled(self.proj.is_some(), egui::Button::new("Statistik deskriptif…")).on_hover_text("Angka kunci, histogram, Q-Q plot, box and whisker, korelasi dan scatter dari assay").clicked() {
+                    ui.close();
+                    self.an.tab = crate::ui_analisis::Tab::Gd;
+                    self.an.buka = true;
+                }
                 for t in isi {
                     ui.add_enabled(false, egui::Button::new(*t)).on_disabled_hover_text("Belum dimigrasikan: tahap berikutnya");
                 }

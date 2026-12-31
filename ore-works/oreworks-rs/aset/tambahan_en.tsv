@@ -1229,7 +1229,7 @@ atau tiap	or every
 atur	set
 bahasa	language
 baru	new
-batang: median · rata-rata · P# (terang → gelap)	bars: median · mean · P# (light → dark)
+batang: median · rata-rata · P# (pudar → pekat)	bars: median · mean · P# (faint → solid)
 batuan	rock
 bayangan relief	relief shading
 belum ada folder — klik kanan kelompok → Folder baru…	no folders yet — right-click a group → New folder…
@@ -1243,7 +1243,8 @@ bidang domain sejajar (beda #°), jarak # m	domain planes parallel (difference #
 bidang struktur tidak ditemukan	structural plane not found
 bidang tengah bergeser # m antar bin # m · p=# · # σ	mid-plane shifts # m between bins of # m · p=# · # σ
 bor	drill
-box P#–P# · garis = median · ujung P#–P# · titik gelap = rata-rata##	box P#–P# · line = median · whiskers P#–P# · dark dot = mean##
+box P#–P# · garis = median · ujung P#–P# · titik = rata-rata##	box P#–P# · line = median · whiskers P#–P# · dot = mean##
+box P#–P# · garis = median · ujung P#–P# · titik = rata-rata tertimbang	box P#–P# · line = median · whiskers P#–P# · dot = weighted mean
 bukan berkas .MAP MapInfo	not a MapInfo .MAP file
 bukan file project viewer #D GC-Ex	not a GC-Ex #D viewer project file
 catatan	note
@@ -1296,7 +1297,7 @@ gagal: #	failed: #
 gambar manual	manual drawing
 gambar tidak bisa dibaca (pakai JPG / PNG / WebP)	image cannot be read (use JPG / PNG / WebP)
 garis	line
-garis gelap = kumulatif (#–# %)	dark line = cumulative (#–# %)
+garis = kumulatif (#–# %)	line = cumulative (#–# %)
 hanya yang ada ore	only with ore
 hanya yang tanpa ore	only without ore
 hapus	delete
@@ -1633,3 +1634,62 @@ DIGIT · # · snap mati	DIGITIZE · # · snap off
 · snap (Alt = bebas)	· snap (Alt = free)
 DIGIT · #	DIGITIZE · #
 Bin & statistik dasar GC dari tab Belum teruji; strike = strike Analisis. → Plan bor: lubang usulan di plan "Usulan potensi terbuka" (Az/Dip dari pengaturan Plan bor), menembus zona + # m.	Bins & GC base statistics from the Untested tab; strike = Analysis strike. → Drill plan: proposed drillholes in plan "Usulan potensi terbuka" (Az/Dip from the Drill plan settings), through the zone + # m.
+Statistik otomatis dari assay: angka kunci, peringatan data, histogram, Q-Q plot, box and whisker, korelasi dan scatter.	Automatic assay statistics: key figures, data warnings, histogram, Q-Q plot, box and whisker, correlation and scatter.
+Statistik deskriptif	Descriptive statistics
+Statistik deskriptif…	Descriptive statistics…
+Angka kunci, histogram, Q-Q plot, box and whisker, korelasi dan scatter dari assay	Key figures, histogram, Q-Q plot, box and whisker, correlation and scatter from assays
+rendah	low
+tinggi	high
+sangat tinggi	very high
+Hanya # sampel	Only # samples
+statistik belum stabil	statistics not yet stable
+hanya ada di # % interval	present in only # % of intervals
+# dari # interval	# of # intervals
+CV #, dipengaruhi kadar ekstrem	CV #, driven by extreme grades
+CV #, variasi terbesar	CV #, highest variation
+# sampel tertinggi = # % metal kelompok ini	top # samples = # % of this group's metal
+# % sampel di batas deteksi	# % of samples at detection limit
+median dan CV terpengaruh	median and CV are affected
+# interval tanpa assay	# intervals without assay
+tidak ikut dihitung	not included
+Statistik per unsur	Statistics by element
+skala log	log scale
+dibobot panjang	length weighted
+# % panjang di atas ini	# % of length above this
+# % sampel di atas ini	# % of samples above this
+# × rata-rata	# × mean
+# % dari # interval	# % of # intervals
+tanpa DL	exclude DL
+Kelompok sampel	Sample groups
+Semua unsur	All elements
+# interval dari # lubang, # m; # % sampel di batas deteksi. Belum top-cut, belum decluster.	# intervals from # holes, # m; # % of samples at detection limit. No top-cut, not declustered.
+Kumis = # × rentang P#–P#, lingkaran = pencilan, titik = rata-rata.	Whiskers = # × P#–P# range, circles = outliers, dot = mean.
+Biru naik bersama, merah berlawanan. Klik kotak untuk scatter.	Blue rises together, red is opposite. Click a cell for its scatter.
+Rata-rata dibobot panjang	Length-weighted mean
+Rata-rata per sampel	Mean per sample
+Batang pudar: kurang dari # sampel	Faint bars: fewer than # samples
+# dari # titik	# of # points
+Klik satu unsur untuk menampilkannya di semua grafik.	Click an element to show it in every chart.
+Klik satu baris untuk menyaring semua grafik; klik lagi untuk melepas.	Click a row to filter every chart; click again to release.
+Rata-rata	Mean
+Maksimum	Maximum
+Sampel berkadar	Assayed samples
+Kumulatif	Cumulative
+% kumulatif	cumulative %
+Kuantil normal teoretis	Theoretical normal quantile
+Per bench	By bench
+n sampel	n samples
+Lainnya	Other
+# sampel ≥ # g/t di luar domain	# samples ≥ # g/t outside domains
+batas = median di dalam domain · tertinggi # g/t, RL # m	threshold = median inside domains · highest # g/t, RL # m
+# sampel ≥ # % di luar domain	# samples ≥ # % outside domains
+batas = median di dalam domain · tertinggi # %, RL # m	threshold = median inside domains · highest # %, RL # m
+# sampel ≥ # ppm di luar domain	# samples ≥ # ppm outside domains
+batas = median di dalam domain · tertinggi # ppm, RL # m	threshold = median inside domains · highest # ppm, RL # m
+# sampel ≥ # ppb di luar domain	# samples ≥ # ppb outside domains
+batas = median di dalam domain · tertinggi # ppb, RL # m	threshold = median inside domains · highest # ppb, RL # m
+# sampel ≥ # di luar domain	# samples ≥ # outside domains
+batas = median di dalam domain · tertinggi #, RL # m	threshold = median inside domains · highest #, RL # m
+# sampel ≥ # # di luar domain	# samples ≥ # # outside domains
+batas = median di dalam domain · tertinggi # #, RL # m	threshold = median inside domains · highest # #, RL # m
+Korelasi	Correlation

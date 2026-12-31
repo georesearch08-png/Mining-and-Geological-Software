@@ -239,6 +239,18 @@ pub fn jelas(w: Color32) -> Color32 {
     if p().gelap_mode() { c(geser([w.r(), w.g(), w.b()], [255; 3], [k.r(), k.g(), k.b()], 4.5)) } else { w }
 }
 
+/// Geser warna data sampai kontrasnya terhadap `latar` minimal `min` (menerang di latar gelap, menggelap di latar terang).
+pub fn terbaca(w: Color32, latar: Color32, min: f64) -> Color32 {
+    let l = [latar.r(), latar.g(), latar.b()];
+    let ke = hitam_putih(latar);
+    c(geser([w.r(), w.g(), w.b()], [ke.r(), ke.g(), ke.b()], l, min))
+}
+/// Hitam atau putih, mana yang lebih kontras di atas `latar`.
+pub fn hitam_putih(latar: Color32) -> Color32 {
+    let l = [latar.r(), latar.g(), latar.b()];
+    if kontras([255; 3], l) >= kontras([0; 3], l) { Color32::WHITE } else { Color32::BLACK }
+}
+
 /// Pakai warna tema Terang untuk isi kartu "kertas" putih, apa pun tema aplikasinya.
 pub fn mode_kertas(ui: &mut egui::Ui) {
     let a = p().aksen;
@@ -302,7 +314,7 @@ fn visual(pl: &Palet) -> egui::Visuals {
     v
 }
 
-fn campur_c(a: Color32, b: Color32, t: f64) -> Color32 {
+pub fn campur_c(a: Color32, b: Color32, t: f64) -> Color32 {
     c(campur([a.r(), a.g(), a.b()], [b.r(), b.g(), b.b()], t))
 }
 
