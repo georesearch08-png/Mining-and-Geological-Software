@@ -28,7 +28,8 @@ instalasi, tanpa internet, dan data tidak dikirim ke mana pun.
    Tabel dengan beberapa kolom kadar dibaca sekaligus; unsur yang dikerjakan dipilih di bilah atas, dan tiap unsur punya variogram,
    top-cut, cut-off, dan pencarian sendiri.
 4. **AOI & blok**: ukuran blok induk (bawaan seperdelapan spasi bor), sub-blok minimum (bawaan separuh induk), dan area of interest
-   (bawaan sebaran bor ditambah 50 m). Boundary = poligon yang digambar di tab AOI, atau garis dari `.str` / `.dxf`.
+   (bawaan sebaran bor ditambah 50 m). *Batas Z* AOI: drill hole (bawaan), poligon (elevasi terendah dan tertinggi boundary, dengan tambahan
+   ke bawah dan ke atas), atau angka sendiri; arah tegaknya tetap kotak. Boundary = poligon yang digambar di tab AOI, atau garis dari `.str` / `.dxf`.
    Permukaan topografi (dikenali dari namanya, atau dipilih di panel Wireframe) memotong blok di atasnya.
 5. **Kriging** bila belum punya block model: *Setel otomatis* membuat blok dari wireframe, menjalankan ordinary kriging multi-pass, dan
    memilih maksimum komposit tiap pass, untuk semua unsur berurutan. Bila sudah punya block model, tekan **Hitung**.
@@ -36,6 +37,16 @@ instalasi, tanpa internet, dan data tidak dikirim ke mana pun.
 6. **Validasi**: rata-rata terhadap nearest neighbour dan komposit, volume blok terhadap wireframe, swath plot, validasi silang, dan
    kalibrasi pass. **Klasifikasi**: usulan Measured, Indicated, Inferred dengan ambang yang bisa diubah.
 7. **Simulasi** untuk rentang P10 / P50 / P90. Semua laporan bisa disimpan sebagai CSV.
+
+## Filter blok di tampilan 3D
+
+Tombol *Filter* di bilah pandang membuka jendela yang bisa dikecilkan. Pilih kelas kadar, klasifikasi (Measured, Indicated, Inferred), dan atribut
+apa pun: angka dengan rentang dari – sampai, teks dengan kotak centang. Semua syarat berlaku bersamaan, juga dengan *Slicer*. Kelas kadar mengikuti
+*Warna blok* yang sedang dilihat (kriging, NN, atau simulasi). Filter hanya mengubah tampilan 3D; hitungan, section, laporan, dan ekspor tetap
+memakai semua blok.
+
+Klasifikasi adalah atribut block model: ditulis ke `.mdl` dan CSV sebagai `klasifikasi` (teks) dan `klasifikasi_kode` (1 Measured, 2 Indicated,
+3 Inferred, 0 belum ada), dan dibaca lagi dari keduanya. Bila `.mdl` yang dibuka sudah punya atribut kelas sendiri, atribut itu yang diperbarui.
 
 ## Section, gambar, dan laporan PDF
 - *Mode terang* di menu atas memberi latar putih di semua tab dan di 3D. Warna kadar otomatis: jingga untuk g/t, biru untuk kadar persen;

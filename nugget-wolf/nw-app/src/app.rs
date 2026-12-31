@@ -11,7 +11,7 @@ use nw_core::bm::Bm;
 use nw_core::bor::{CatatanBor, DataBor, JenisBor, OpsiKomposit, PetaBor, SumberDomain};
 use nw_core::data::{self, Blok, Catatan, Komposit, Peta, Tabel};
 use nw_core::eksperimen::Lag;
-use nw_core::hitung::{self, Hasil, Lingkup, Par, Tanda};
+use nw_core::hitung::{self, Hasil, Lingkup, Par, SumberZ, Tanda};
 use nw_core::kelas::Kelas;
 use nw_core::kerangka::CatatanKerangka;
 use nw_core::kriging::{Duga, Kriging, Mutu, Sembunyi, Silang, Tipe, pas_tipe};
@@ -353,6 +353,7 @@ pub struct App {
     pub ikon: Option<egui::TextureHandle>,
     pub warna: Warna,
     pub iris: Iris,
+    pub saring: crate::saring::Saring,
     pub kamera: Kamera,
     pub muat: bool,
     pub adegan: Arc<Adegan>,
@@ -428,6 +429,7 @@ impl App {
             ikon: None,
             warna: Warna::Kriging,
             iris: Iris { aktif: false, sumbu: 1, posisi: 0.0, tebal: 20.0 },
+            saring: Default::default(),
             kamera: Kamera { az: 145.0, miring: 28.0, ..Default::default() },
             muat: true,
             adegan: Default::default(),
@@ -475,7 +477,7 @@ impl App {
         }
         // .str tanpa .dtm dan .dxf tanpa segitiga berisi garis: batas AOI, bukan wireframe
         let dtm: Vec<String> = wf.iter().filter(|f| nw_core::berkas::ekstensi(&f.0) == "dtm").map(|f| nw_core::berkas::pangkal(&f.0).to_lowercase()).collect();
-        let mut batas = vec![];
+        let (mut batas, mut rl) = (vec![], None::<[f64; 2]>);
         wf.retain(|(n, u)| {
             let garis = match nw_core::berkas::ekstensi(n).as_str() {
                 "str" => dtm.is_empty(),
@@ -484,11 +486,21 @@ impl App {
             };
             let l = garis.then(|| nw_core::berkas::poligon(n, u).ok()).flatten();
             let ada = l.is_some();
-            batas.extend(l.into_iter().flatten());
+            if let Some((l, z)) = l {
+                batas.extend(l);
+                rl = z.map(|z| rl.map_or(z, |r| [r[0].min(z[0]), r[1].max(z[1])])).or(rl);
+            }
             !ada
         });
         if !batas.is_empty() {
-            self.pesan = Some((true, format!("{} poligon dipakai sebagai boundary, dan mode estimasi menjadi Di dalam boundary. Untuk wireframe Surpac, buka .dtm dan .str bersamaan.", batas.len())));
+            self.par.z.poligon = rl;
+            self.pesan = Some((true, format!("{} poligon dipakai sebagai boundary, dan mode estimasi menjadi Di dalam boundary. {} Untuk wireframe Surpac, buka .dtm dan .str bersamaan.", batas.len(), match rl {
+                Some(z) => {
+                    let n = |v| crate::grafik::ribuan(v, 1);
+                    format!("Elevasinya RL {} sampai {} m{}", n(z[0]), n(z[1]), if self.par.rl_poligon().is_some() { ", dipakai sebagai Batas Z." } else if self.par.sumber_z() == SumberZ::Poligon { ". Tebalnya nol, jadi RL semula tetap dipakai; isi tambahan ke bawah atau ke atas." } else { "; untuk memakainya, pilih Poligon di Batas Z." })
+                }
+                None => "Poligon ini tanpa elevasi.".into(),
+            })));
             (self.par.poligon, self.par.lingkup) = (batas, Lingkup::Boundary);
             self.denah = Denah::default();
             self.ke(Simpul::Aoi, Tab::Aoi);
@@ -605,6 +617,11 @@ impl App {
         if self.k.isi.is_empty() {
             (self.par.unsur, self.par.persen) = (unsur.clone(), *persen);
         }
+        // kolom kelas (mis. dari ekspor aplikasi ini) dibaca dengan cara yang sama supaya barisnya sejajar
+        let kelas = crate::bulanan::KELAS.iter().filter_map(|n| t.kolom.iter().position(|k| k.trim().replace([' ', '-'], "_").eq_ignore_ascii_case(n))).find_map(|k| {
+            let l: Vec<_> = data::blok(t, &Peta { domain: Some(k), ..m.clone() }, None).ok()?.0.iter().map(|b| nw_core::kelas::Kelas::dari_teks(&b.domain)).collect();
+            l.iter().any(|k| k.is_some()).then_some(l)
+        });
         let uk = isi[0].uk;
         self.b_density = isi.iter().any(|b| b.density.is_some());
         self.b = Sumber { nama, isi, catatan };
@@ -613,7 +630,7 @@ impl App {
         for (u, p, nilai) in lain.into_iter().filter(|x| x.0 != self.par.unsur).collect::<Vec<_>>() {
             self.lembar_unsur(&u, p).nilai = nilai;
         }
-        self.model_dibuka(uk, None);
+        self.model_dibuka(uk, None, kelas);
         Ok(())
     }
     /// Komposit dari data bor mentah menggantikan komposit yang ada.
@@ -703,7 +720,7 @@ impl App {
     /// Kadar di layar berasal dari kriging aplikasi ini, tetapi data atau parameternya sudah berubah.
     pub fn krig_lama(&self) -> bool {
         let inti = |p: &Par| p.domain.iter().map(|(n, d)| (n.clone(), d.vario.clone(), d.top_cut, d.pas.clone())).collect::<Vec<_>>();
-        self.krig.as_ref().is_some_and(|p| self.krig_basi || inti(p) != inti(&self.par) || (self.b_buatan && (p.blok(), p.sub, p.aoi, p.batas(), p.asal) != (self.par.blok(), self.par.sub, self.par.aoi, self.par.batas(), self.par.asal)))
+        self.krig.as_ref().is_some_and(|p| self.krig_basi || inti(p) != inti(&self.par) || (self.b_buatan && (p.blok(), p.sub, p.aoi, p.sumber_z(), p.rl_poligon(), p.batas(), p.asal) != (self.par.blok(), self.par.sub, self.par.aoi, self.par.sumber_z(), self.par.rl_poligon(), self.par.batas(), self.par.asal)))
     }
     /// Nilai awal pencarian semua domain dan semua unsur menurut tipe deposit; bila blok dibuat aplikasi, juga ukuran bloknya.
     pub fn terapkan_tipe(&mut self, t: Tipe) {
@@ -842,6 +859,7 @@ impl App {
             return;
         };
         self.asal = [0, 1, 2].map(|d| ((g[2 * d] + g[2 * d + 1]) / 2.0).round());
+        let lolos = self.saring_blok();
         let o = self.asal;
         let lokal = |p: [f64; 3]| [0, 1, 2].map(|d| (p[d] - o[d]) as f32);
         let i = &self.iris;
@@ -851,7 +869,7 @@ impl App {
             let warna = self.pewarna();
             // celah tipis supaya batas blok terbaca; di mode terang batasnya digambar shader
             let isi = if tema::terang() { 1.0 } else { 0.94 };
-            for (n, b) in self.b.isi.iter().enumerate().filter(|(_, b)| tampak(b.p)) {
+            for (n, b) in self.b.isi.iter().enumerate().filter(|(n, b)| tampak(b.p) && lolos.as_ref().is_none_or(|l| l[*n])) {
                 let w = warna(n);
                 a.kotak.push(Kotak { pos: lokal(b.p), ukuran: b.uk.map(|u| (u * isi) as f32), warna: w.to_srgba_unmultiplied() });
             }
@@ -1116,6 +1134,53 @@ mod uji {
         a.buat_komposit();
         a
     }
+    /// Filter hanya mengubah yang digambar, dan kelas kembali utuh lewat CSV dan `.mdl`.
+    fn filter_dan_kelas_sebagai_atribut(a: &mut App) {
+        use crate::saring::{Saring, Syarat};
+        let semua = a.b.isi.len();
+        let gambar = |a: &mut App| { a.susun_adegan(); (a.adegan.kotak.len(), a.saring.lolos) };
+        assert_eq!(gambar(a), (semua, None));
+        let n = |f: &dyn Fn(usize) -> bool| (0..semua).filter(|i| f(*i)).count();
+        let ind = n(&|i| a.golongan[i] == Some(Kelas::Indicated));
+        assert!(ind > 0 && ind < semua);
+        a.saring.golongan = [false, true, false, false];
+        assert_eq!(gambar(a), (ind, Some(ind)));
+        // dua syarat sekaligus: Indicated dan kelas kadar tertinggi yang ada
+        let atas = a.b.isi.iter().map(|b| kelas_ke(&a.kelas, b.kadar.unwrap())).max().unwrap();
+        a.saring.kadar = std::array::from_fn(|k| k == atas);
+        let dua = n(&|i| a.golongan[i] == Some(Kelas::Indicated) && kelas_ke(&a.kelas, a.b.isi[i].kadar.unwrap()) == atas);
+        assert_eq!(gambar(a).0, dua);
+        // rentang atribut angka unsur lain, lalu atribut teks
+        let ag: Vec<f64> = a.lembar[0].nilai.iter().map(|n| n.0.unwrap()).collect();
+        let batas = ag.iter().sum::<f64>() / semua as f64;
+        a.saring = Saring { syarat: vec![Syarat { atribut: "Ag_est".into(), min: Some(batas), ..Default::default() }], ..Default::default() };
+        let tinggi = n(&|i| ag[i] >= batas);
+        assert!(gambar(a).0 == tinggi && tinggi > 0 && tinggi < semua);
+        a.saring.syarat = vec![Syarat { atribut: "klasifikasi".into(), mati: ["Inferred".to_string(), "Measured".into()].into(), ..Default::default() }];
+        assert_eq!(gambar(a).0, ind);
+        // tiap atribut yang ditawarkan punya isi; yang tidak dikenal tidak menyaring
+        for t in a.daftar_atribut() {
+            a.saring.syarat = vec![Syarat { atribut: t.clone(), ..Default::default() }];
+            assert_eq!(gambar(a).0, if t.ends_with("spasi") { a.adegan.kotak.len() } else { semua }, "{t}");
+        }
+        a.saring.syarat = vec![Syarat { atribut: "tidak_ada".into(), min: Some(1e9), ..Default::default() }];
+        assert_eq!(gambar(a).0, semua);
+        // ekspor tidak ikut tersaring
+        a.saring = Saring { golongan: [false; 4], ..Default::default() };
+        assert_eq!((gambar(a).0, a.csv_blok().lines().count()), (0, semua + 1));
+        a.saring = Saring::default();
+        let kelas = |a: &App| { let mut l: Vec<_> = a.b.isi.iter().zip(&a.golongan).map(|(b, g)| (b.p.map(|v| (v * 1000.0).round() as i64), *g)).collect(); l.sort(); l };
+        for (nama, isi) in [("bm.csv", a.csv_blok().into_bytes()), ("bm.mdl", a.mdl_blok("bm").unwrap())] {
+            let mut b = App::baru(false);
+            b.terima(vec![(nama.into(), isi)]);
+            b.pakai_impor();
+            assert!(b.impor.is_empty() && b.golongan.iter().any(|g| *g == Some(Kelas::Indicated)), "{nama}: {:?}", b.pesan);
+            assert!(kelas(&b) == kelas(a), "{nama}");
+            assert_eq!(b.daftar_atribut().iter().filter(|n| *n == "klasifikasi").count(), 1);
+            b.saring.golongan = [false, true, false, false];
+            assert_eq!(gambar(&mut b).0, ind, "{nama}");
+        }
+    }
     #[test]
     fn dua_unsur_sekali_jalan() {
         let mut a = dua_unsur();
@@ -1161,6 +1226,7 @@ mod uji {
         let n = |a: &App, k| a.golongan.iter().filter(|g| **g == Some(k)).count();
         assert_eq!(a.golongan.iter().filter(|g| g.is_none()).count(), 0);
         let dulu = n(&a, Kelas::Inferred);
+        filter_dan_kelas_sebagai_atribut(&mut a);
         a.par.ambang.indicated.sor = 5.0;
         a.par.ambang.measured.sor = 5.0;
         a.isi_kelas();
@@ -1327,6 +1393,32 @@ mod uji {
         a.buat_kerangka().unwrap();
         assert!((crate::estimasi::volume(&a.b.isi) / v - 100.0 / 201.0).abs() < 0.01 && a.b.isi.iter().all(|b| b.p[0] < 80.0));
         assert!(a.teks_terpotong().unwrap().contains("di luar AOI"));
+        // batas Z: bor, poligon, lalu angka sendiri
+        let bor = a.aoi().unwrap();
+        assert!(a.par.z.poligon.is_none() && a.pesan.as_ref().unwrap().1.contains("tanpa elevasi"));
+        a.par.z.sumber = Some(SumberZ::Poligon);
+        // poligon datar: pesan tidak mengaku memakainya
+        a.terima(vec![("datar.str".into(), b"batas,30-Dec-26,0,\n0,0,0,0,\n1,-300,-300,80,\n1,300,-300,80,\n1,300,80,80,\n1,-300,80,80,\n1,-300,-300,80,\n0,0,0,0,\n0,0,0,0,END\n".to_vec())]);
+        assert!(a.pesan.as_ref().unwrap().1.contains("Tebalnya nol") && a.par.rl_poligon().is_none(), "{:?}", a.pesan);
+        assert_eq!(a.aoi().unwrap(), bor);
+        a.terima(vec![("batas.str".into(), b"batas,30-Dec-26,0,\n0,0,0,0,\n1,-300,-300,80,\n1,300,-300,85,\n1,300,80,90,\n1,-300,80,80,\n1,-300,-300,80,\n0,0,0,0,\n0,0,0,0,END\n".to_vec())]);
+        assert!(a.pesan.as_ref().unwrap().1.contains("RL 80,0 sampai 90,0 m, dipakai"), "{:?}", a.pesan);
+        assert_eq!(a.aoi().unwrap(), [bor[0], bor[1], bor[2], bor[3], 80.0, 90.0]);
+        a.par.z.tambah = [5.0, 0.0];
+        a.buat_kerangka().unwrap();
+        let z = |a: &App| a.b.isi.iter().fold([f64::INFINITY, f64::NEG_INFINITY], |z, b| [z[0].min(b.p[2] - b.uk[2] / 2.0), z[1].max(b.p[2] + b.uk[2] / 2.0)]);
+        assert_eq!(z(&a), [75.0, 90.0]);
+        // poligon datar tanpa tambahan tidak menjadi AOI setebal nol
+        (a.par.z.poligon, a.par.z.tambah) = (Some([80.0; 2]), [0.0; 2]);
+        assert_eq!(a.aoi().unwrap(), bor);
+        // berkas lama: kotak yang diketik tetap menang; tanpa kotak, sebaran bor
+        a.par.z = Default::default();
+        a.par.aoi = Some([-50.0, 210.0, -50.0, 210.0, 60.0, 75.0]);
+        assert_eq!((a.par.sumber_z(), a.aoi()), (SumberZ::Set, a.par.aoi));
+        // kotak samping diketik, Z tetap mengikuti bor
+        a.par.z.sumber = Some(SumberZ::Bor);
+        assert_eq!(a.aoi().unwrap(), [-50.0, 210.0, -50.0, 210.0, bor[4], bor[5]]);
+        (a.par.z, a.par.aoi) = Default::default();
         // ukuran blok diubah: SMU ikut selama belum dibedakan
         a.setel_blok([10.0, 10.0, 5.0]);
         assert_eq!(a.par.smu, [10.0, 10.0, 5.0]);
