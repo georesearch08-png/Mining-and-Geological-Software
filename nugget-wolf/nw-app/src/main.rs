@@ -5,6 +5,7 @@ mod berkas_io;
 mod bulanan;
 mod cetak;
 mod estimasi;
+mod dasbor;
 mod grafik;
 mod kamera;
 mod panel;

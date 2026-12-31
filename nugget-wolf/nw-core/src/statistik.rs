@@ -96,17 +96,35 @@ impl Data {
         r.iter().filter(|&&i| self.baris[i].z.is_finite()).for_each(|&i| m.entry(libm::floor(self.baris[i].z / h) as i64).or_default().push(i));
         m.into_iter().rev().filter_map(|(k, r)| Some((k as f64 * h, stat(&self.nilai(&r, u, bobot))?))).collect()
     }
-    /// Korelasi peringkat Spearman dan jumlah pasangannya; NaN bila kurang dari 8 pasang.
-    pub fn spearman(&self, r: &[usize], a: usize, b: usize) -> (f64, usize) {
+    /// Korelasi dan jumlah pasangannya: Pearson dari kadar, atau Spearman dari peringkatnya. NaN bila kurang dari 8 pasang.
+    pub fn korelasi(&self, r: &[usize], a: usize, b: usize, pearson: bool) -> (f64, usize) {
         let (x, y): (Vec<f64>, Vec<f64>) = r.iter().map(|&i| (self.baris[i].v[a], self.baris[i].v[b])).filter(|p| p.0.is_finite() && p.1.is_finite()).unzip();
         let n = x.len();
         if n < 8 {
             return (f64::NAN, n);
         }
-        let (x, y, m) = (peringkat(&x), peringkat(&y), (n as f64 - 1.0) / 2.0);
-        let k = |a: &[f64], b: &[f64]| a.iter().zip(b).map(|(a, b)| (a - m) * (b - m)).sum::<f64>();
+        let pusat = |v: Vec<f64>| { let m = v.iter().sum::<f64>() / n as f64; v.into_iter().map(|v| v - m).collect::<Vec<_>>() };
+        let (x, y) = if pearson { (pusat(x), pusat(y)) } else { (pusat(peringkat(&x)), pusat(peringkat(&y))) };
+        let k = |a: &[f64], b: &[f64]| a.iter().zip(b).map(|(a, b)| a * b).sum::<f64>();
         (k(&x, &y) / libm::sqrt(k(&x, &x) * k(&y, &y)), n)
     }
+}
+/// Q-Q plot terhadap normal (`log`: lognormal, sumbu y log10): titik (kuantil normal baku, nilai) menaik, lalu rata-rata dan simpangan
+/// baku untuk garis acuannya. Tiap sampel dihitung sama.
+pub fn qq(v: &[f64], log: bool) -> (Vec<[f64; 2]>, f64, f64) {
+    let mut d: Vec<f64> = v.iter().copied().filter(|x| !log || *x > 0.0).map(|x| if log { libm::log10(x) } else { x }).collect();
+    d.sort_by(f64::total_cmp);
+    let n = d.len() as f64;
+    let (m, s2) = crate::dukungan::rata_var(d.iter().map(|x| (*x, 1.0)));
+    (d.iter().enumerate().map(|(i, x)| [crate::dukungan::kuantil((i as f64 + 0.5) / n), *x]).collect(), m, libm::sqrt(s2))
+}
+/// Whisker Tukey: data terjauh yang masih dalam 1,5 x (P75 - P25) dari kotak, dan nilai di luarnya. `log`: jarak diukur di log10.
+pub fn whisker(v: &[f64], p25: f64, p75: f64, log: bool) -> ([f64; 2], Vec<f64>) {
+    let f = |x: f64| if log { libm::log10(x) } else { x };
+    let (a, b) = (f(p25), f(p75));
+    let batas = 1.5 * (b - a) + 1e-9;
+    let (dalam, luar): (Vec<f64>, Vec<f64>) = v.iter().copied().filter(|x| !log || *x > 0.0).partition(|x| f(*x) >= a - batas && f(*x) <= b + batas);
+    (dalam.iter().fold([p25, p75], |w, x| [w[0].min(*x), w[1].max(*x)]), luar)
 }
 /// Peringkat dari nol; nilai kembar mendapat rata-ratanya.
 fn peringkat(v: &[f64]) -> Vec<f64> {
@@ -204,12 +222,26 @@ mod uji {
         assert_eq!(d.kelompok(&r, true).iter().map(|k| (k.0.as_str(), k.1.len())).collect::<Vec<_>>(), [("LIM", 5), ("SAP", 5)]);
         // wireframe memuat z 96 sampai 101 = empat sampel teratas
         assert_eq!(d.kelompok(&r, false).iter().map(|k| k.1.len()).collect::<Vec<_>>(), [6, 4]);
-        let (k, n) = d.spearman(&r, 0, 1);
+        let (k, n) = d.korelasi(&r, 0, 1, false);
         assert!((k + 1.0).abs() < 1e-12 && n == 9);
-        assert!(d.spearman(&r[..5], 0, 1).0.is_nan());
+        assert!(d.korelasi(&r[..5], 0, 1, false).0.is_nan());
+        // Ni = i + 1 tanpa i = 3, Fe = 50 - i^2: Pearson -0,9635 dihitung terpisah di Python
+        assert!((d.korelasi(&r, 0, 1, true).0 + 0.963479410850).abs() < 1e-9);
         let q = d.bench(&r, 0, true, 5.0);
         assert_eq!(q.iter().map(|q| (q.0, q.1.n, q.1.rata)).collect::<Vec<_>>(), [(95.0, 4, 11.0 / 4.0), (90.0, 5, 8.0)]);
         assert_eq!(csv(&d, &r, true, true).lines().count(), 1 + 3 * 2);
+    }
+    #[test]
+    fn qq_dan_whisker() {
+        // sampel dari kuantil normal: titik tepat di garis acuannya
+        let v: Vec<f64> = (0..200).rev().map(|i| libm::pow(10.0, 0.3 + 0.5 * crate::dukungan::kuantil((i as f64 + 0.5) / 200.0))).collect();
+        let (t, m, s) = qq(&v, true);
+        assert!((m - 0.3).abs() < 1e-9 && (s - 0.5).abs() < 0.01 && t.iter().all(|t| (t[1] - 0.3 - 0.5 * t[0]).abs() < 1e-9));
+        assert_eq!(qq(&[0.0, 1.0, 10.0], true).0.len(), 2);
+        // kotak 2 sampai 4: batas -1 sampai 7; di log batasnya 0,707 sampai 11,3
+        let v = [0.5, 1.0, 2.0, 3.0, 4.0, 6.0, 8.0, 20.0];
+        assert_eq!(whisker(&v, 2.0, 4.0, false), ([0.5, 6.0], vec![8.0, 20.0]));
+        assert_eq!(whisker(&v, 2.0, 4.0, true), ([1.0, 8.0], vec![0.5, 20.0]));
     }
     #[test]
     fn komposit_dua_unsur_digabung_per_titik() {

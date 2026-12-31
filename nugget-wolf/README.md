@@ -56,10 +56,15 @@ kelompok itu. Menu yang belum bisa dipakai berwarna redup dan menyebut syaratnya
 
 ## Statistik deskriptif
 
-Tab *Statistik* merangkum assay mentah atau komposit: tabel per unsur, histogram, probability plot, box plot dan tabel per domain atau
-litologi, rata-rata per bench, korelasi Spearman antar unsur, dan scatter. Assay dibobot panjang intervalnya (bisa dimatikan). Mengikuti
-Dashboard geokimia Ore Works; profil rasio, oksidasi, dan sumber channel / grade control tidak disalin karena datanya tidak dibuka di sini.
-Tabelnya bisa disimpan sebagai CSV.
+Tab *Statistik* merangkum assay mentah atau komposit dalam satu layar (pas mulai 1440 x 880; di layar lebih kecil menggulung): enam angka kunci,
+baris temuan, histogram, Q-Q plot (lognormal, normal, atau probability), box and whisker, matriks korelasi (Spearman atau Pearson), scatter,
+tabel per domain atau litologi, dan rata-rata per bench. Klik kotak matriks untuk scatter-nya, klik baris tabel untuk menyaring semua grafik.
+
+- Warna domain sama di semua grafik dan di 3D. Assay dibobot panjang intervalnya (bisa dimatikan); histogram, Q-Q, dan korelasi per sampel.
+- Whisker sampai data terjauh dalam 1,5 x (P75 - P25), diukur di log10 bila skala log dipakai. Garis putus Q-Q = distribusi teoretis dengan
+  rata-rata dan simpangan baku yang sama. Batang bench pucat = kurang dari 30 sampel.
+- Data satu unsur: matriks korelasi diganti rata-rata per bench dan scatter memakai elevasi.
+- *Ekspor*: tabel CSV atau gambar PNG. Profil rasio dan oksidasi di Dashboard geokimia Ore Works tidak disalin karena datanya tidak dibuka di sini.
 
 ## Filter blok di tampilan 3D
 

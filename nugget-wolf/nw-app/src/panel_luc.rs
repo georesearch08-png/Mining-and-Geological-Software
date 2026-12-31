@@ -53,7 +53,7 @@ impl App {
             ui.label(tebal("Hasil di layar"));
             baris(ui, "Panel", self.ukuran_panel(l));
             for d in &l.domain {
-                baris(ui, &d.nama, format!("{} panel, median {} SMU", bulat(d.panel), d.isi));
+                baris(ui, &d.nama, format!("{} panel × {} SMU", bulat(d.panel), d.isi));
             }
             if l.maks != self.par.luc.maks || self.par.luc.panel.is_some_and(|p| p != l.kali) {
                 awas(ui, "Pilihan UC berubah sejak hasil ini. Hitung lagi.");

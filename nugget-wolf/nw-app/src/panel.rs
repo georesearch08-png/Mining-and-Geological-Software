@@ -91,7 +91,8 @@ impl App {
         if ada && self.kiri {
             Panel::left("pohon").frame(Frame::new().fill(tema::panel()).inner_margin(12)).default_size(250.0).size_range(200.0..=360.0).show(ui, |ui| self.panel_kiri(ui));
         }
-        if ada && self.kanan && !(sempit && self.kiri) {
+        // dashboard Statistik memakai seluruh lebar layar
+        if ada && self.kanan && !(sempit && self.kiri) && self.tab != Tab::Statistik {
             Panel::right("properti").frame(Frame::new().fill(tema::panel()).inner_margin(14)).default_size(330.0).size_range(260.0..=480.0).show(ui, |ui| {
                 ui.spacing_mut().scroll.floating_allocated_width = 8.0;
                 egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| ui.add_enabled_ui(self.kerja.is_none(), |ui| self.panel_kanan(ui)));
@@ -992,11 +993,13 @@ impl App {
         if self.tab == Tab::Section {
             return self.isi_section(ui);
         }
+        if self.tab == Tab::Statistik {
+            return self.isi_statistik(ui);
+        }
         egui::ScrollArea::both().auto_shrink(false).show(ui, |ui| {
             Frame::new().inner_margin(16).show(ui, |ui| {
                 match self.tab {
                     Tab::TopCut => return self.isi_topcut(ui),
-                    Tab::Statistik => return self.isi_statistik(ui),
                     Tab::Luc => return self.isi_luc(ui),
                     Tab::Simulasi if self.sim.is_none() => return self.simulasi_kosong(ui),
                     Tab::Vario => return self.isi_vario(ui),
