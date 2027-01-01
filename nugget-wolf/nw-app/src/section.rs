@@ -897,6 +897,9 @@ impl App {
             let nilai = |t: &nw_core::hitung::Titik| if i == 0 { t.ton / 1e3 } else { t.kadar() };
             let garis = |nama, warna, t: &[nw_core::hitung::Titik]| Garis { nama, warna, putus: false, titik: h.cutoff.iter().zip(t).filter(|(_, t)| t.ton > 0.0).map(|(c, t)| [*c, nilai(t)]).collect() };
             let mut l = vec![garis("Kriging", tema::tx(), &h.total.kriging), garis("Teori SMU", tema::pri(), &h.total.smu), garis("Nearest neighbour", tema::DOMAIN[2], &h.total.nn)];
+            if !h.total.info.is_empty() {
+                l.push(garis("SMU, information effect", tema::merah(), &h.total.info));
+            }
             if let Some(u) = &self.luc {
                 l.push(garis("UC", tema::emas(), &u.uc));
             }

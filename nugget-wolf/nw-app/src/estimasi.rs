@@ -401,7 +401,11 @@ impl App {
         f(a, &l, &a.rapat())
     }
     pub fn csv_blok(&mut self) -> String {
-        self.dengan_lembar(|a, l, d| lapor::blok(&a.b.isi, &lapor::atribut(&a.b.isi, &a.tanda, l, d, &a.golongan)))
+        self.dengan_lembar(|a, l, d| {
+            let mut x = lapor::atribut(&a.b.isi, &a.tanda, l, d, &a.golongan);
+            a.isi_mutu_lama(&mut x);
+            lapor::blok(&a.b.isi, &x)
+        })
     }
     pub fn mdl_blok(&mut self, nama: &str) -> Result<Vec<u8>, String> {
         if self.buka.as_ref().is_some_and(|b| b.berkas.is_some()) {

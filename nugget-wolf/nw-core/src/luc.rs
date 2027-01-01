@@ -3,7 +3,7 @@
 //! Panel = kotak berisi beberapa SMU, dipotong domain: hanya blok berkadar di dalam domain yang dihitung, jadi panel yang terisi
 //! sebagian memakai volume isinya. Panel ditaksir sendiri dengan ordinary kriging dari komposit terdekat. Pada discrete Gaussian model
 //! kadar SMU = phi_r(Y) dengan Y | panel ~ N(m, 1 - (S/r)^2); S dari varians taksiran panel, dan m dicari supaya rata-rata SMU sama
-//! dengan taksiran panel. LUC membagi sebaran itu menurut tonase ke SMU di dalam panel, menurut urutan kadar krigingnya.
+//! dengan taksiran panel. Dengan information effect, r diganti koefisien taksiran grade control (`info.rs`). LUC membagi sebaran itu menurut tonase ke SMU di dalam panel, menurut urutan kadar krigingnya.
 use crate::bm::Sumbu;
 use crate::data::{Blok, Komposit};
 use crate::dukungan::{Anam, cdf, rata_var};
@@ -51,7 +51,7 @@ pub struct LucDomain {
     pub panel: usize,
     /// median jumlah SMU per panel
     pub isi: usize,
-    /// koefisien support SMU dan panel
+    /// koefisien support SMU (dengan information effect bila dihitung) dan panel
     pub r: f64,
     pub s: f64,
     pub rata_panel: f64,
@@ -64,6 +64,8 @@ pub struct HasilLuc {
     /// SMU per panel yang dipakai
     pub kali: [u32; 3],
     pub maks: usize,
+    /// spasi grade control bila information effect dihitung
+    pub info: Option<[f64; 3]>,
     pub cutoff: Vec<f64>,
     pub domain: Vec<LucDomain>,
     pub uc: Vec<Titik>,
@@ -228,7 +230,7 @@ impl Luc {
         });
         let kosong = vec![Titik::default(); h.cutoff.len()];
         let kasar = berkadar().filter(|&i| (0..3).any(|k| b[i].uk[k] > par.smu[k] * 1.001)).map(vol).sum::<f64>() / berkadar().map(vol).sum::<f64>() + 0.0;
-        let hasil = HasilLuc { kali, maks: par.luc.maks, cutoff: h.cutoff.clone(), domain: vec![], uc: kosong.clone(), luc: kosong, panel: vec![], blok: vec![f32::NAN; b.len()], panel_blok: vec![0; b.len()], kasar, lewat: h.lewat.clone() };
+        let hasil = HasilLuc { kali, maks: par.luc.maks, info: par.info, cutoff: h.cutoff.clone(), domain: vec![], uc: kosong.clone(), luc: kosong, panel: vec![], blok: vec![f32::NAN; b.len()], panel_blok: vec![0; b.len()], kasar, lewat: h.lewat.clone() };
         let mut o = Luc { par: par.luc, cutoff: h.cutoff.clone(), domain: vec![], antre: vec![], kini: (0, 0), p: b.iter().map(|b| (b.p, b.uk)).collect(), hasil };
         for d in &h.domain {
             let no = t.nama.iter().position(|n| *n == d.nama).ok_or("domain berubah sejak Hitung")?;
@@ -241,7 +243,7 @@ impl Luc {
             }
             let anam = Anam::baru(&c.bobot(b));
             let pohon = Pohon::baru(c.titik.iter().map(|q| satuan(&p.vario, &sumbu, *q)));
-            o.domain.push(Domain { nama: d.nama.clone(), v: p.vario.clone(), sumbu, putar: par.putar, data: c.titik, kadar: c.kadar, pohon, anam, r: d.r, panel: panel.into_values().collect() });
+            o.domain.push(Domain { nama: d.nama.clone(), v: p.vario.clone(), sumbu, putar: par.putar, data: c.titik, kadar: c.kadar, pohon, anam, r: d.info.map_or(d.r, |i| i.1), panel: panel.into_values().collect() });
         }
         Ok(o)
     }

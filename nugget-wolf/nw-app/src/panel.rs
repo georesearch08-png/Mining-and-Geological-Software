@@ -783,6 +783,9 @@ impl App {
                 ubah = true;
             }
         }
+        if self.simpul == Simpul::Dukungan {
+            ubah |= self.isian_info(ui);
+        }
         self.par_ubah(ubah);
         ui.separator();
         if self.simpul == Simpul::Kalibrasi {
@@ -795,10 +798,30 @@ impl App {
                 ui.label(tebal(&d.nama));
                 baris(ui, "f (varians blok / komposit)", angka(d.f));
                 baris(ui, "r (koefisien DGM)", angka(d.r));
+                if let Some((f, r)) = d.info {
+                    baris(ui, "f dengan information effect", angka(f));
+                    baris(ui, "r dengan information effect", angka(r));
+                }
             }
         }
-        catatan(ui, "Kadar komposit di-decluster dengan volume nearest neighbour, lalu dipindah ke ukuran SMU dengan discrete Gaussian model (DGM). Information effect belum dihitung.");
+        catatan(ui, "Kadar komposit di-decluster dengan volume nearest neighbour, lalu dipindah ke ukuran SMU dengan discrete Gaussian model (DGM).");
         awas(ui, "DGM bisa meleset bila kadar terputus tajam di dalam satu domain, misalnya bonanza shoot bercampur halo. Pisahkan domainnya lebih dulu.");
+    }
+
+    /// Pilihan information effect; benar bila berubah.
+    fn isian_info(&mut self, ui: &mut Ui) -> bool {
+        let mut pakai = self.par.info.is_some();
+        let mut ubah = ui.checkbox(&mut pakai, "Information effect").on_hover_text("Saat menambang, ore dan waste dipilih dari taksiran grade control, bukan dari kadar sebenarnya. Sebagian ore terbuang dan sebagian waste ikut terambil.").changed();
+        if ubah {
+            self.par.info = pakai.then_some(self.par.smu);
+        }
+        if let Some(j) = &mut self.par.info {
+            for (k, n) in ["Spasi GC timur (X)", "Spasi GC utara (Y)", "Spasi GC tinggi (Z)"].iter().enumerate() {
+                ubah |= isian(ui, n, &mut j[k], 0.5, 0.1..=1000.0, " m");
+            }
+            catatan(ui, "Spasi data grade control yang akan dipakai saat menambang. Sampelnya dianggap semutu komposit bor. Berlaku juga untuk UC dan LUC.");
+        }
+        ubah
     }
 
     fn prop_kriging(&mut self, ui: &mut Ui) {
@@ -1128,6 +1151,7 @@ impl App {
         let seri = |f: &dyn Fn(&nw_core::hitung::Titik) -> f64| -> Vec<Garis<'static>> {
             [("Kriging", tema::pri(), false, &k.kriging), ("Teori SMU", tema::emas(), false, &k.smu), ("Nearest neighbour", NN, true, &k.nn)]
                 .into_iter()
+                .chain((!k.info.is_empty()).then_some(("SMU, information effect", tema::merah(), false, &k.info)))
                 .chain(uc.map(|u| ("UC", tema::DOMAIN[2], false, u)))
                 .map(|(nama, warna, putus, t)| Garis { nama, warna, putus, titik: h.cutoff.iter().zip(t).map(|(c, t)| [*c, f(t)]).collect() })
                 .collect()
@@ -1139,6 +1163,26 @@ impl App {
             ui.add_space(6.0);
             grafik::garis(ui, 230.0, &co, &format!("Kadar {} ({sat})", self.par.unsur), &seri(&|t| t.kadar()), None, None);
         });
+        if !k.info.is_empty() {
+            ui.add_space(10.0);
+            ui.label(tebal("Pengaruh information effect"));
+            egui::Grid::new("info").striped(true).spacing([18.0, 6.0]).show(ui, |ui| {
+                for t in ["Cut-off".into(), "kt SMU".into(), "dengan info".into(), format!("{sat} SMU"), "dengan info".into(), format!("{mt} SMU"), "dengan info".into(), "Selisih metal".into()] {
+                    ui.label(tebal(t));
+                }
+                ui.end_row();
+                for (i, c) in h.cutoff.iter().enumerate().filter(|x| k.info[x.0].ton > 0.0) {
+                    let (a, b) = (k.smu[i], k.info[i]);
+                    ui.monospace(ribuan(*c, 2));
+                    for (x, y, d) in [(a.ton / 1e3, b.ton / 1e3, 0), (a.kadar(), b.kadar(), 2), (a.metal / mb, b.metal / mb, 1)] {
+                        ui.monospace(ribuan(x, d));
+                        ui.monospace(ribuan(y, d));
+                    }
+                    ui.label(RichText::new(persen((b.metal / a.metal - 1.0) * 100.0, 0)).monospace().color(tema::redup()));
+                    ui.end_row();
+                }
+            });
+        }
         ui.add_space(10.0);
         ui.label(tebal("Kriging dibanding teori SMU"));
         egui::Grid::new("gt").striped(true).spacing([18.0, 6.0]).show(ui, |ui| {

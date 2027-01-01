@@ -7,6 +7,7 @@ pub mod density;
 pub mod dukungan;
 pub mod eksperimen;
 pub mod hitung;
+pub mod info;
 pub mod js;
 pub mod kelas;
 pub mod kerangka;

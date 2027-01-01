@@ -1438,6 +1438,14 @@ mod uji {
                 assert!(luar || (tgl[ky[k]].len() == 10 && no[ky[k]] == 1.0));
             }
         }
+        // CSV: mutu kriging blok di luar boundary ikut nilai lama, di dalamnya nilai baru
+        let t = a.csv_blok();
+        let kol: Vec<usize> = ["Y", "AU_NSAMP", "AU_KV"].iter().map(|n| t.lines().next().unwrap().split(',').position(|k| k == *n).unwrap()).collect();
+        let (ns, kv) = (x.angka(x.cari("au_nsamp").unwrap()), x.angka(x.cari("au_kv").unwrap()));
+        for (i, l) in t.lines().skip(1).enumerate() {
+            let l: Vec<f64> = kol.iter().map(|k| l.split(',').nth(*k).unwrap().parse().unwrap_or(f64::NAN)).collect();
+            assert!(l[1] > 0.0 && l[2].is_finite() && (l[0] < 80.0 || (l[1] == ns[i] && l[2] == kv[i])), "{i}: {l:?}");
+        }
         let csv = a.csv_banding();
         assert!(csv.contains("Di dalam boundary: estimasi ulang") && csv.contains("VOLUME SEMUA BLOK") && csv.contains("berubah,tidak"), "{csv}");
         let r = a.banding(0.0);

@@ -40,6 +40,16 @@ pub fn ringkasan(h: &Hasil, par: &Par) -> String {
     };
     h.domain.iter().for_each(|d| kurva(&d.nama, &d.kurva));
     kurva("TOTAL", &h.total);
+    if let Some(j) = par.info {
+        let _ = writeln!(o, "\nINFORMATION EFFECT\nSpasi grade control (m),{},{},{}\nDomain,Target f,f dengan information effect", j[0], j[1], j[2]);
+        h.domain.iter().filter_map(|d| Some((d, d.info?))).for_each(|(d, i)| { let _ = writeln!(o, "{},{},{}", petik(&d.nama), d.f, i.0); });
+        let _ = writeln!(o, "\nDomain,Cut-off,Ton SMU,Kadar SMU,Metal SMU ({})", if par.persen { "t" } else { "g" });
+        for (n, k) in h.domain.iter().map(|d| (d.nama.as_str(), &d.kurva)).chain([("TOTAL", &h.total)]) {
+            for (c, t) in h.cutoff.iter().zip(&k.info) {
+                let _ = writeln!(o, "{},{c},{},{},{}", petik(n), t.ton, if t.ton > 0.0 { t.kadar().to_string() } else { String::new() }, t.metal / bagi);
+            }
+        }
+    }
     if !h.lewat.is_empty() {
         o.push_str("\nDILEWATI\nDomain,Alasan\n");
         h.lewat.iter().for_each(|(n, a)| { let _ = writeln!(o, "{},{}", petik(n), petik(a)); });
@@ -83,15 +93,16 @@ pub fn simulasi(s: &HasilSim, h: &Hasil, par: &Par) -> String {
 /// UC dan LUC: grade-tonase per domain, lalu tonase dan kadar SMU tiap panel di atas setiap cut-off.
 pub fn luc(l: &HasilLuc, h: &Hasil, par: &Par) -> String {
     let u = [0, 1, 2].map(|k| l.kali[k] as f64 * par.smu[k]);
-    let mut o = format!("Nugget Wolf {}\nUnsur,{},{}\nSMU (m),{},{},{}\nPanel (m),{},{},{}\nKomposit per panel,{}\nInformation effect belum dihitung\n\nDomain,Panel,Median SMU per panel,Koefisien support SMU (r),Koefisien support panel (S),Rata-rata panel,Rata-rata kriging blok\n", env!("CARGO_PKG_VERSION"), petik(&par.unsur), par.satuan(), par.smu[0], par.smu[1], par.smu[2], u[0], u[1], u[2], l.maks);
+    let mut o = format!("Nugget Wolf {}\nUnsur,{},{}\nSMU (m),{},{},{}\nPanel (m),{},{},{}\nKomposit per panel,{}\nInformation effect,{}\n\nDomain,Panel,Median SMU per panel,Koefisien support SMU (r),Koefisien support panel (S),Rata-rata panel,Rata-rata kriging blok\n", env!("CARGO_PKG_VERSION"), petik(&par.unsur), par.satuan(), par.smu[0], par.smu[1], par.smu[2], u[0], u[1], u[2], l.maks, l.info.map_or("tidak dihitung".into(), |j| format!("spasi grade control {} x {} x {} m", j[0], j[1], j[2])));
     for d in &l.domain {
         let _ = writeln!(o, "{},{},{},{},{},{},{}", petik(&d.nama), d.panel, d.isi, d.r, d.s, d.rata_panel, d.rata_kriging);
     }
     let (bagi, sat) = if par.persen { (100.0, "t") } else { (1.0, "g") };
     let _ = writeln!(o, "\nGRADE-TONASE\nDomain,Cut-off,Ton UC,Ton LUC,Ton teori SMU,Ton kriging,Kadar UC,Kadar LUC,Kadar teori SMU,Kadar kriging,Metal UC ({sat}),Metal LUC ({sat}),Metal teori SMU ({sat}),Metal kriging ({sat})");
     let mut kurva = |n: &str, uc: &[Titik], luc: &[Titik], k: &Kurva| {
+        let teori = if k.info.is_empty() { &k.smu } else { &k.info };
         for (i, c) in l.cutoff.iter().enumerate() {
-            let t = [uc[i], luc[i], k.smu[i], k.kriging[i]];
+            let t = [uc[i], luc[i], teori[i], k.kriging[i]];
             let _ = write!(o, "{},{c}", petik(n));
             for v in t.iter().map(|t| t.ton).chain(t.iter().map(|t| t.kadar())).chain(t.iter().map(|t| t.metal / bagi)) {
                 let _ = if v.is_finite() { write!(o, ",{v}") } else { write!(o, ",") };
