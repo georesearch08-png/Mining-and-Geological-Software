@@ -47,7 +47,7 @@ impl App {
         if ui.add_enabled(self.siap(), utama("Hitung UC dan LUC")).on_disabled_hover_text("Perlu komposit dan block model berkadar").clicked() {
             self.mulai_luc();
         }
-        catatan(ui, "SMU dan daftar cut-off sama dengan Change of support dan Grade-tonase. Kadar kriging tidak diubah.");
+        catatan(ui, format!("SMU, information effect ({}), dan daftar cut-off sama dengan Change of support dan Grade-tonase. Kadar kriging tidak diubah.", if self.par.info.is_some() { "dipakai" } else { "tidak dipakai" }));
         if let Some(l) = &self.luc {
             ui.separator();
             ui.label(tebal("Hasil di layar"));
@@ -96,6 +96,9 @@ impl App {
             if beda.abs() > 0.05 {
                 awas(ui, format!("{}: rata-rata panel {} terhadap kriging blok. Periksa pencarian kriging atau tambah komposit per panel.", d.nama, crate::panel::persen(beda * 100.0, 1)));
             }
+            if l.info.is_some() && d.s > 0.99 * d.r {
+                awas(ui, format!("{}: grade control serenggang ini tidak menambah keterangan di dalam panel, jadi kadar SMU-nya hampir sama dengan kadar panel. Rapatkan spasi grade control atau perbesar panel.", d.nama));
+            }
             if d.isi < 4 {
                 awas(ui, format!("{}: separuh panelnya berisi kurang dari 4 SMU, jadi LUC hampir sama dengan kadar panel. Perbesar panel.", d.nama));
             }
@@ -104,8 +107,9 @@ impl App {
             awas(ui, format!("{} volume memakai blok yang lebih besar daripada SMU. LUC memberi satu kadar per blok, jadi buat block model seukuran SMU untuk hasil per SMU.", crate::panel::persen(l.kasar * 100.0, 0).trim_start_matches('+')));
         }
         let co = format!("Cut-off ({sat})");
+        let teori = if k.info.is_empty() { ("Teori SMU", tema::redup(), true, &k.smu) } else { ("Teori SMU, information effect", tema::redup(), true, &k.info) };
         let seri = |f: &dyn Fn(&Titik) -> f64| -> Vec<Garis<'static>> {
-            [("Kriging", tema::pri(), false, &k.kriging), ("Teori SMU", tema::redup(), true, &k.smu), ("UC", tema::emas(), false, uc), ("LUC", tema::DOMAIN[2], true, luc)]
+            [("Kriging", tema::pri(), false, &k.kriging), teori, ("UC", tema::emas(), false, uc), ("LUC", tema::DOMAIN[2], true, luc)]
                 .into_iter()
                 .map(|(nama, warna, putus, t)| Garis { nama, warna, putus, titik: l.cutoff.iter().zip(t).filter(|(_, t)| t.ton > 0.0).map(|(c, t)| [*c, f(t)]).collect() })
                 .collect()
@@ -132,6 +136,6 @@ impl App {
                 ui.end_row();
             }
         });
-        catatan(ui, "LUC sedikit berbeda dengan UC karena jumlah SMU per panel terbatas. Information effect belum dihitung.");
+        catatan(ui, format!("LUC sedikit berbeda dengan UC karena jumlah SMU per panel terbatas. {}", l.info.map_or("Information effect tidak dihitung; nyalakan di Change of support bila perlu.".into(), |j| format!("Information effect dihitung untuk grade control {} × {} × {} m.", grafik::angka(j[0]), grafik::angka(j[1]), grafik::angka(j[2])))));
     }
 }

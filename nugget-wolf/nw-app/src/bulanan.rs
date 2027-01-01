@@ -437,6 +437,21 @@ impl App {
             Self::tulis_pembaruan(f, nama, o, &semua, &hari)
         })
     }
+    /// Mutu kriging (nsamp sampai ke) blok yang tidak diestimasi ulang diambil dari `.mdl` yang dibuka.
+    pub(crate) fn isi_mutu_lama(&self, x: &mut [Atribut]) {
+        let Some((d, f)) = self.buka.as_ref().and_then(|d| Some((d, d.berkas.as_ref()?))) else { return };
+        for x in x {
+            let Atribut::Angka(n, v) = x else { continue };
+            let Some(u) = n.rsplit_once('_').filter(|(_, m)| ["nsamp", "nhole", "spasi", "kv", "sor", "ke"].contains(m)).map(|(u, _)| u) else { continue };
+            let (Some(i), kena) = (f.bm.cari(n), d.kena.get(u)) else { continue };
+            for (j, lama) in f.bm.angka(i).into_iter().enumerate() {
+                // -99 = belum diestimasi di .mdl
+                if !kena.is_some_and(|k| k[j]) && lama > -99.0 {
+                    v[j] = lama;
+                }
+            }
+        }
+    }
     fn tulis_pembaruan<'a>(f: &Berkas, nama: &str, mut o: Vec<(Atribut<'a>, &'a [bool])>, semua: &'a [bool], hari: &'a str) -> Result<Vec<u8>, String> {
         let nomor = f.bm.cari(NOMOR).map_or(0.0, |i| f.bm.angka(i).into_iter().filter(|v| v.is_finite()).fold(0.0, f64::max)) + 1.0;
         o.push((Atribut::Teks(TANGGAL.into(), vec![hari; semua.len()]), semua));

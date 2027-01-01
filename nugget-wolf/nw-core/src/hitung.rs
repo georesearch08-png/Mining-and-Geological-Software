@@ -81,6 +81,9 @@ pub struct Par {
     pub cara: Cara,
     #[serde(default)]
     pub luc: crate::luc::ParLuc,
+    /// information effect: spasi data grade control ke x, y, z (m); kosong = tidak dihitung
+    #[serde(default)]
+    pub info: Option<[f64; 3]>,
     /// arah sumbu block model yang dibuka; milik modelnya, jadi tidak ikut berkas parameter
     #[serde(skip)]
     pub putar: Option<crate::bm::Sumbu>,
@@ -199,7 +202,7 @@ impl Par {
 }
 impl Default for Par {
     fn default() -> Self {
-        Par { dari_wireframe: false, smu: [5.0; 3], toleransi: 0.10, cutoff: (0..=20).map(|i| i as f64 / 4.0).collect(), domain: BTreeMap::new(), simulasi: ParSim::default(), unsur: unsur_bawaan(), persen: false, lain: vec![], blok: None, sub: 1, aoi: None, poligon: vec![], z: BatasZ::default(), asal: [0.0; 3], ambang: Ambang::default(), unsur_kelas: String::new(), tanpa_density_data: false, lingkup: Lingkup::Aoi, cara: Cara::Nol, luc: Default::default(), putar: None }
+        Par { dari_wireframe: false, smu: [5.0; 3], toleransi: 0.10, cutoff: (0..=20).map(|i| i as f64 / 4.0).collect(), domain: BTreeMap::new(), simulasi: ParSim::default(), unsur: unsur_bawaan(), persen: false, lain: vec![], blok: None, sub: 1, aoi: None, poligon: vec![], z: BatasZ::default(), asal: [0.0; 3], ambang: Ambang::default(), unsur_kelas: String::new(), tanpa_density_data: false, lingkup: Lingkup::Aoi, cara: Cara::Nol, luc: Default::default(), info: None, putar: None }
     }
 }
 
@@ -325,6 +328,8 @@ pub struct Kurva {
     pub kriging: Vec<Titik>,
     /// teori pada ukuran SMU
     pub smu: Vec<Titik>,
+    /// teori SMU yang dipilih dari taksiran grade control; kosong bila `Par::info` kosong
+    pub info: Vec<Titik>,
     /// nearest neighbour (ukuran komposit)
     pub nn: Vec<Titik>,
 }
@@ -335,6 +340,8 @@ pub struct HasilDomain {
     pub f: f64,
     /// koefisien change of support DGM
     pub r: f64,
+    /// f dan r dengan information effect
+    pub info: Option<(f64, f64)>,
     pub volume_blok: f64,
     pub kal: Vec<Kalibrasi>,
     pub kurva: Kurva,
@@ -388,13 +395,16 @@ pub fn hitung(k: &[Komposit], b: &[Blok], t: &Tanda, par: &Par) -> Result<Hasil,
     if par.smu.iter().any(|x| !x.is_finite() || *x <= 0.0) {
         return Err("ukuran SMU harus lebih dari 0".into());
     }
+    if par.info.is_some_and(|j| j.iter().any(|x| !x.is_finite() || *x <= 0.0)) {
+        return Err("spasi grade control harus lebih dari 0".into());
+    }
     let mut cutoff: Vec<f64> = par.cutoff.iter().copied().filter(|c| c.is_finite() && *c >= 0.0).collect();
     cutoff.sort_by(f64::total_cmp);
     cutoff.dedup();
     if cutoff.is_empty() {
         return Err("daftar cut-off kosong".into());
     }
-    let mut h = Hasil { nn: vec![f32::NAN; b.len()], total: Kurva { kriging: vec![Titik::default(); cutoff.len()], smu: vec![Titik::default(); cutoff.len()], nn: vec![Titik::default(); cutoff.len()] }, cutoff, ..Default::default() };
+    let mut h = Hasil { nn: vec![f32::NAN; b.len()], total: Kurva { kriging: vec![Titik::default(); cutoff.len()], smu: vec![Titik::default(); cutoff.len()], info: vec![Titik::default(); if par.info.is_some() { cutoff.len() } else { 0 }], nn: vec![Titik::default(); cutoff.len()] }, cutoff, ..Default::default() };
     for (d, nama) in t.nama.iter().enumerate() {
         let bawaan = ParDomain::default();
         let p = par.domain.get(nama).unwrap_or(&bawaan);
@@ -443,7 +453,9 @@ pub fn hitung(k: &[Komposit], b: &[Blok], t: &Tanda, par: &Par) -> Result<Hasil,
             kal.extend(pas.iter().map(|(p, n)| baris(Some(if p.is_empty() { "-".into() } else { p.to_string() }), n)));
         }
 
-        let teori = match dukungan::dgm(&c.bobot(b), f) {
+        let bobot = c.bobot(b);
+        let info = par.info.map(|j| crate::info::faktor_info(&p.vario, par.smu, j, &par.putar));
+        let teori = match dukungan::dgm(&bobot, f).and_then(|t| Ok((t, info.map(|f| dukungan::dgm(&bobot, f)).transpose()?))) {
             Ok(x) => x,
             Err(a) => {
                 h.lewat.push((nama.clone(), a));
@@ -460,18 +472,21 @@ pub fn hitung(k: &[Komposit], b: &[Blok], t: &Tanda, par: &Par) -> Result<Hasil,
             }
             o
         };
+        let (teori, teori_info) = teori;
+        let smu = |t: &dukungan::Blok| -> Vec<Titik> { h.cutoff.iter().map(|&c| t.di_atas(c)).map(|(t, q)| Titik { ton: t * ton_total, metal: q * ton_total }).collect() };
         let kurva = Kurva {
             kriging: h.cutoff.iter().map(|&c| di_atas(c, &|n| est(ib[n]))).collect(),
             nn: h.cutoff.iter().map(|&c| di_atas(c, &|n| kadar[dekat[n]])).collect(),
-            smu: h.cutoff.iter().map(|&c| teori.di_atas(c)).map(|(t, q)| Titik { ton: t * ton_total, metal: q * ton_total }).collect(),
+            smu: smu(&teori),
+            info: teori_info.as_ref().map_or(vec![], smu),
         };
-        for (a, b) in [(&mut h.total.kriging, &kurva.kriging), (&mut h.total.smu, &kurva.smu), (&mut h.total.nn, &kurva.nn)] {
+        for (a, b) in [(&mut h.total.kriging, &kurva.kriging), (&mut h.total.smu, &kurva.smu), (&mut h.total.info, &kurva.info), (&mut h.total.nn, &kurva.nn)] {
             for (a, b) in a.iter_mut().zip(b) {
                 a.ton += b.ton;
                 a.metal += b.metal;
             }
         }
-        h.domain.push(HasilDomain { nama: nama.clone(), f, r: teori.r, volume_blok: ib.iter().map(|&i| vol(i)).sum(), kal, kurva });
+        h.domain.push(HasilDomain { nama: nama.clone(), f, r: teori.r, info: info.zip(teori_info.map(|t| t.r)), volume_blok: ib.iter().map(|&i| vol(i)).sum(), kal, kurva });
     }
     if h.domain.is_empty() {
         let s: Vec<String> = h.lewat.iter().map(|(n, a)| format!("{n}: {a}")).collect();

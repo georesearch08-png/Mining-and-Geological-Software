@@ -54,6 +54,19 @@ fn contoh_luc() {
     satu.luc.panel = Some([1; 3]);
     let x = jalan(&k, &b, &t, &satu, &h, 5000);
     assert!(x.panel.iter().all(|p| p.smu == 1));
+    // information effect: teori dan UC turun bersama; rata-rata panel tetap
+    let mut info = par.clone();
+    info.info = Some([10.0, 10.0, 5.0]);
+    let hi = hitung(&k, &b, &t, &info).unwrap();
+    let y = jalan(&k, &b, &t, &info, &hi, 5000);
+    for ((d, hd), lama) in y.domain.iter().zip(&hi.domain).zip(&s.domain) {
+        println!("{} f {:.3} info {:?} r {:.3} s {:.3}: beda ton terbesar {:.3}, tanpa info {:.3}", d.nama, hd.f, hd.info, d.r, d.s, d.uc.iter().zip(&hd.kurva.info).map(|(a, b)| (a.ton - b.ton).abs() / d.uc[0].ton).fold(0.0, f64::max), lama.uc.iter().zip(&hd.kurva.smu).map(|(a, b)| (a.ton - b.ton).abs() / d.uc[0].ton).fold(0.0, f64::max));
+        assert!(d.r < lama.r && hd.info.unwrap().0 < hd.f && hd.kurva.smu == h.domain.iter().find(|x| x.nama == hd.nama).unwrap().kurva.smu);
+        assert!((d.uc[0].kadar() / d.rata_panel - 1.0).abs() < 1e-6 && d.uc.iter().zip(&hd.kurva.info).all(|(a, b)| (a.ton - b.ton).abs() < 0.08 * d.uc[0].ton));
+        // metal di atas cut-off tinggi berkurang
+        assert!(d.uc[12].metal < lama.uc[12].metal && hd.kurva.info[12].metal < hd.kurva.smu[12].metal, "{}", d.nama);
+    }
+    assert!(nw_core::lapor::ringkasan(&hi, &info).contains("INFORMATION EFFECT") && !nw_core::lapor::ringkasan(&h, &par).contains("INFORMATION EFFECT"));
     satu.luc.panel = Some([0, 1, 1]);
     assert!(Luc::siapkan(&k, &b, &t, &satu, &h, None, None).is_err());
 }

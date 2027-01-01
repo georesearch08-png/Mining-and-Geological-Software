@@ -48,7 +48,7 @@ kelompok itu. Menu yang belum bisa dipakai berwarna redup dan menyebut syaratnya
   blok berkadar yang dihitung, jadi panel yang terisi sebagian memakai volume isinya. Sub-blok digabung ke SMU-nya.
 - Kadar panel ditaksir sendiri dengan ordinary kriging dari 60 komposit terdekat (bisa diubah), bukan rata-rata kriging blok.
 - UC: sebaran kadar SMU di dalam panel dari discrete Gaussian model yang sama dengan *Change of support*. Koefisien support panel diambil dari
-  varians taksiran panel per domain, dan rata-rata SMU selalu sama dengan kadar panel. Information effect belum dihitung.
+  varians taksiran panel per domain, dan rata-rata SMU selalu sama dengan kadar panel. Information effect ikut bila dinyalakan di *Change of support*.
 - LUC: sebaran itu dibagi menurut tonase ke SMU, menurut urutan kadar krigingnya. Hasilnya atribut `<unsur>_luc` dan `<unsur>_panel` di CSV
   dan `.mdl`, juga di *Warna blok*, section, dan filter. Kadar kriging tidak diubah.
 - Pada enam endapan buatan, tonase di atas 3 g/t meleset rata-rata 11 % dengan UC dan LUC, dan 28 % dengan kriging yang halus. Letak tiap SMU
@@ -121,13 +121,16 @@ Klasifikasi adalah atribut block model: ditulis ke `.mdl` dan CSV sebagai `klasi
 - Block model bisa disimpan sebagai `.mdl` Surpac 4.0 (menu Laporan). Penulisnya disalin dari GC-Ex Drill Hole: octree paling sedikit
   10 tingkat, rekaman urut octree, atribut kosong = -99; sebuah uji mengunci keluarannya sama byte demi byte dengan engine Drill Hole.
 - Teori SMU: discrete Gaussian model pada komposit yang di-decluster dengan volume nearest neighbour.
+- Information effect (pilihan di *Change of support*, bawaan mati): f diganti varians taksiran SMU dari kisi data grade control berspasi X × Y × Z
+  (simple kriging, 64 titik terdekat, dirata-rata dari 27 letak kisi terhadap SMU). Berlaku untuk teori SMU, UC, dan LUC; simulasi tidak.
 
 ## Batas versi ini
 - Titik tengah blok menentukan domainnya. Block model CSV dianggap tidak terotasi; `.mdl` berotasi atau miring dibaca dari kepala berkasnya.
 - Format `.mdl` berotasi dipelajari dari ekspor Leapfrog Geo. Berkas yang disimpan Surpac sendiri belum ada contohnya, dan `.mdl` berotasi
   yang ditulis Wolf belum dicek di Surpac.
 - Atribut kalkulasi (rumus) di `.mdl` disimpan apa adanya, tetapi tidak bisa dipilih sebagai kadar.
-- Information effect belum dihitung.
+- Information effect menganggap sampel grade control semutu komposit bor dan pemilihan sempurna menurut taksirannya; dilution dan ore loss
+  operasional tidak termasuk. Pada penambangan tiruan, metal yang hilang sedikit lebih besar daripada ramalannya (0,080 lawan 0,067).
 - Setel otomatis mengurangi jumlah komposit, sehingga blok bisa turun menjadi Inferred. Untuk klasifikasi, jalankan kriging dengan
   komposit yang cukup (paling sedikit 7 untuk Indicated, 12 untuk Measured).
 - Radius bawaan **Vein** (2 / 3 / 4 × range) baru diuji di satu data gold: varians 104 % dari target f, bias sekitar +5 %.
