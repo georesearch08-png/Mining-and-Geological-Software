@@ -549,6 +549,9 @@ impl App {
         if self.basi {
             awas(ui, "Parameter berubah sejak validasi silang ini. Jalankan lagi.");
         }
+        if self.par_lama {
+            awas(ui, crate::panel::PAR_LAMA);
+        }
         egui::Grid::new("vsilang").striped(true).spacing([18.0, 6.0]).show(ui, |ui| {
             for t in ["Domain", "Komposit", "Tertaksir", "Rata-rata asli", "Rata-rata taksiran", "Selisih", "RMSE", "Korelasi", "Kemiringan", "Galat baku²"] {
                 ui.label(tebal(t));

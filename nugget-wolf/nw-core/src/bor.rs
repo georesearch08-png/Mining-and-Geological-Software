@@ -269,10 +269,13 @@ fn arah(i: f64, a: f64) -> [f64; 3] {
     let (sa, ca) = libm::sincos(a);
     [si * sa, si * ca, -ci]
 }
+/// Sudut antara dua arah (radian).
+fn belok(u: [f64; 3], v: [f64; 3]) -> f64 {
+    libm::acos((u[0] * v[0] + u[1] * v[1] + u[2] * v[2]).clamp(-1.0, 1.0))
+}
 /// Perpindahan antara dua stasiun berjarak `l` (minimum curvature: busur lingkaran yang menyinggung kedua arah).
-fn langkah(l: f64, a: (f64, f64), b: (f64, f64)) -> [f64; 3] {
-    let (u, v) = (arah(a.0, a.1), arah(b.0, b.1));
-    let dl = libm::acos((u[0] * v[0] + u[1] * v[1] + u[2] * v[2]).clamp(-1.0, 1.0));
+fn langkah(l: f64, u: [f64; 3], v: [f64; 3]) -> [f64; 3] {
+    let dl = belok(u, v);
     let rf = if dl < 1e-7 { 1.0 } else { 2.0 / dl * libm::tan(dl / 2.0) };
     [0, 1, 2].map(|k| l / 2.0 * (u[k] + v[k]) * rf)
 }
@@ -291,26 +294,32 @@ impl Lintasan {
         }
         let mut p = vec![collar];
         for w in st.windows(2) {
-            let (d, q) = (langkah(w[1].0 - w[0].0, (w[0].1, w[0].2), (w[1].1, w[1].2)), p[p.len() - 1]);
+            let (d, q) = (langkah(w[1].0 - w[0].0, arah(w[0].1, w[0].2), arah(w[1].1, w[1].2)), p[p.len() - 1]);
             p.push([q[0] + d[0], q[1] + d[1], q[2] + d[2]]);
         }
         Lintasan { st, p }
     }
-    /// Posisi pada kedalaman `d`; di antara stasiun arah disisipkan lurus, di bawah stasiun terakhir lubang diteruskan lurus.
+    /// Posisi pada kedalaman `d`; di antara stasiun titiknya di busur minimum curvature yang sama, di bawah stasiun terakhir lubang diteruskan lurus.
     pub fn posisi(&self, d: f64) -> [f64; 3] {
         let n = self.st.len();
         let i = self.st.partition_point(|s| s.0 <= d).clamp(1, n) - 1;
         let (a, q) = (self.st[i], self.p[i]);
-        let b = match self.st.get(i + 1) {
+        let u = arah(a.1, a.2);
+        let w = match self.st.get(i + 1) {
             Some(b) => {
-                let t = (d - a.0) / (b.0 - a.0);
-                // azimut lewat jalan terpendek (350 → 10 lewat utara)
-                let da = libm::remainder(b.2 - a.2, 2.0 * std::f64::consts::PI);
-                (a.1 + t * (b.1 - a.1), a.2 + t * da)
+                let (t, v) = ((d - a.0) / (b.0 - a.0), arah(b.1, b.2));
+                let dl = belok(u, v);
+                if dl < 1e-7 {
+                    u
+                } else {
+                    // arah lubang berputar merata di bidang u dan v
+                    let (p, q) = (libm::sin((1.0 - t) * dl) / libm::sin(dl), libm::sin(t * dl) / libm::sin(dl));
+                    [0, 1, 2].map(|k| p * u[k] + q * v[k])
+                }
             }
-            None => (a.1, a.2),
+            None => u,
         };
-        let s = langkah(d - a.0, (a.1, a.2), b);
+        let s = langkah(d - a.0, u, w);
         [q[0] + s[0], q[1] + s[1], q[2] + s[2]]
     }
 }
@@ -541,6 +550,24 @@ mod uji {
         // azimut 350 → 10 lewat utara, bukan lewat selatan
         let u = Lintasan::baru([0.0; 3], &[(0.0, -45.0, 350.0), (100.0, -45.0, 10.0)], false).posisi(50.0);
         assert!(u[1] > 30.0, "{u:?}");
+    }
+    /// Lengkung 60 derajat dalam 100 m dibandingkan dengan rumus lingkaran: posisi = R (sin t, 1 - cos t) searah u dan tegak lurusnya.
+    #[test]
+    fn posisi_di_antara_stasiun_di_busur() {
+        for (a, b) in [((-90.0, 0.0), (-30.0, 45.0)), ((-60.0, 90.0), (-60.0, 250.0)), ((-10.0, 350.0), (-5.0, 50.0))] {
+            let l = Lintasan::baru([10.0, 20.0, 30.0], &[(0.0, a.0, a.1), (100.0, b.0, b.1)], false);
+            let r = std::f64::consts::PI / 180.0;
+            let arah = |(dip, az): (f64, f64)| [libm::cos(dip * r) * libm::sin(az * r), libm::cos(dip * r) * libm::cos(az * r), libm::sin(dip * r)];
+            let (u, v) = (arah(a), arah(b));
+            let c = u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
+            let (dl, s) = (libm::acos(c), libm::sqrt(1.0 - c * c));
+            for d in [0.0, 12.5, 50.0, 87.0, 100.0] {
+                let (t, jari) = (dl * d / 100.0, 100.0 / dl);
+                let benar = [0, 1, 2].map(|k| [10.0, 20.0, 30.0][k] + jari * (libm::sin(t) * u[k] + (1.0 - libm::cos(t)) * (v[k] - c * u[k]) / s));
+                let p = l.posisi(d);
+                assert!((0..3).all(|k| (p[k] - benar[k]).abs() < 1e-9), "{a:?} {b:?} {d}: {p:?} {benar:?}");
+            }
+        }
     }
     fn data() -> DataBor {
         let mut b = DataBor::default();

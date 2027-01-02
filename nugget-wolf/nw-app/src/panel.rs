@@ -38,6 +38,8 @@ pub(crate) fn baris(ui: &mut Ui, n: &str, v: impl Into<String>) {
 pub(crate) fn catatan(ui: &mut Ui, t: impl Into<String>) {
     ui.label(RichText::new(t).size(12.0).color(tema::redup()));
 }
+/// Isi pemberitahuan untuk berkas parameter yang ditulis sebelum 0.11.0.
+pub(crate) const PAR_LAMA: &str = "Berkas parameter ini dibuat sebelum versi 0.11.0. Hasilnya bisa sedikit berbeda dari laporan lama: posisi komposit di lubang yang membelok kini mengikuti busur minimum curvature, dan kriging variance (KV) serta galat baku² kini benar juga untuk variogram bersill 1. Jangan bandingkan KV lama dengan KV baru.";
 pub(crate) fn awas(ui: &mut Ui, t: impl Into<String>) {
     ui.label(RichText::new(t).size(12.5).color(tema::awas()));
 }
@@ -827,6 +829,9 @@ impl App {
     fn prop_kriging(&mut self, ui: &mut Ui) {
         ui.heading("Kriging");
         catatan(ui, "Ordinary kriging per domain. Blok yang belum terisi diteruskan ke pass berikutnya.");
+        if self.par_lama {
+            awas(ui, PAR_LAMA);
+        }
         self.pilih_mode(ui);
         self.pilih_domain(ui);
         let Some(n) = self.tanda.nama.get(self.domain).cloned() else { return catatan(ui, "Belum ada domain. Buka komposit dan wireframe.") };

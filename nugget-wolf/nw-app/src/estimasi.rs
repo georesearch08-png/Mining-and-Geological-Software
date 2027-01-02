@@ -116,6 +116,8 @@ impl App {
                 p.ganti_unsur(&self.par.unsur.clone(), self.par.persen);
             }
         }
+        self.par_lama = p.versi.is_empty();
+        p.versi = env!("CARGO_PKG_VERSION").into();
         self.par = p;
         self.data_berubah();
     }

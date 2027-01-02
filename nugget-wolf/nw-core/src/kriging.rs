@@ -100,7 +100,7 @@ pub fn blok_dari_wireframe(w: &[Padat], uk: [f64; 3]) -> Result<Vec<Blok>, Strin
 pub struct Mutu {
     pub komposit: u16,
     pub lubang: u16,
-    /// varians kriging
+    /// varians kriging dalam satuan kadar kuadrat
     pub kv: f32,
     /// slope of regression
     pub sor: f32,
@@ -136,12 +136,20 @@ struct Domain {
     lubang: Vec<Option<usize>>,
     pohon: Pohon,
     putar: Option<Sumbu>,
+    /// pengali varians kriging ke satuan kadar kuadrat
+    skala: f64,
+}
+/// Pengali varians kriging: varians komposit bila sill variogram dinormalisasi ke 1, selain itu 1 (sill sudah dalam satuan kadar kuadrat).
+/// Bobot kriging, slope of regression dan kriging efficiency tidak bergantung pada satuan sill.
+fn skala_kv(v: &Variogram, kadar: &[f64]) -> f64 {
+    let var = rata_var(kadar.iter().map(|z| (*z, 1.0))).1;
+    if (v.sill() - 1.0).abs() < 0.005 && var > 0.0 { var } else { 1.0 }
 }
 impl Domain {
     fn baru(c: &DataDomain, p: &ParDomain, lubang: Vec<Option<usize>>, putar: Option<Sumbu>) -> Domain {
         let sumbu = p.vario.sumbu();
         let pohon = Pohon::baru(c.titik.iter().map(|q| satuan(&p.vario, &sumbu, *q)));
-        Domain { v: p.vario.clone(), pas: p.pas.clone(), sumbu, data: c.titik.clone(), kadar: c.kadar.clone(), lubang, pohon, putar }
+        Domain { v: p.vario.clone(), pas: p.pas.clone(), sumbu, data: c.titik.clone(), kadar: c.kadar.clone(), lubang, pohon, putar, skala: skala_kv(&p.vario, &c.kadar) }
     }
     /// Kovarians rata-rata di dalam blok (atau di satu titik), tanpa nugget.
     fn cbb(&self, uk: [f64; 3], sisi: usize) -> f64 {
@@ -221,7 +229,7 @@ impl Domain {
         let kv = (cbb - kov_tb + mu).max(0.0);
         let sor = kov_tb / (kov_tb + mu);
         let (lubang, spasi) = self.spasi(&l, p);
-        let mutu = Mutu { komposit: m as u16, lubang: lubang as u16, kv: kv as f32, sor: sor as f32, ke: ((cbb - kv) / cbb) as f32, dekat: self.jarak(l.iter().copied(), p) as f32, spasi: spasi as f32, jarak: jauh, jarak_lubang: jauh_lubang };
+        let mutu = Mutu { komposit: m as u16, lubang: lubang as u16, kv: (kv * self.skala) as f32, sor: sor as f32, ke: ((cbb - kv) / cbb) as f32, dekat: self.jarak(l.iter().copied(), p) as f32, spasi: spasi as f32, jarak: jauh, jarak_lubang: jauh_lubang };
         Some((no, e, mutu))
     }
     fn jarak(&self, l: impl Iterator<Item = usize>, p: [f64; 3]) -> f64 {
@@ -435,7 +443,7 @@ pub struct Duga {
     pub benar: f64,
     /// `None` = tidak terjangkau pass mana pun
     pub taksir: Option<f64>,
-    /// varians kriging titik, termasuk nugget
+    /// varians kriging titik dalam satuan kadar kuadrat, termasuk nugget
     pub kv: f64,
 }
 /// Validasi silang bertahap: tiap komposit ditaksir dari komposit lain dengan pencarian yang sama seperti blok.
@@ -477,7 +485,7 @@ impl Silang {
         self.hasil.extend(sejajar(&ini, |i| {
             let sama = |j: usize| j == i || (self.cara == Sembunyi::Lubang && x.lubang[i].is_some() && x.lubang[j] == x.lubang[i]);
             let e = x.taksir(x.data[i], [0.0; 3], 1, *cbb, 0, sama);
-            Duga { i: asal[i], domain: *d, benar: x.kadar[i], taksir: e.as_ref().map(|e| e.1[e.1.len() - 1]), kv: e.map_or(f64::NAN, |e| e.2.kv as f64 + x.v.nugget) }
+            Duga { i: asal[i], domain: *d, benar: x.kadar[i], taksir: e.as_ref().map(|e| e.1[e.1.len() - 1]), kv: e.map_or(f64::NAN, |e| e.2.kv as f64 + x.v.nugget * x.skala) }
         }));
         self.kini.1 += ini.len();
         if self.kini.1 == asal.len() {
