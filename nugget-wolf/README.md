@@ -112,10 +112,12 @@ Klasifikasi adalah atribut block model: ditulis ke `.mdl` dan CSV sebagai `klasi
   spasi bor setempat. Jarak menggantikan nomor pass, jadi radius pencarian yang lebih besar tidak melonggarkan kelas. Slope of regression
   Indicated paling kecil 0,6 (Drill Hole 0,45); ambang lainnya sama dengan GC-Ex Drill Hole. Berkas parameter lama membawa ambangnya sendiri.
 - Validasi silang: satu komposit atau satu lubang disembunyikan, lalu ditaksir dengan variogram dan pencarian yang sama seperti blok.
+- Kriging variance (KV) selalu dalam satuan kadar kuadrat. Bila total sill 1 (selisih di bawah 0,005), variogram dianggap dinormalisasi dan KV dikali
+  varians komposit domain sesudah top-cut. Kadar, slope of regression, dan kriging efficiency tidak berubah. Sebelum 0.11.0 KV tidak dikali.
 - Simulasi: Turning Bands (bawaan) atau Sequential Gaussian Simulation pada normal score, dikondisikan ke komposit. Keduanya memakai
   variogram, domain, nugget, dan pembakuan histogram yang sama. Sequential Gaussian mengunjungi 8 titik per blok dengan satu urutan acak
   untuk semua realisasi, memakai 20 komposit dan 20 titik terdekat. P10 = nilai rendah (10 % realisasi di bawahnya).
-- Data bor: desurvey minimum curvature; komposit panjang tetap dipotong dari atas tiap rangkaian sampel berdomain sama, kadar berbobot
+- Data bor: desurvey minimum curvature, juga untuk titik di antara dua stasiun (sebelum 0.11.0 azimut dan dip disisipkan terpisah); komposit panjang tetap dipotong dari atas tiap rangkaian sampel berdomain sama, kadar berbobot
   panjang, sisa pendek di ujung digabung ke komposit sebelumnya. Nilai <x dan negatif kecil = ½ batas deteksi; −1 ke bawah = tanpa assay.
 - Variogram eksperimental: semivariogram klasik per kelas lag; top-cut domain dipakai. Metal kadar persen dilaporkan dalam ton.
 - Block model bisa disimpan sebagai `.mdl` Surpac 4.0 (menu Laporan). Penulisnya disalin dari GC-Ex Drill Hole: octree paling sedikit

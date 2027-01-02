@@ -374,6 +374,8 @@ pub struct App {
     pub buka: Option<Dibuka>,
     /// parameter dari berkas terakhir yang dibuka, pembanding untuk pembaruan bulanan
     pub par_acuan: Option<Par>,
+    /// berkas parameter yang dibuka ditulis sebelum 0.11.0
+    pub par_lama: bool,
     /// mutu kriging unsur yang dikerjakan, dan kelas tiap blok
     pub mutu: Vec<Option<Mutu>>,
     pub golongan: Vec<Option<Kelas>>,
@@ -465,6 +467,7 @@ impl App {
             antrean: None,
             buka: None,
             par_acuan: None,
+            par_lama: false,
             mutu: vec![],
             golongan: vec![],
             silang: None,
@@ -1340,11 +1343,16 @@ mod uji {
         assert!(a.tab == Tab::Validasi && a.val == 2 && a.silang.is_some());
         a.ganti_unsur("Ag");
         assert!(a.silang.is_none());
+        // berkas parameter sebelum 0.11.0 tidak menyebut versinya: pengguna diberi tahu angkanya bisa bergeser
+        let mut lama = serde_json::to_value(&a.par).unwrap();
+        lama.as_object_mut().unwrap().remove("versi").unwrap();
+        a.terima(vec![("lama.nwolf.json".into(), serde_json::to_vec(&lama).unwrap())]);
+        assert!(a.par_lama);
         // parameter dua unsur bolak-balik lewat berkas; unsur yang dikerjakan mengikuti berkas
         let (s, p) = (serde_json::to_vec(&a.par).unwrap(), a.par.clone());
         a.ganti_unsur("Au");
         a.terima(vec![("x.nwolf.json".into(), s)]);
-        assert!(a.par == p && a.k.isi.iter().all(|k| k.kadar > 3.0) && a.lembar.len() == 1 && a.lembar[0].unsur == "Au");
+        assert!(!a.par_lama && a.par == p && a.k.isi.iter().all(|k| k.kadar > 3.0) && a.lembar.len() == 1 && a.lembar[0].unsur == "Au");
     }
     /// Model miring dari berkas fiktif: dibuka, diestimasi ulang, dan digambar searah sumbunya.
     #[test]

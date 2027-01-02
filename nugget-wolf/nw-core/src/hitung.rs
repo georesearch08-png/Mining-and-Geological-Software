@@ -29,6 +29,9 @@ impl Default for ParDomain {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Par {
+    /// versi Wolf yang menulis berkas parameter ini; kosong = sebelum 0.11.0
+    #[serde(default)]
+    pub versi: String,
     /// domain dari wireframe, bukan dari kolom tabel
     pub dari_wireframe: bool,
     pub smu: [f64; 3],
@@ -202,7 +205,7 @@ impl Par {
 }
 impl Default for Par {
     fn default() -> Self {
-        Par { dari_wireframe: false, smu: [5.0; 3], toleransi: 0.10, cutoff: (0..=20).map(|i| i as f64 / 4.0).collect(), domain: BTreeMap::new(), simulasi: ParSim::default(), unsur: unsur_bawaan(), persen: false, lain: vec![], blok: None, sub: 1, aoi: None, poligon: vec![], z: BatasZ::default(), asal: [0.0; 3], ambang: Ambang::default(), unsur_kelas: String::new(), tanpa_density_data: false, lingkup: Lingkup::Aoi, cara: Cara::Nol, luc: Default::default(), info: None, putar: None }
+        Par { versi: env!("CARGO_PKG_VERSION").into(), dari_wireframe: false, smu: [5.0; 3], toleransi: 0.10, cutoff: (0..=20).map(|i| i as f64 / 4.0).collect(), domain: BTreeMap::new(), simulasi: ParSim::default(), unsur: unsur_bawaan(), persen: false, lain: vec![], blok: None, sub: 1, aoi: None, poligon: vec![], z: BatasZ::default(), asal: [0.0; 3], ambang: Ambang::default(), unsur_kelas: String::new(), tanpa_density_data: false, lingkup: Lingkup::Aoi, cara: Cara::Nol, luc: Default::default(), info: None, putar: None }
     }
 }
 

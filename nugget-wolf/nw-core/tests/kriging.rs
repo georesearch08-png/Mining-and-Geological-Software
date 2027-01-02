@@ -269,3 +269,31 @@ fn swath_sepakat_dengan_kalibrasi() {
         }
     }
 }
+/// Variogram bersill 1 dan variogram yang sama bersill varians komposit memberi kadar, varians kriging, dan galat baku yang sama.
+#[test]
+fn varians_kriging_tidak_bergantung_satuan_sill() {
+    use nw_core::kriging::{Duga, Sembunyi, Silang};
+    let (k, b, w, satu) = contoh();
+    let t = tandai(&k, &b, &w, true);
+    let mut mutlak = satu.clone();
+    for (d, nama) in t.nama.iter().enumerate() {
+        let z = (0..k.len()).filter(|&i| t.komposit[i] == Some(d as u16)).map(|i| (k[i].kadar, 1.0));
+        let (var, v) = (nw_core::dukungan::rata_var(z).1, &mut mutlak.domain.get_mut(nama).unwrap().vario);
+        v.nugget *= var;
+        v.struktur.iter_mut().for_each(|s| s.sill *= var);
+        assert!((var - 1.0).abs() > 0.1, "contoh harus punya varians selain 1: {var}");
+    }
+    let silang = |p: &Par| { let mut s = Silang::siapkan(&k, &t, p, Sembunyi::Lubang).unwrap(); while !s.jalan(999) {} s.hasil };
+    let (x, y) = (silang(&satu), silang(&mutlak));
+    for d in 0..t.nama.len() {
+        let r = |l: &[Duga]| nw_core::validasi::ringkas(l.iter().filter(|e| e.domain as usize == d)).unwrap();
+        let (a, c) = (r(&x), r(&y));
+        println!("{}: galat baku2 {:.3}, {:.3}", t.nama[d], a.baku, c.baku);
+        assert!((a.baku / c.baku - 1.0).abs() < 1e-5 && (a.rmse - c.rmse).abs() < 1e-9);
+    }
+    let blok = |p: &Par| jalan(Kriging::siapkan(&k, &b, &t, p, false).unwrap(), 999);
+    let (x, y) = (blok(&satu), blok(&mutlak));
+    for (a, c) in x.mutu.iter().zip(&y.mutu).filter_map(|m| Some((m.0.as_ref()?, m.1.as_ref()?))) {
+        assert!((a.kv / c.kv - 1.0).abs() < 1e-4 && (a.ke - c.ke).abs() < 1e-5 && (a.sor - c.sor).abs() < 1e-5);
+    }
+}
